@@ -1,0 +1,150 @@
+/**
+ * DENAH kampung: tinggi tanah, tepi air, jalan, dan penghalang. Semua bagian lain (lukisan tanah, tebing, tabrakan, jalan otomatis) membaca dari sini,
+ * jadi bentuk yang terlihat dan yang bisa diinjak selalu sama. x = kanan, z = ke arah kamera, y = atas.
+ *   L0 perkemahan dan tepi kolam | L1 teras kampung | L2 pelataran gerbang candi
+ */
+export const X0 = -19, X1 = 19, Z0 = -17, Z1 = 18;
+/** tanah, tembok, dan air berlanjut sejauh ini di luar map supaya tepinya tidak pernah terlihat. */
+export const LUAR = 9;
+export const L1 = 2, L2 = 4.2, AIR = -0.5;
+export type P2 = [number, number];
+export interface Kotak { x0: number; x1: number; z0: number; z1: number }
+
+/** tepi teras L1, dari kanan ke kiri: lurus = tembok, melengkung = tebing. */
+export const TEPI1: P2[] = [[X1 + LUAR, 0.6], [-2.2, 0.6], [-3.5, 0.4], [-4.7, -0.35], [-5.55, -1.7], [-5.95, -3.4], [-5.9, -5.4], [-6.2, -7.4], [-6.9, -9.2]];
+/** kaki L2, dari kanan ke kiri. */
+export const TEPI2: P2[] = [[X1 + LUAR, -6.8], [2.7, -6.8], [2.0, -7.7], [0.6, -8.6], [-2, -9.2], [-5, -9.5], [-6.9, -9.8], [-9, -10.3], [-12, -10.6], [-14.6, -10], [-16.8, -8.2], [X0 - 2, -6.4], [X0 - LUAR, -6.0]];
+const KOLAM: P2[] = [[-5.2, 2.9], [-7.4, 2.5], [-9.8, 3.0], [-12.4, 2.6], [-14.4, 1.0], [-15.5, -1.6], [-15.4, -5], [-14.6, -8], [-14.2, -12], [-5, -12], [-4, -6], [-3, 0], [-1, 0]];
+const wil1: P2[] = [...TEPI1, ...[...TEPI2].filter(([x]) => x > -7).reverse()], wil2: P2[] = [...TEPI2, [X0 - LUAR, -40], [X1 + LUAR, -40]];
+export const WILAYAH1 = wil1, WILAYAH2 = wil2;
+
+/** jembatan dan dua tangga: tempat ketinggian berubah tetapi tetap bisa dilewati. */
+export const JEMBATAN: Kotak = { x0: 2.4, x1: 4.4, z0: 0.5, z1: 4.0 };
+export const TANGGA1: Kotak = { x0: 2.4, x1: 4.4, z0: -2.7, z1: 0.5 };
+export const TANGGA2: Kotak = { x0: 6.4, x1: 8.8, z0: -6.9, z1: -3.5 };
+const di = (k: Kotak, x: number, z: number, m = 0) => x > k.x0 - m && x < k.x1 + m && z > k.z0 - m && z < k.z1 + m;
+
+export function dalam(p: P2[], x: number, z: number) {
+  let o = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) o = !o; }
+  return o;
+}
+export function jarakGaris(p: P2[], x: number, z: number, tutup = false) {
+  let m = 1e9;
+  for (let i = tutup ? 0 : 1, j = tutup ? p.length - 1 : 0; i < p.length; j = i++) {
+    const [a, b] = p[j], [c, d] = p[i], u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v)));
+    m = Math.min(m, Math.hypot(x - a - u * t, z - b - v * t));
+  }
+  return m;
+}
+/** jarak ke tepi air: negatif di dalam air. Tepi selatan kanal berkelok sedikit. */
+export function tepiAir(x: number, z: number) {
+  const kolam = jarakGaris(KOLAM, x, z, true) * (dalam(KOLAM, x, z) ? -1 : 1);
+  const s = 3.0 + 0.22 * Math.sin(x * 0.9) + 0.12 * Math.sin(x * 2.3 + 1), kanal = x > -6 ? Math.max(z - s, -0.5 - z) : 9;
+  return Math.min(kolam, kanal);
+}
+const halus = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** tanah bawah termasuk dasar kolam. */
+export const tinggi0 = (x: number, z: number) => -1.5 * (1 - halus(-1.5, 0.55, tepiAir(x, z)));
+export const lengkung = (z: number) => { const k = (JEMBATAN.z1 - z) / (JEMBATAN.z1 - JEMBATAN.z0); return 0.14 * k + 0.3 * Math.sin(Math.PI * k); };
+export type Alas = "tanah" | "rumput" | "batu" | "kayu";
+/** tinggi pijakan di satu titik. */
+export function tinggi(x: number, z: number) {
+  if (di(TANGGA2, x, z)) return L1 + ((TANGGA2.z1 - z) / (TANGGA2.z1 - TANGGA2.z0)) * (L2 - L1);
+  if (di(TANGGA1, x, z)) return 0.14 + ((TANGGA1.z1 - z) / (TANGGA1.z1 - TANGGA1.z0)) * (L1 - 0.14);
+  if (di(JEMBATAN, x, z)) return lengkung(z);
+  if (dalam(wil2, x, z)) return L2;
+  if (dalam(wil1, x, z)) return L1;
+  return tinggi0(x, z);
+}
+
+/* ---------- jalan & bahan tanah ---------- */
+/** jalan batu: [titik-titik, setengah lebar]. */
+export const JALAN: [P2[], number][] = [
+  [[[-7.4, 7.0], [-4, 6.4], [0, 6.2], [2.6, 5.4], [3.4, 3.9]], 0.75],
+  [[[3.4, -2.6], [2.6, -3.0], [0.4, -2.9], [-1.7, -3.1], [-1.7, -3.9]], 0.85],
+  [[[3.4, -2.6], [5.2, -2.6], [7.0, -2.9], [7.6, -3.6]], 0.95],
+  [[[5.2, -2.4], [9, -1.6], [12.8, -1.9], [13.7, -3]], 0.7],
+  [[[7.6, -6.8], [7.6, -11.5]], 1.45],
+];
+/** pasir terang: pusat, jari-jari x, jari-jari z. Sisanya rumput. */
+export const PASIR: [number, number, number, number][] = [[-7.6, 7.4, 5.0, 3.0], [0, 6, 4.6, 1.3], [-1.4, -1.8, 5.2, 2.7], [4.6, -2.0, 4.6, 2.2], [9.5, -2, 5.6, 1.9], [14, -1.6, 4.4, 1.5], [7.6, -9, 3.4, 3.6], [9.6, 4.4, 1.6, 1.0]];
+/** 0..1 seberapa berpasir (1) atau berumput (0). */
+export function pasir(x: number, z: number) {
+  let m = 9;
+  for (const [a, b, r, s] of PASIR) m = Math.min(m, Math.hypot((x - a) / r, (z - b) / s));
+  return 1 - halus(0.82, 1.12, m);
+}
+export function dekatJalan(x: number, z: number) { let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
+export function alas(x: number, z: number): Alas {
+  if (di(JEMBATAN, x, z)) return "kayu";
+  if (di(TANGGA1, x, z) || di(TANGGA2, x, z) || dekatJalan(x, z) < 0) return "batu";
+  return pasir(x, z) > 0.5 ? "tanah" : "rumput";
+}
+
+/* ---------- penghalang ---------- */
+export interface Bulat { x: number; z: number; r: number; hidup?: boolean }
+export class Halangan {
+  kotak: Kotak[] = [];
+  bulat: Bulat[] = [];
+  tambahKotak(x: number, z: number, w: number, d: number) { this.kotak.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
+  tambahBulat(x: number, z: number, r: number, hidup = false) { const b: Bulat = { x, z, r, hidup }; this.bulat.push(b); return b; }
+  /** boleh berdiri di sini dari ketinggian y? */
+  bisa(x: number, z: number, y: number, r = 0.26) {
+    if (x < X0 + 4.5 || x > X1 - 1.6 || z > 11.2 || z < -11.4) return false;
+    for (const k of this.kotak) if (di(k, x, z, r)) return false;
+    for (const b of this.bulat) if (Math.hypot(b.x - x, b.z - z) < b.r + r) return false;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 6.2832, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = tinggi(px, pz);
+      if (Math.abs(h - y) > 0.36 || h < -0.3) return false;
+    }
+    return true;
+  }
+  /** petak yang tidak pernah berubah (medan dan benda diam) dihitung sekali; warga yang berjalan diuji tiap kali. */
+  private kisi?: { bebas: Uint8Array; y: Float32Array };
+  siapkan(S = 0.3, R = 0.275) {
+    if (this.kisi) return this.kisi;
+    const W = Math.ceil((X1 - X0) / S), H = Math.ceil((Z1 - Z0) / S), k = { bebas: new Uint8Array(W * H), y: new Float32Array(W * H) }, semua = this.bulat; this.bulat = semua.filter((b) => !b.hidup);
+    for (let i = 0; i < W * H; i++) { const x = X0 + (i % W) * S, z = Z0 + Math.floor(i / W) * S; k.y[i] = tinggi(x, z); k.bebas[i] = this.bisa(x, z, k.y[i], R) ? 1 : 0; }
+    this.bulat = semua; return (this.kisi = k);
+  }
+  /** jalan terpendek di petak 0,3 satuan (A*), untuk ketuk-untuk-jalan. Tujuan yang tertutup diganti titik terdekat yang bisa dicapai. */
+  jalur(ax: number, az: number, bx: number, bz: number): P2[] {
+    const S = 0.3, R = 0.275, W = Math.ceil((X1 - X0) / S), H = Math.ceil((Z1 - Z0) / S), kx = (x: number) => Math.round((x - X0) / S), kz = (z: number) => Math.round((z - Z0) / S);
+    const px = (i: number) => X0 + (i % W) * S, pz = (i: number) => Z0 + Math.floor(i / W) * S, akhir = kz(bz) * W + kx(bx), h = (i: number) => Math.hypot(px(i) - bx, pz(i) - bz);
+    const { bebas: diam, y: Y } = this.siapkan(), hidup = this.bulat.filter((b) => b.hidup), boleh = new Int8Array(W * H).fill(-1), ok = (i: number) => (boleh[i] < 0 ? (boleh[i] = diam[i] && !hidup.some((b) => Math.hypot(b.x - px(i), b.z - pz(i)) < b.r + R) ? 1 : 0) : boleh[i]) === 1;
+    const g = new Float32Array(W * H).fill(1e9), dari = new Int32Array(W * H).fill(-1), buka: [number, number][] = [];
+    const masuk = (q: number, i: number) => { let n = buka.push([q, i]) - 1; while (n) { const a = (n - 1) >> 1; if (buka[a][0] <= q) break; buka[n] = buka[a]; buka[a] = [q, i]; n = a; } };
+    const ambil = () => { const o = buka[0], e = buka.pop()!; if (buka.length) { let n = 0; for (;;) { let c = n * 2 + 1; if (c >= buka.length) break; if (c + 1 < buka.length && buka[c + 1][0] < buka[c][0]) c++; if (buka[c][0] >= e[0]) break; buka[n] = buka[c]; n = c; } buka[n] = e; } return o[1]; };
+    // mulai dari semua petak bebas di sekitar pemain, jadi berdiri mepet penghalang pun tetap dapat jalan
+    let dekat = -1, dd = 1e9; const cx0 = kx(ax), cz0 = kz(az), y0 = tinggi(ax, az);
+    for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const i = (cz0 + b) * W + cx0 + a; if (cx0 + a < 0 || cx0 + a >= W || i < 0 || i >= W * H || !ok(i) || Math.abs(Y[i] - y0) > 0.42 || !this.lurus([ax, az], [px(i), pz(i)], 0.2)) continue; g[i] = Math.hypot(px(i) - ax, pz(i) - az); masuk(g[i] + h(i), i); }
+    for (let n = 0; buka.length && n < 24000; n++) {
+      const i = ambil(); if (boleh[i] === 2) continue; boleh[i] = 2;
+      if (h(i) < dd) { dd = h(i); dekat = i; }
+      if (i === akhir) break;
+      const cx = i % W, y = Y[i], bebas = (j: number) => boleh[j] === 2 || ok(j);
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const j = i + a + b * W; if (cx + a < 0 || cx + a >= W || j < 0 || j >= W * H || boleh[j] === 2 || !ok(j) || Math.abs(Y[j] - y) > 0.42) continue;
+        if (a && b && (!bebas(i + a) || !bebas(i + b * W))) continue;
+        const q = g[i] + Math.hypot(a, b) * S; if (q < g[j] - 1e-4) { g[j] = q; dari[j] = i; masuk(q + h(j), j); }
+      }
+    }
+    if (dekat < 0) return [];
+    const o: P2[] = []; for (let i = dekat; i >= 0; i = dari[i]) o.push([px(i), pz(i)]);
+    o.reverse(); if (dekat === akhir && this.lurus(o[o.length - 1], [bx, bz], R)) o.push([bx, bz]);
+    // buang titik yang bisa dilewati lurus
+    const r: P2[] = []; let c: P2 = [ax, az], i = 0;
+    while (i < o.length) { let j = Math.min(o.length - 1, i + 16); for (; j > i; j--) if (this.lurus(c, o[j], R)) break; r.push(o[j]); c = o[j]; i = j + 1; }
+    return r;
+  }
+  private lurus(a: P2, b: P2, r: number) {
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12));
+    let y = tinggi(a[0], a[1]);
+    for (let i = 1; i <= n; i++) { const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n; if (!this.bisa(x, z, y, r)) return false; y = tinggi(x, z); }
+    return true;
+  }
+}
+
+/** latar depan (dekat kamera) meredup: seperti bingkai gelap di bawah gambar. */
+export const gelapDepan = (z: number) => { const t = Math.max(0, Math.min(1, (z - 10.4) / 4.2)); return 1 - 0.68 * t * t * (3 - 2 * t); };

@@ -1,0 +1,662 @@
+{
+ "singabara": {
+  "w": 176,
+  "h": 160,
+  "ox": 88,
+  "oy": 124,
+  "cols": 36,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 9,
+    "loop": true
+   },
+   "run": {
+    "start": 8,
+    "count": 6,
+    "fps": 16,
+    "loop": true
+   },
+   "windup": {
+    "start": 14,
+    "count": 3,
+    "fps": 10,
+    "loop": false
+   },
+   "strike": {
+    "start": 17,
+    "count": 3,
+    "fps": 14,
+    "loop": false
+   },
+   "roar": {
+    "start": 20,
+    "count": 4,
+    "fps": 11,
+    "loop": true
+   },
+   "breath": {
+    "start": 24,
+    "count": 4,
+    "fps": 12,
+    "loop": true
+   },
+   "leap": {
+    "start": 28,
+    "count": 3,
+    "fps": 10,
+    "loop": true
+   },
+   "hurt": {
+    "start": 31,
+    "count": 2,
+    "fps": 10,
+    "loop": false
+   },
+   "faint": {
+    "start": 33,
+    "count": 3,
+    "fps": 5,
+    "loop": false
+   }
+  }
+ },
+ "badawatu": {
+  "w": 176,
+  "h": 168,
+  "ox": 88,
+  "oy": 130,
+  "cols": 35,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 7,
+    "loop": true
+   },
+   "run": {
+    "start": 8,
+    "count": 6,
+    "fps": 11,
+    "loop": true
+   },
+   "windup": {
+    "start": 14,
+    "count": 3,
+    "fps": 8,
+    "loop": false
+   },
+   "strike": {
+    "start": 17,
+    "count": 3,
+    "fps": 14,
+    "loop": false
+   },
+   "roar": {
+    "start": 20,
+    "count": 4,
+    "fps": 10,
+    "loop": true
+   },
+   "charge": {
+    "start": 24,
+    "count": 4,
+    "fps": 9,
+    "loop": true
+   },
+   "guard": {
+    "start": 28,
+    "count": 2,
+    "fps": 6,
+    "loop": true
+   },
+   "hurt": {
+    "start": 30,
+    "count": 2,
+    "fps": 10,
+    "loop": false
+   },
+   "faint": {
+    "start": 32,
+    "count": 3,
+    "fps": 5,
+    "loop": false
+   }
+  }
+ },
+ "raka": {
+  "w": 96,
+  "h": 96,
+  "ox": 48,
+  "oy": 78,
+  "cols": 50,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "blink": {
+    "start": 8,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "walk": {
+    "start": 16,
+    "count": 8,
+    "fps": 11,
+    "loop": true
+   },
+   "talk": {
+    "start": 24,
+    "count": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "command": {
+    "start": 28,
+    "count": 6,
+    "fps": 13,
+    "loop": false
+   },
+   "brace": {
+    "start": 34,
+    "count": 4,
+    "fps": 11,
+    "loop": true
+   },
+   "win": {
+    "start": 38,
+    "count": 8,
+    "fps": 9,
+    "loop": true
+   },
+   "lose": {
+    "start": 46,
+    "count": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "sekar": {
+  "w": 96,
+  "h": 96,
+  "ox": 48,
+  "oy": 78,
+  "cols": 50,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "blink": {
+    "start": 8,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "walk": {
+    "start": 16,
+    "count": 8,
+    "fps": 11,
+    "loop": true
+   },
+   "talk": {
+    "start": 24,
+    "count": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "command": {
+    "start": 28,
+    "count": 6,
+    "fps": 13,
+    "loop": false
+   },
+   "brace": {
+    "start": 34,
+    "count": 4,
+    "fps": 11,
+    "loop": true
+   },
+   "win": {
+    "start": 38,
+    "count": 8,
+    "fps": 9,
+    "loop": true
+   },
+   "lose": {
+    "start": 46,
+    "count": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "banyu": {
+  "w": 96,
+  "h": 96,
+  "ox": 48,
+  "oy": 78,
+  "cols": 50,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "blink": {
+    "start": 8,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "walk": {
+    "start": 16,
+    "count": 8,
+    "fps": 11,
+    "loop": true
+   },
+   "talk": {
+    "start": 24,
+    "count": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "command": {
+    "start": 28,
+    "count": 6,
+    "fps": 13,
+    "loop": false
+   },
+   "brace": {
+    "start": 34,
+    "count": 4,
+    "fps": 11,
+    "loop": true
+   },
+   "win": {
+    "start": 38,
+    "count": 8,
+    "fps": 9,
+    "loop": true
+   },
+   "lose": {
+    "start": 46,
+    "count": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "kenanga": {
+  "w": 96,
+  "h": 96,
+  "ox": 48,
+  "oy": 78,
+  "cols": 50,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "blink": {
+    "start": 8,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "walk": {
+    "start": 16,
+    "count": 8,
+    "fps": 11,
+    "loop": true
+   },
+   "talk": {
+    "start": 24,
+    "count": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "command": {
+    "start": 28,
+    "count": 6,
+    "fps": 13,
+    "loop": false
+   },
+   "brace": {
+    "start": 34,
+    "count": 4,
+    "fps": 11,
+    "loop": true
+   },
+   "win": {
+    "start": 38,
+    "count": 8,
+    "fps": 9,
+    "loop": true
+   },
+   "lose": {
+    "start": 46,
+    "count": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "bima": {
+  "w": 96,
+  "h": 96,
+  "ox": 48,
+  "oy": 78,
+  "cols": 50,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "blink": {
+    "start": 8,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "walk": {
+    "start": 16,
+    "count": 8,
+    "fps": 11,
+    "loop": true
+   },
+   "talk": {
+    "start": 24,
+    "count": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "command": {
+    "start": 28,
+    "count": 6,
+    "fps": 13,
+    "loop": false
+   },
+   "brace": {
+    "start": 34,
+    "count": 4,
+    "fps": 11,
+    "loop": true
+   },
+   "win": {
+    "start": 38,
+    "count": 8,
+    "fps": 9,
+    "loop": true
+   },
+   "lose": {
+    "start": 46,
+    "count": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "kiarga": {
+  "w": 96,
+  "h": 96,
+  "ox": 48,
+  "oy": 78,
+  "cols": 50,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "blink": {
+    "start": 8,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "walk": {
+    "start": 16,
+    "count": 8,
+    "fps": 11,
+    "loop": true
+   },
+   "talk": {
+    "start": 24,
+    "count": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "command": {
+    "start": 28,
+    "count": 6,
+    "fps": 13,
+    "loop": false
+   },
+   "brace": {
+    "start": 34,
+    "count": 4,
+    "fps": 11,
+    "loop": true
+   },
+   "win": {
+    "start": 38,
+    "count": 8,
+    "fps": 9,
+    "loop": true
+   },
+   "lose": {
+    "start": 46,
+    "count": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "kala": {
+  "w": 200,
+  "h": 152,
+  "ox": 100,
+  "oy": 142,
+  "cols": 1,
+  "dirs": 1,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 1,
+    "fps": 1,
+    "loop": true
+   }
+  }
+ },
+ "arca": {
+  "w": 80,
+  "h": 112,
+  "ox": 40,
+  "oy": 92,
+  "cols": 1,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 1,
+    "fps": 1,
+    "loop": true
+   }
+  }
+ },
+ "merakara": {
+  "w": 184,
+  "h": 184,
+  "ox": 92,
+  "oy": 138,
+  "cols": 42,
+  "dirs": 8,
+  "ppu": 32,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "run": {
+    "start": 8,
+    "count": 5,
+    "fps": 14,
+    "loop": true
+   },
+   "windup": {
+    "start": 13,
+    "count": 3,
+    "fps": 9,
+    "loop": false
+   },
+   "strike": {
+    "start": 16,
+    "count": 4,
+    "fps": 14,
+    "loop": false
+   },
+   "roar": {
+    "start": 20,
+    "count": 4,
+    "fps": 9,
+    "loop": true
+   },
+   "mekar": {
+    "start": 24,
+    "count": 4,
+    "fps": 9,
+    "loop": false
+   },
+   "tulis": {
+    "start": 28,
+    "count": 4,
+    "fps": 9,
+    "loop": true
+   },
+   "leap": {
+    "start": 32,
+    "count": 5,
+    "fps": 11,
+    "loop": true
+   },
+   "hurt": {
+    "start": 37,
+    "count": 2,
+    "fps": 10,
+    "loop": false
+   },
+   "faint": {
+    "start": 39,
+    "count": 3,
+    "fps": 5,
+    "loop": false
+   }
+  }
+ },
+ "layangga": {
+  "w": 104,
+  "h": 90,
+  "ox": 52,
+  "oy": 68,
+  "cols": 77,
+  "dirs": 16,
+  "ppu": 40,
+  "anims": {
+   "idle": {
+    "start": 0,
+    "count": 13,
+    "fps": 7,
+    "loop": true
+   },
+   "blink": {
+    "start": 13,
+    "count": 13,
+    "fps": 7,
+    "loop": true
+   },
+   "run": {
+    "start": 26,
+    "count": 8,
+    "fps": 20,
+    "loop": true
+   },
+   "windup": {
+    "start": 34,
+    "count": 5,
+    "fps": 14,
+    "loop": false
+   },
+   "strike": {
+    "start": 39,
+    "count": 5,
+    "fps": 24,
+    "loop": false
+   },
+   "roar": {
+    "start": 44,
+    "count": 8,
+    "fps": 10,
+    "loop": true
+   },
+   "leap": {
+    "start": 52,
+    "count": 8,
+    "fps": 14,
+    "loop": true
+   },
+   "land": {
+    "start": 60,
+    "count": 6,
+    "fps": 19,
+    "loop": false
+   },
+   "hurt": {
+    "start": 66,
+    "count": 5,
+    "fps": 16,
+    "loop": false
+   },
+   "faint": {
+    "start": 71,
+    "count": 6,
+    "fps": 12,
+    "loop": false
+   }
+  }
+ }
+}
