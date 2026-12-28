@@ -1,0 +1,26 @@
+/* kendali layar sentuh: setengah tembus supaya map tetap terlihat di baliknya */
+.kendali { --a: 128px; --t: 68px; position: absolute; z-index: 2; pointer-events: none; inset: auto calc(18px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); height: var(--a); }
+.krem { fill: #ffedc4; } .tinta { fill: #1a0e0a; } .dasar { fill: rgba(26,14,10,.55); }
+
+.analog { position: absolute; left: -12px; bottom: -12px; width: calc(var(--a) + 24px); height: calc(var(--a) + 24px); padding: 12px; border-radius: 50%; pointer-events: auto; touch-action: none; opacity: .46; transition: opacity .18s; }
+.analog > svg { display: block; width: 100%; height: 100%; }
+.analog > .knop { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; transition: transform .12s ease-out; }
+.analog[data-pegang="true"] { opacity: .78; }
+.analog[data-pegang="true"] > .knop { transition: none; }
+
+.tombol { position: absolute; width: var(--t); height: var(--t); pointer-events: auto; touch-action: none; opacity: .5; transition: opacity .18s; }
+.tombol::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; } /* bidang sentuh lebih luas dari gambarnya */
+.tombol[data-h="A"] { right: 0; bottom: 46px; } .tombol[data-h="B"] { right: 82px; bottom: 0; }
+.tombol[data-siap="true"] { opacity: .66; } .tombol[data-h="A"][data-siap="true"] { opacity: .95; }
+.tombol > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.tombol[data-h="A"] .warna { fill: #b3401e; } .tombol[data-h="B"] .warna { fill: #2f7f72; }
+.tombol b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1; color: #fff3d0; text-shadow: 2px 2px 0 #1a0e0a; }
+.tombol span { position: absolute; left: 50%; bottom: calc(100% + 1px); translate: -50% 0; white-space: nowrap; font-size: 18px; line-height: 1; color: #ffedc4; text-shadow: 2px 2px 0 #1a0e0a, -1px 0 0 #1a0e0a, 0 -1px 0 #1a0e0a, 1px 0 0 #1a0e0a, 0 1px 0 #1a0e0a; }
+.tombol[data-h="B"] span { bottom: auto; top: calc(100% + 1px); }
+.tombol[data-tekan="true"] { opacity: 1; } .tombol[data-tekan="true"] > :is(svg, b) { transform: translateY(3px) scale(.94); }
+.tombol[data-besar="true"] { --t: 84px; bottom: 12px; } .tombol[data-besar="true"] b { font-size: 38px; }
+.tombol[data-besar="true"] span { left: auto; right: 0; translate: none; font-size: 20px; }
+
+:is(.analog, .tombol)[data-on="false"] { opacity: 0; pointer-events: none; }
+@media (max-height: 420px) { .kendali { --a: 116px; --t: 62px; bottom: calc(18px + env(safe-area-inset-bottom)); } }
+@media (max-width: 350px) { .kendali { --a: 112px; --t: 60px; } .tombol[data-h="B"] { right: 70px; } }

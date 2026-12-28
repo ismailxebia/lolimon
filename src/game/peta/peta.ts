@@ -59,7 +59,7 @@ export class Peta {
   awan = new Awan(); sinar!: Sinar;
   /** semua benda kampung; disembunyikan selama pemain di hutan. */
   kampung = new THREE.Group(); hutan = new Hutan(this); diHutan = false; private rintangKampung = this.rintang;
-  private kv = v(0, 0, 0); private jalur: P2[] = []; private tekan = new Set<string>(); private pegang?: { x: number; y: number; t: number; x0: number; y0: number; geser: number }; private macet = 0; private ulang = 0; private dituju?: Orang | "arga";
+  private kv = v(0, 0, 0); private jalur: P2[] = []; private tekan = new Set<string>(); private pegang?: { x: number; y: number; t: number; x0: number; y0: number; geser: number }; private stik = { x: 0, y: 0 }; private macet = 0; private ulang = 0; private dituju?: Orang | "arga";
   /** rincian menurut jarak: daun, rumput, batu, genteng, tokoh, pantulan. */
   lod = new Lod();
   /** sudut turun kamera pilihan pemain (derajat). */
@@ -302,7 +302,9 @@ export class Peta {
     if (k) { if (turun) { this.tekan.add(k); this.jalur = []; this.dituju = undefined; } else this.tekan.delete(k); e.preventDefault(); return; }
     if (turun && !e.repeat && (e.key === "Enter" || e.key === " " || e.code === "KeyE") && this.bebas) { e.preventDefault(); this.sapa(); }
   }
-  lepasSemua() { this.tekan.clear(); this.pegang = undefined; this.miringKam = 0; }
+  lepasSemua() { this.tekan.clear(); this.pegang = undefined; this.miringKam = 0; this.setir(0, 0); }
+  /** analog di layar sentuh: kanan dan bawah menurut layar; (0, 0) = dilepas. */
+  setir(kanan: number, bawah: number) { this.stik.x = kanan; this.stik.y = bawah; }
   /** ajak bicara yang terdekat (tombol Enter, spasi, E, atau tombol di layar). */
   sapa() { if (!this.bebas) return; if (this.diHutan) { if (this.hutan.diAltar) void this.hutan.doa(); return; } const d = this.terdekat(); if (d === "arga") void this.temuiArga(); else if (d) void this.obrol(d); }
   private terdekat(): Orang | "arga" | undefined {
@@ -341,6 +343,7 @@ export class Peta {
       const putar = (kanan: number, bawah: number) => { const a = (this.kam.az * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); x = c * kanan + s * bawah; z = -s * kanan + c * bawah; };
       putar((T.has("r") ? 1 : 0) - (T.has("l") ? 1 : 0), (T.has("d") ? 1 : 0) - (T.has("u") ? 1 : 0));
       const q = this.pegang; if (q) { q.t += dt; if (q.t > 0.28 || q.geser > 14) { q.t = Math.max(q.t, 0.29); this.jalur = []; this.dituju = undefined; const s = this.g.project(p.at(0, 0.6)), dx = q.x - s.x * window.innerWidth, dy = (q.y - (1 - s.y) * window.innerHeight) / Math.max(0.42, Math.sin((this.kam.el * Math.PI) / 180)), L = Math.hypot(dx, dy); if (L > 26) putar(dx / L, dy / L); } }
+      if (this.stik.x || this.stik.y) { this.jalur = []; this.dituju = undefined; putar(this.stik.x, this.stik.y); }
       if (!x && !z && this.jalur.length) { const [a, b] = this.jalur[0], dx = a - p.pos.x, dz = b - p.pos.z, L = Math.hypot(dx, dz); if (L < (this.jalur.length > 1 ? 0.16 : 0.3)) { this.jalur.shift(); if (!this.jalur.length && this.dituju) { const o = this.dituju; this.dituju = undefined; this.kv.set(0, 0, 0); p.play("idle"); if (o === "arga") void this.temuiArga(); else if (o.a.pos.distanceTo(p.pos) < 2.2) void this.obrol(o); } } else { x = dx / L; z = dz / L; } }
     }
     const L = Math.hypot(x, z), s = L ? LAJU : 0, tx = L ? (x / L) * s : 0, tz = L ? (z / L) * s : 0, q = 1 - Math.exp(-dt * (L ? 11 : 15)); this.kv.x += (tx - this.kv.x) * q; this.kv.z += (tz - this.kv.z) * q;

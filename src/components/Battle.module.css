@@ -123,7 +123,7 @@
 @keyframes big { 0% { transform: scale(2.1); opacity: 0; } 16% { transform: none; opacity: 1; } 78% { transform: scale(.97); opacity: 1; } 100% { transform: scale(.94); opacity: 0; } }
 
 .popups { position: absolute; inset: 0; pointer-events: none; }
-.pop { position: absolute; font-family: var(--font-display); font-weight: 700; font-size: 2.5em; color: #fff6dc; text-shadow: 3px 3px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), 0 2px 0 var(--ink); animation: pop 1.15s cubic-bezier(.2,.9,.3,1) both; }
+.pop { position: absolute; white-space: nowrap; font-family: var(--font-display); font-weight: 700; font-size: 2.5em; color: #fff6dc; text-shadow: 3px 3px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), 0 2px 0 var(--ink); animation: pop 1.15s cubic-bezier(.2,.9,.3,1) both; }
 .pop[data-k="crit"] { color: #ffcf3a; font-size: 3.6em; }
 .pop[data-k="miss"] { color: #b9f5ea; font-size: 1.8em; }
 .pop[data-k="buff"] { color: #ffe27a; font-size: 1.7em; }
@@ -237,4 +237,46 @@
 .card[data-big="true"][data-el="Magma"] { color: #ffe391; font-size: clamp(30px, 8.2vw, 136px); text-shadow: 4px 4px 0 #a63614, -3px 0 0 #160d2a, 0 -3px 0 #160d2a, 8px 8px 0 #160d2a; }
 @media (max-width: 820px) {
   .plate[data-el="Magma"][data-side="player"] { bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+
+/* layar sentuh: tombol kecil cukup besar untuk jari, dan tidak masuk ke poni layar */
+[data-sentuh="true"] .tools button { padding: .42em .7em .46em; }
+[data-sentuh="true"] .tools { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); }
+[data-sentuh="true"] .ask kbd::before { content: "TEKAN A"; }
+/* tombol A besar memakai pojok kanan bawah selama ajakan tekan */
+.root:has([data-besar="true"]) .plate[data-side="player"] { opacity: 0; }
+@media (max-width: 820px) and (orientation: portrait) {
+  .root:has(.menu) .plate[data-side="player"][data-side] { bottom: calc(34px + var(--menu, 196px) + env(safe-area-inset-bottom)); }
+  .root[data-fase]:not(:has(.menu)) .plate[data-side="player"][data-side] { bottom: calc(6vh + 16px + env(safe-area-inset-bottom)); }
+  .plate[data-side="player"] { transition: opacity .25s, transform .4s cubic-bezier(.2,.9,.2,1), bottom .3s cubic-bezier(.2,.9,.2,1); }
+  .root:has([data-main="tulis"]) .plate[data-side="enemy"], .root:has([data-main="ingat"]) .plate[data-side="player"] { opacity: 0; }
+  .menu p b { font-size: 1em; }
+}
+
+/* HP mendatar: menu ringkas di kiri bawah, papan nyawa pemain di kanan bawah, arena tetap kelihatan */
+@media (orientation: landscape) and (max-height: 520px) {
+  .root { --s: 1.5px; font-size: clamp(15px, 4.4vh, 18px); }
+  .root .menu.menu { inset: auto auto calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); width: min(56vw, calc(100vw - 270px)); font-size: clamp(13px, 3.7vh, 16px); }
+  .menu.menu > small { display: none; }
+  .menu.menu > div { gap: 9px; }
+  .menu.menu > div button { padding: .3em .6em .34em .95em; }
+  .menu.menu > div button b { font-size: 1.24em; }
+  .menu.menu p { margin-bottom: .2em; }
+  .root[data-fase] .plate.plate { width: 212px; font-size: 14px; }
+  .root[data-fase] .plate.plate[data-side="enemy"] { top: 16px; left: calc(18px + env(safe-area-inset-left)); }
+  .root[data-fase] .plate.plate[data-side="player"] { bottom: calc(18px + env(safe-area-inset-bottom)); right: calc(18px + env(safe-area-inset-right)); }
+  .tools { top: 12px; right: calc(12px + env(safe-area-inset-right)); }
+  .ask.ask { bottom: 40vh; }
+  .ask.ask > i { --d: calc(60px + 150px * (1 - min(1, var(--k) * 1.05))); }
+  .talk p { font-size: 1.1em; min-height: 4.4em; padding: .5em 1em .6em; }
+  .talk[data-small="true"] p { min-height: 0; }
+  .talk[data-small="true"] { top: 52px; right: calc(14px + env(safe-area-inset-right)); width: min(52vw, 24em); height: 120px; }
+  .end { padding: 6vh 5vw 5vh; gap: .4em; } .end h2 { font-size: 42px; } .end p { margin-bottom: .1em; } .end > div { gap: 22px; } .end .go { font-size: 1.3em; }
+  .title { justify-content: flex-end; gap: 9px; padding: 0 calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); background: linear-gradient(90deg, rgba(7,6,12,.92), rgba(7,6,12,.6) 40%, transparent 66%); }
+  .title h1 { position: static; font-size: clamp(34px, 12vh, 52px); text-shadow: 3px 3px 0 #a3321c, 5px 5px 0 var(--ink); }
+  .who { width: 50vw; min-height: 0; } .who h2 { font-size: 1.5em; } .who p { font-size: 1.02em; margin-top: .12em; } .who .mon { margin-top: .12em; }
+  .title .pick { grid-template-columns: repeat(5, 50px); gap: 9px; margin: 3px 0 6px 5px; } .title .pick button { width: 50px; height: 50px; }
+  .title .pick .face { left: -39px; top: -15px; }
+  .title .hero { --s: min(2px, .55vh); right: calc(3vw + env(safe-area-inset-right)); bottom: 0; }
+  .mulai { gap: 24px; margin-left: 8px; } .mulai .go { font-size: 1.25em; } .mulai .alt { font-size: 1.05em; }
 }

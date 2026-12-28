@@ -38,7 +38,7 @@ function Tulis({ m, game }: { m: MainTulis; game: Game }) {
   const P = m.titik.map((t) => ({ x: t.x * 100, y: t.y * 100 })), kini = P[m.n], lalu = P[m.n - 1];
   const garis = (q: { x: number; y: number }[]) => q.map((t) => `${t.x},${t.y}`).join(" ");
   return (
-    <div className={css.tulis} style={{ ["--atas" as string]: `${b.y}px`, ["--bawah" as string]: `${b.y + b.s}px` }} onPointerMove={gerak} onPointerDown={(e) => { jejak.current = []; gerak(e); }}>
+    <div className={css.tulis} data-main="tulis" style={{ ["--atas" as string]: `${b.y}px`, ["--bawah" as string]: `${b.y + b.s}px` }} onPointerMove={gerak} onPointerDown={(e) => { jejak.current = []; gerak(e); }}>
       <b className={css.ajak}>Tarik garis lewat titiknya</b>
       <svg viewBox="0 0 100 100" style={{ left: b.x, top: b.y, width: b.s, height: b.s }} aria-hidden>
         <polyline className={css.pola} points={garis(P)} />
@@ -80,7 +80,7 @@ function Bidik({ m, game, kurir }: { m: MainBidik; game: Game; kurir: boolean })
 const TEMPAT = ["Atas", "Kanan", "Bawah", "Kiri"];
 function Ingat({ m, game }: { m: MainIngat; game: Game }) {
   return (
-    <div className={css.ingat} data-fase={m.fase}>
+    <div className={css.ingat} data-main="ingat" data-fase={m.fase}>
       <b className={css.ajak}>{m.fase === "lihat" ? "Hafalkan urutannya" : "Ulangi urutannya"}</b>
       <div className={css.ubin}>
         {GLIF.map((g, i) => (

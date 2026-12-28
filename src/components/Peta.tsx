@@ -18,7 +18,7 @@ export default function Peta({ s, game }: { s: UiState; game: Game }) {
       {s.lod && <PapanLod a={s.lod} />}
       {s.narasi && <p className={css.narasi} key={s.narasi} role="status">{s.narasi}</p>}
       {s.lewati && <button className={css.lewati} onClick={(e) => { e.currentTarget.blur(); game.peta.lewati(); }}>Lewati <kbd>Esc</kbd></button>}
-      <p className={css.cara} data-on={bebas && !s.ajak}><span>WASD atau klik tanah untuk lari, klik monstermu untuk mengelusnya</span><span>Ketuk tanah untuk lari, tahan dan geser untuk mengarahkan</span></p>
+      <p className={css.cara} data-on={bebas && !s.ajak}><span>WASD atau klik tanah untuk lari, klik monstermu untuk mengelusnya</span><span>Geser analog untuk lari, A untuk bicara, B untuk melihat tim</span></p>
     </>
   );
 }
@@ -80,6 +80,7 @@ function Balon({ b, game }: { b: NonNullable<UiState["balon"]>; game: Game }) {
     const k = (e: KeyboardEvent) => {
       const d = { ArrowUp: -1, ArrowLeft: -1, w: -1, a: -1, ArrowDown: 1, ArrowRight: 1, s: 1, d: 1 }[e.key];
       if (d && b.pilihan && habis) { e.preventDefault(); setAt((q) => (q + d + b.pilihan!.length) % b.pilihan!.length); game.sound.play("select"); }
+      else if (e.key === "Backspace" && !e.repeat) { e.preventDefault(); lanjut(b.pilihan ? b.pilihan.length - 1 : 0); }
       else if ((e.key === "Enter" || e.key === " " || e.key === "e") && !e.repeat) { e.preventDefault(); lanjut(); }
     };
     window.addEventListener("keydown", k);

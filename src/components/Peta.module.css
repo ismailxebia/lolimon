@@ -82,3 +82,25 @@
   .lod { left: 0; top: 104px; }
 }
 @media (prefers-reduced-motion: reduce) { .balon, .balon > i, .tempat { animation-duration: .01s; } .tempat, .narasi { animation: none; } }
+
+/* layar sentuh: pojok bawah milik analog serta tombol A dan B, jadi yang lain naik */
+[data-sentuh="true"] .ajak { pointer-events: auto; }
+[data-sentuh="true"] .ajak kbd::before { content: "A"; }
+[data-sentuh="true"] .kamera nav button { padding: .42em .75em .46em; }
+@media (orientation: portrait) {
+  [data-sentuh="true"] .ajak { bottom: calc(186px + env(safe-area-inset-bottom)); }
+  [data-sentuh="true"] .cara { bottom: calc(186px + env(safe-area-inset-bottom)); }
+}
+@media (orientation: portrait) and (max-width: 820px) {
+  [data-sentuh="true"] .kamera { top: calc(12px + 2.75em + env(safe-area-inset-top)); }
+  [data-sentuh="true"] .tugas { top: calc(12px + 2.75em + env(safe-area-inset-top)); max-width: calc(100vw - 164px); min-height: 2em; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .tugas { left: calc(12px + env(safe-area-inset-left)); top: 12px; max-width: 46vw; }
+  .kamera { right: calc(12px + env(safe-area-inset-right)); top: calc(12px + 2.6em); }
+  .kamera > div { max-height: calc(100vh - 100px); overflow-y: auto; }
+  .tempat { top: 15vh; }
+  [data-sentuh="true"] .cara { max-width: calc(100vw - 420px); bottom: 14px; }
+  [data-sentuh="true"] .ajak { bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .lewati { right: calc(14px + env(safe-area-inset-right)); }
+}

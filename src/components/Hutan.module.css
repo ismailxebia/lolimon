@@ -49,3 +49,14 @@
 @media (pointer: coarse) { .kantong kbd { display: none; } .kantong { padding: .5em .8em .55em; } .lepas { opacity: 1; } }
 @media (max-width: 820px) { .aksi { margin-bottom: 10px; gap: 8px; } .aksi.aksi button { padding: .5em .7em .55em .9em; } .aksi.aksi button:not([data-kartu]) span { display: none; } .kantong { left: 14px; } .papan ul { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .hasil, .lapis { animation: none; } }
+
+/* layar sentuh: kantong pindah ke atas, pojok kiri bawah untuk analog */
+[data-sentuh="true"] .kantong { left: calc(16px + env(safe-area-inset-left)); top: calc(16px + env(safe-area-inset-top)); bottom: auto; padding: .22em .6em .28em .45em; }
+[data-sentuh="true"] .kantong .ikon { width: 17px; height: 24px; }
+@media (orientation: landscape) { [data-sentuh="true"] .kantong { top: calc(16px + 2.3em); } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .hasil { padding: 8vh 5vw 5vh; gap: .3em; } .hasil h2 { font-size: 40px; } .hasil div { gap: 18px; margin-top: .2em; }
+  .aksi { margin-bottom: 9px; } .aksi.aksi button { padding: .2em .7em .26em .85em; } .aksi .ikon { width: 16px; height: 22px; }
+  .lapis { padding: 8px 14px; } .papan { max-height: calc(100vh - 28px); padding: .5em .8em .6em; } .papan header { margin-bottom: .3em; } .papan h2 { font-size: 1.5em; }
+}
+[data-sentuh="true"] .kantong kbd { display: none; }

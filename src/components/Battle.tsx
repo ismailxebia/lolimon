@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Game } from "@/game/game";
 import { daya, MAKS_CAP, MOODS, MONSTERS, LAWAN, PICK, Store, TRAINERS, monsterOf, type Mood, type Prompt, type Side, type UiState } from "@/game/data";
+import Kendali, { useSentuh } from "./Kendali";
 import { AksiLiar, KantongMap, LapisLiar } from "./Hutan";
 import Peta from "./Peta";
 import Tangkas from "./Tangkas";
@@ -13,7 +14,7 @@ export default function Battle() {
   const [store] = useState(() => new Store());
   const [game, setGame] = useState<Game | null>(null);
   const [err, setErr] = useState("");
-  const s = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const s = useSyncExternalStore(store.subscribe, store.get, store.get), sentuh = useSentuh();
 
   useEffect(() => {
     let g: Game | null = null, gone = false;
@@ -32,12 +33,13 @@ export default function Battle() {
   }, [store]);
 
   return (
-    <main className={css.root}>
+    <main className={css.root} data-sentuh={sentuh} data-fase={s.phase}>
       <canvas ref={canvas} className={css.canvas} />
       {game && <AdeganDuel s={s} game={game} />}
       {s.phase === "menu" && game && <Menu s={s} game={game} />}
       {(s.phase === "loading" || s.phase === "title") && <Title s={s} game={game} onStart={() => game?.masukPeta()} onDuel={() => void game?.start()} />}
       {s.phase === "peta" && game && <><Peta s={s} game={game} /><KantongMap s={s} game={game} /></>}
+      {sentuh && game && <Kendali s={s} game={game} />}
       {s.liar && game && s.phase !== "peta" && <LapisLiar s={s} game={game} />}
       {(s.phase === "win" || s.phase === "lose") && (
         <div className={css.end}>
@@ -64,7 +66,7 @@ export function AdeganDuel({ s, game }: { s: UiState; game: Game }) {
       <div className={css.bar} data-on={s.bars} /><div className={css.bar} data-on={s.bars} data-b />
       <Bars s={s} game={game} />
       <div className={css.popups}>
-        {s.popups.map((p) => <span key={p.id} className={css.pop} data-k={p.kind} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}>{p.text}</span>)}
+        {s.popups.map((p) => <span key={p.id} className={css.pop} data-k={p.kind} style={{ left: `clamp(${p.text.length * 0.29}em, ${p.x * 100}%, calc(100% - ${p.text.length * 0.29}em))`, top: `${p.y * 100}%` }}>{p.text}</span>)}
       </div>
       {s.card && <div key={s.card.name} className={css.card} data-big={s.card.big} data-el={s.card.el}><b>{s.card.name}</b></div>}
       {s.cutin && <div className={css.cut} data-side={s.cutin.side} data-el={game.monster(s.cutin.side).el}><Face id={s.cutin.face} mood="teriak" /></div>}
@@ -217,9 +219,16 @@ function Menu({ s, game }: { s: UiState; game: Game }) {
     return () => window.removeEventListener("keydown", k);
   });
   useEffect(() => { game.preview(list[at]); return () => game.preview(null); }, [at, game, list]);
+  // papan nyawa pemain duduk tepat di atas menu, setinggi apa pun menunya di layar itu
+  const el = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const n = el.current, akar = n?.parentElement; if (!n || !akar) return;
+    const o = new ResizeObserver(() => akar.style.setProperty("--menu", `${n.offsetHeight}px`)); o.observe(n);
+    return () => o.disconnect();
+  }, []);
   const m = list[at];
   return (
-    <nav className={css.menu} aria-label="Pilih jurus">
+    <nav ref={el} className={css.menu} aria-label="Pilih jurus">
       {s.liar && <AksiLiar s={s} game={game} />}
       <p><b>{ok(at) ? m.desc || (m.power ? "Tekan tepat saat cincinnya menyatu." : m.tag) : `Tenaga kurang. Butuh ${-m.energy}, baru ada ${s.player.energy}.`}</b></p>
       <div>
