@@ -15,6 +15,7 @@ import { Satwa } from "./satwa";
 import { angin } from "./angin";
 import { bangkit, bersihkan, debu, pulangMenang } from "./amuk";
 import { JATUH, Lod, lod } from "./lod";
+import { JalaBanyak, Penggabung } from "./gabung";
 import { Candi, MATAHARI_CANDI, SOROT_CANDI } from "./candi";
 import { HX as HX_CANDI } from "./denahCandi";
 import { Hutan, SOROT_HUTAN } from "./hutan";
@@ -74,7 +75,7 @@ export class Peta {
   private arahSinar = MATAHARI.clone().negate(); private rintangKampung = this.rintang;
   private kv = v(0, 0, 0); private jalur: P2[] = []; private tekan = new Set<string>(); private pegang?: { x: number; y: number; t: number; x0: number; y0: number; geser: number }; private stik = { x: 0, y: 0 }; private macet = 0; private ulang = 0; private dituju?: Orang | "arga";
   /** rincian menurut jarak: daun, rumput, batu, genteng, tokoh, pantulan. */
-  lod = new Lod();
+  lod = new Lod(); gabung = new Penggabung();
   /** sudut turun kamera pilihan pemain (derajat). */
   private turunKam = SUDUT.awal; private miringKam = 0; private jauhKam = 40; get jarakKam() { return this.jauhKam; }
   /** arah kamera pilihan pemain: isometrik (PUTAR) atau lurus (0). `naikKam` = kamera terangkat karena teras menutupi pemain. */
@@ -490,7 +491,8 @@ export class Peta {
   /** HP: perabot kecil tidak ikut digambar di pantulan air (tidak terbaca di sela riak), dan letak benda dihitung sekali per frame, bukan sekali per lintasan. */
   private ringankan() {
     if (!HP) return; const K = new THREE.Vector3(); this.pemain.hemat = this.pet.a.hemat = this.arga.hemat = 2; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false;
-    this.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || m.layers.mask !== 1 || (m as THREE.InstancedMesh).isInstancedMesh || !m.geometry.attributes.position || (m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); m.getWorldScale(K); if (m.geometry.boundingSphere!.radius * Math.max(K.x, K.y, K.z) < 0.75) m.layers.set(1); });
+    this.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || m instanceof JalaBanyak || m.layers.mask !== 1 || (m as THREE.InstancedMesh).isInstancedMesh || !m.geometry.attributes.position || (m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); m.getWorldScale(K); if (m.geometry.boundingSphere!.radius * Math.max(K.x, K.y, K.z) < 0.75) m.layers.set(1); });
+    for (const akar of [this.kampung, this.hutan.isi.grup, this.candi.isi.grup]) this.gabung.tambah(akar);
   }
   /** susun shader di muka supaya masuk map tidak tersendat. */
   panaskan() { this.ringankan(); const g = this.g; this.scene.add(new THREE.Object3D()); g.camera.layers.enable(1); this.kamera(0, 0); g.post.tilt.kuat = 0; g.renderer.compile(this.scene, g.camera); this.rintang.siapkan(); }

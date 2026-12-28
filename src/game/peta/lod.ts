@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { hemat } from "../mutu";
 import { rng } from "../textures";
+import { GABUNG, JalaBanyak, jalaKartu, type Potong } from "./gabung";
 
 const DEKAT = 8, BATAS = 27, SISA = 0.3, PITA = 0.12, PETAK = 7;
 /** jarak ganti bentuk batu dan genteng; lebih jauh dari `HILANG` tidak digambar. */
@@ -62,13 +63,15 @@ const PANTUL = hemat(0.24, 0.36);
 /** arah bayangan jatuh per satuan tinggi. */
 export const JATUH = new THREE.Vector3(1.1, 0, -0.77);
 
-interface Petak { m: THREE.Mesh; g: THREE.InstancedBufferGeometry; n: number; c: THREE.Vector3; r: number; bayang: boolean; pakai: number }
+interface Petak { m?: THREE.Mesh; g?: THREE.InstancedBufferGeometry; n: number; c: THREE.Vector3; r: number; bayang: boolean; pakai: number }
+/** HP: petak di dalam satu jala gabungan. `n` = seluruh indeksnya, `petak` = angka LOD-nya, `jatuh` = bayangannya mengenai layar. */
+interface PotongPetak extends Potong { petak: Petak & { jatuh?: boolean } }
 interface Sebaran { im: THREE.InstancedMesh[]; isi: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number; k: number }[] }
 interface Bentuk { m: THREE.Object3D[]; x: number; z: number; k: number }
 export interface AngkaLod { kartu: number; semua: number; petak: number; petakSemua: number; batu: number[]; atap: number[]; tokoh: number[]; pantul: boolean }
 
 export class Lod {
-  private petak: Petak[] = []; private sebaran: Sebaran[] = []; private bentuk: Bentuk[] = [];
+  private petak: (Petak & { jatuh?: boolean })[] = []; private mantul = false; private sebaran: Sebaran[] = []; private bentuk: Bentuk[] = [];
   private pf = new THREE.Vector3(1e9, 0, 0); private fr = new THREE.Frustum(); private pv = new THREE.Matrix4(); private bola = new THREE.Sphere();
   angka: AngkaLod = { kartu: 0, semua: 0, petak: 0, petakSemua: 0, batu: [0, 0, 0], atap: [0, 0, 0], tokoh: [0, 0, 0], pantul: true };
 
@@ -76,8 +79,17 @@ export class Lod {
   kartu(a: Record<string, number[]>, dasar: THREE.BufferGeometry, mat: { m: THREE.Material; d: THREE.Material }, bayang: boolean) {
     const grup = new THREE.Group(), rd = rng(311), P = a.iPos, laci = new Map<string, number[]>();
     for (let i = 0; i < P.length / 3; i++) { const k = `${Math.floor(P[i * 3] / PETAK)},${Math.floor(P[i * 3 + 2] / PETAK)}`; if (!laci.has(k)) laci.set(k, []); laci.get(k)!.push(i); }
+    for (const id of laci.values()) for (let i = id.length - 1; i > 0; i--) { const j = Math.floor(rd() * (i + 1)); [id[i], id[j]] = [id[j], id[i]]; }
+    if (GABUNG) {
+      const J = dasar.index!.count, semua = [...laci.values()], v = new THREE.Vector3(), Q: PotongPetak[] = []; let mulai = 0;
+      for (const id of semua) {
+        const b = new THREE.Box3(); id.forEach((s) => b.expandByPoint(v.set(P[s * 3], P[s * 3 + 1], P[s * 3 + 2]))); const s = b.getBoundingSphere(new THREE.Sphere()), petak = { n: id.length, c: s.center, r: s.radius + 1.3, bayang, pakai: id.length, jatuh: true };
+        this.petak.push(petak); Q.push({ mulai, n: id.length * J, c: petak.c, r: petak.r, petak }); mulai += id.length * J;
+      }
+      const m = new JalaBanyak(jalaKartu(a, dasar, semua), mat.m, Q, ({ petak: q }, B) => (B ? (q.jatuh ? Math.ceil(q.pakai * HEMAT_BAYANG) : 0) : this.mantul ? Math.ceil(q.pakai * PANTUL) : q.pakai) * J, true);
+      m.customDepthMaterial = mat.d; m.castShadow = bayang; m.receiveShadow = true; grup.add(m); return grup;
+    }
     for (const id of laci.values()) {
-      for (let i = id.length - 1; i > 0; i--) { const j = Math.floor(rd() * (i + 1)); [id[i], id[j]] = [id[j], id[i]]; }
       const g = new THREE.InstancedBufferGeometry(), n = id.length, kotak = new THREE.Box3(), v = new THREE.Vector3(); g.setIndex(dasar.index); for (const k of ["position", "uv", "normal"]) g.setAttribute(k, dasar.attributes[k]);
       for (const [k, isi] of Object.entries(a)) { const o = new Float32Array(n * 3); id.forEach((s, i) => { o[i * 3] = isi[s * 3]; o[i * 3 + 1] = isi[s * 3 + 1]; o[i * 3 + 2] = isi[s * 3 + 2]; }); g.setAttribute(k, new THREE.InstancedBufferAttribute(o, 3)); }
       g.setAttribute("iU", new THREE.InstancedBufferAttribute(new Float32Array(id.map((_, i) => (i + 0.5) / n)), 1)); g.instanceCount = n;
@@ -103,8 +115,8 @@ export class Lod {
     const A = this.angka; A.kartu = A.semua = A.petak = 0; A.petakSemua = this.petak.length;
     for (const p of this.petak) {
       const r = Math.max(0, Math.hypot(p.c.x - fokus.x, p.c.z - fokus.z) - p.r), tampak = this.fr.intersectsSphere(this.bola.set(p.c, p.r));
-      p.pakai = Math.min(p.n, Math.ceil(p.n * rapat(r) * (1 + PITA))); p.g.instanceCount = p.pakai;
-      if (p.bayang) { if (!tampak) { this.bola.center.copy(p.c).addScaledVector(JATUH, 4); this.bola.radius = p.r + 4; } p.m.castShadow = tampak || this.fr.intersectsSphere(this.bola); }
+      p.pakai = Math.min(p.n, Math.ceil(p.n * rapat(r) * (1 + PITA))); if (p.g) p.g.instanceCount = p.pakai;
+      if (p.bayang) { if (!tampak) { this.bola.center.copy(p.c).addScaledVector(JATUH, 4); this.bola.radius = p.r + 4; } p.jatuh = tampak || this.fr.intersectsSphere(this.bola); if (p.m) p.m.castShadow = p.jatuh; }
       A.semua += p.n; if (tampak) { A.petak++; A.kartu += p.pakai; }
     }
     if (Math.hypot(fokus.x - this.pf.x, fokus.z - this.pf.z) < 0.5) return; this.pf.copy(fokus);
@@ -117,7 +129,7 @@ export class Lod {
     for (const b of this.bentuk) { b.k = this.pilih(Math.hypot(b.x - fokus.x, b.z - fokus.z), b.k, b.m.length); b.m.forEach((m, i) => (m.visible = i === b.k)); A.atap[b.k]++; }
   }
   /** pantulan di air cukup sepertiga kartu. */
-  pantul(nyala: boolean) { lod.uPas.value = nyala ? PANTUL : 1; for (const p of this.petak) p.g.instanceCount = nyala ? Math.ceil(p.pakai * PANTUL) : p.pakai; }
+  pantul(nyala: boolean) { lod.uPas.value = nyala ? PANTUL : 1; this.mantul = nyala; for (const p of this.petak) if (p.g) p.g.instanceCount = nyala ? Math.ceil(p.pakai * PANTUL) : p.pakai; }
   /** apakah salah satu titik ini ada di layar? */
   tampak(titik: THREE.Vector3[], r: number) { for (const c of titik) if (this.fr.intersectsSphere(this.bola.set(c, r))) return true; return false; }
 }

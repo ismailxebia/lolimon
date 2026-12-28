@@ -500,7 +500,7 @@ export class Game {
       t.fn?.(q);
       if (q >= 1) { this.tasks.delete(t); t.res(); }
     }
-    if (this.diPeta) { const f = this.peta.update(dt, real); if (HP) this.peta.scene.updateMatrixWorld(); this.post.render(this.time, real, f.fokus, f.rentang, f.bokeh); return; }
+    if (this.diPeta) { const f = this.peta.update(dt, real); if (HP) { this.peta.scene.updateMatrixWorld(); this.peta.gabung.periksa(); } this.post.render(this.time, real, f.fokus, f.rentang, f.bokeh); return; }
     this.updateCam(dt, real);
     if (this.gelanggang?.hidup) this.gelanggang.update(dt, this.cur.look); else this.ambient(dt);
     this.arena.malam = this.rembulan.malam; if (!this.gelanggang?.hidup) this.arena.update(this.time, this.cur.look, this.camera, !this.bebasZoom(this.shotFn) || this.blendT < 1 || (this.shotFn === this.baseShot && this.lion.name === "layangga"));
