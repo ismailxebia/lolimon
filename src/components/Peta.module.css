@@ -29,6 +29,12 @@
 .tugas { position: absolute; left: calc(2.4vw); top: 3vh; max-width: min(24em, 60vw); display: flex; align-items: center; gap: .6em; padding: .28em .9em .34em .6em; background: linear-gradient(90deg, rgba(26,14,10,.82), rgba(26,14,10,.6) 70%, transparent); color: #ffeec4; font-size: 1.05em; line-height: 1.05; pointer-events: none; opacity: 0; transition: opacity .3s; }
 .tugas[data-on="true"] { opacity: 1; }
 .tugas i { flex: none; width: 9px; height: 9px; rotate: 45deg; background: #f0c257; box-shadow: 0 0 0 2px #3a1a0e, 0 0 0 4px #a8361c; margin-left: .2em; }
+/* tujuh Batu Sapta di bawah tujuan */
+.sapta { display: flex; align-items: center; gap: .42em; margin-top: .4em; font-size: .95em; line-height: 1; color: #f0c257; }
+.sapta b { width: .62em; height: .62em; rotate: 45deg; background: #4a3a32; box-shadow: 0 0 0 1px #1a0e0a; }
+.sapta b[data-ada="true"] { box-shadow: 0 0 0 1px #1a0e0a, 0 0 0 2px #fff0cc; animation: dapat .7s cubic-bezier(.2,1.6,.4,1) .4s both; }
+.sapta span { margin-left: .3em; }
+@keyframes dapat { from { scale: 3.2; opacity: 0; } }
 
 /* ajakan bicara */
 .ajak { position: absolute; left: 50%; bottom: calc(7vh + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .55em; white-space: nowrap; padding: .28em .95em .36em .4em; font-family: var(--font-name); font-size: 1.25em; line-height: 1; color: #fff0cc; background: rgba(26,14,10,.88); box-shadow: 0 0 0 2px #1a0e0a, 0 0 0 4px #a5742c, 0 0 0 6px #1a0e0a; animation: naik .18s ease-out; }
@@ -81,7 +87,7 @@
   .kamera { right: 12px; top: calc(12px + 2.6em); }
   .lod { left: 0; top: 104px; }
 }
-@media (prefers-reduced-motion: reduce) { .balon, .balon > i, .tempat { animation-duration: .01s; } .tempat, .narasi { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .balon, .balon > i, .tempat { animation-duration: .01s; } .tempat, .narasi, .sapta b[data-ada] { animation: none; } }
 
 /* layar sentuh: pojok bawah milik analog serta tombol A dan B, jadi yang lain naik */
 [data-sentuh="true"] .ajak { pointer-events: auto; }
@@ -104,3 +110,5 @@
   [data-sentuh="true"] .ajak { bottom: calc(20px + env(safe-area-inset-bottom)); }
   .lewati { right: calc(14px + env(safe-area-inset-right)); }
 }
+/* layar sentuh mendatar: tujuan di bawah tombol Tim, supaya hitungan batu tidak tertutup */
+@media (orientation: landscape) { [data-sentuh="true"] .tugas { left: env(safe-area-inset-left); padding-left: 14px; top: calc(12px + 2.75em + env(safe-area-inset-top)); } }

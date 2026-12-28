@@ -74,10 +74,10 @@ export class Hutan {
   /** dari gapura kampung masuk ke hutan. */
   async masuk() {
     await this.tirai(() => { this.p.pindah("hutan"); this.taruh(H.HX + H.TIBA.x, H.TIBA.z, -Math.PI / 2); this.sisa = 6; this.goyang.t = 0; this.goyang.jeda = 3.5; this.p.lepas();
-      this.sebut("Alas Wingit", "Hutan di barat kampung", this.kosong ? "Ikuti jalan setapak ke pohon terbesar dan temui Ki Wana" : "Cari monster liar di rumput tinggi"); if (this.kosong) for (const id of TRIO) siapkanRelief(id, this.p.g.renderer); });
+      this.sebut("Alas Wingit", "Hutan di barat kampung", this.kosong ? "Ikuti jalan setapak ke pohon terbesar dan temui Ki Wana" : this.p.tujuan("Cari monster liar di rumput tinggi")); if (this.kosong) for (const id of TRIO) siapkanRelief(id, this.p.g.renderer); });
   }
   /** kembali ke perkemahan kampung. */
-  async keluar() { await this.tirai(() => { this.p.pindah("kampung"); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", this.kosong ? "Cari Ki Wana di hutan, lewat gapura di barat" : "Tantang Ki Arga di gerbang candi"); }); }
+  async keluar() { await this.tirai(() => { this.p.pindah("kampung"); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", this.kosong ? "Cari Ki Wana di hutan, lewat gapura di barat" : this.p.tujuan("Tantang Ki Arga di gerbang candi")); }); }
   /** pulang dari duel liar, berdiri di tempat semula. */
   pulang(pos: THREE.Vector3, hadap: number) {
     const p = this.p, S = p.g.store; p.pindah("hutan"); p.batal(); S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, popups: [], tugas: "Cari monster liar di rumput tinggi" });

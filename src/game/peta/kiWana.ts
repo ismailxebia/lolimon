@@ -28,7 +28,7 @@ const slot = (i: number) => TENGAH().addScaledVector(KANAN, (i - 1) * SELA).addS
 interface Bidikan { f: THREE.Vector3 | (() => THREE.Vector3); h: number; el: number; az: number }
 
 /** alat satu babak; semua janjinya berhenti begitu babaknya dilewati. */
-function babak(P: Peta) {
+export function babak(P: Peta) {
   const n = ++P.adegan, g = P.g, S = g.store, sah = () => n === P.adegan, wana = P.hutan.wana, p = P.pemain;
   const tunggu = async <T,>(x: Promise<T>) => { const r = await x; if (!sah()) throw BATAL; return r; }, diam = (s: number) => tunggu(g.wait(s));
   const gerak = (dur: number, fn: (k: number) => void, e = ease.lin) => g.tween(dur, (k) => { if (sah()) fn(k); }, e);
@@ -55,7 +55,7 @@ function babak(P: Peta) {
   const muka = (angguk = 0.55) => arahKartu((P.kam.az * Math.PI) / 180, (-P.kam.el * Math.PI * angguk) / 180);
   return { g, S, sah, tunggu, diam, gerak, menuju, kamera, ucap, jalan, kelopak, muka, wana, p, F: P.fx, Z: P.hutan, nanti: (s: number, fn: () => void) => void g.wait(s).then(() => { if (sah()) fn(); }) };
 }
-const jaga = async (kerja: Promise<void>) => { try { await kerja; } catch (e) { if (e !== BATAL) throw e; } };
+export const jaga = async (kerja: Promise<void>) => { try { await kerja; } catch (e) { if (e !== BATAL) throw e; } };
 
 /** dipanggil hutan saat pemain masuk radius kebun. */
 export function bertemu(P: Peta) {
@@ -127,7 +127,7 @@ function selesai(P: Peta, lompat: boolean) {
   const { g, pemain: p, hutan: Z, pet } = P, S = g.store; if (lompat) { P.adegan++; g.flash("#f6ffe8", 0.7, 0.6); p.pos.copy(tanah(TAMU.x, TAMU.z)); p.lantai = p.pos.y; }
   g.rumble(0); P.badai = 0; g.post.lines = g.post.blur = 0; p.speed = p.scale = 1; p.play("idle"); Z.pulih(); if (!lompat) { Z.sorotan = 1; void g.tween(2.2, (k) => { if (!Z.atur) Z.sorotan = 1 - lembut(k); }); }
   if (lompat || pet.diatur || !pet.a.visible) { const d = DARAT(P); pet.pasang(d.x, d.z, p.pos); } P.penutup = undefined; P.selesaiBicara(); g.sound.peta(true);
-  S.set({ bars: false, lewati: false, tempat: null, narasi: null, trio: null, tugas: "Latih monstermu di rumput tinggi, lalu tantang Ki Arga" }); P.lepas();
+  S.set({ bars: false, lewati: false, tempat: null, narasi: null, trio: null, tugas: P.tujuan("Cari monster liar di rumput tinggi") }); P.lepas();
 }
 
 async function terpilih(P: Peta, i: number) {

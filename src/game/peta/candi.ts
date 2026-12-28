@@ -7,6 +7,7 @@ import { ambang, bangunCandi, type IsiCandi } from "./candiBangun";
 import { Halangan, L2, tepiAir, tinggi } from "./denah";
 import * as C from "./denahCandi";
 import * as H from "./denahHutan";
+import { batuPertama } from "./batuWening";
 import { PERCIK } from "./pancuran";
 import { PENGHUNI } from "./penghuniCandi";
 import type { Orang, Peta } from "./peta";
@@ -27,7 +28,7 @@ export class Candi {
   rintang = new Halangan(C.WILAYAH); isi!: IsiCandi;
   /** Nyi Kenanga dan para Wira. */
   orang: Orang[] = []; private hidup: Tokoh[] = [];
-  private pernah = false; private baca = 0; private T = { api: 0, bunga: 0, debu: 0 };
+  private pernah = false; /** 0..1: huruf prasasti menyala. */ baca = 0; /** 0..1: pelataran meredup untuk adegan. */ sorotan = 0; /** 0..1: kedua sendang bercahaya biru dari dasarnya. */ nyala = 0; private T = { api: 0, bunga: 0, debu: 0 };
   private pintu!: ReturnType<typeof ambang>;
   /** pembicara tanpa badan: balonnya menempel di batu. */
   private batu = { name: "batu", height: 1.9, pos: v(0, 0, 0), at: (_: number, y: number) => this.batu.pos.clone().setY(this.batu.pos.y + y) } as unknown as Actor;
@@ -41,8 +42,9 @@ export class Candi {
     }
   }
   buang() { for (const t of this.hidup) t.buang(); }
+  pulih() { this.baca = this.sorotan = this.nyala = 0; }
   /** dipanggil tiap pindah tempat. Yang sedang dimainkan pemain tidak muncul dua kali. */
-  tampil(ya: boolean) { for (const [i, o] of this.orang.entries()) { o.a.visible = !(o.d.id === "kenanga" && this.p.g.store.state.trainer === "kenanga"); o.sibuk = false; o.a.facing = o.d.hadap; if (ya) o.a.play(o.d.gerak!, { fase: PENGHUNI[i].fase }); o.a.group.visible = ya && o.a.visible; } }
+  tampil(ya: boolean) { for (const [i, o] of this.orang.entries()) { o.a.visible = !(o.d.id === "kenanga" && this.p.g.store.state.trainer === "kenanga"); o.sibuk = false; o.a.facing = o.d.hadap; o.a.speed = 1; o.a.pos.set(C.HX + PENGHUNI[i].x, tinggi(C.HX + PENGHUNI[i].x, o.d.z), o.d.z); o.a.lantai = o.a.pos.y; if (ya) o.a.play(o.d.gerak!, { fase: PENGHUNI[i].fase }); o.a.group.visible = ya && o.a.visible; } }
   async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
     const p = this.p; this.huni(dir); this.isi = await bangunCandi(this.rintang, p.lod, p.g.camera, jeda);
     cermin(this.isi.air.reflektor, p.lod);
@@ -57,14 +59,14 @@ export class Candi {
   async masuk(dari: "kampung" | "hutan") {
     const p = this.p, q = dari === "kampung" ? C.GERBANG.tiba : C.TANGGA_BARAT.tiba;
     await p.hutan.tirai(() => {
-      p.pindah("candi"); this.isi.palang.visible = !this.terbuka; p.hutan.taruh(C.HX + q.x, q.z, dari === "kampung" ? Math.PI : Math.PI / 2); p.hutan.sebut("Candi Wening", "Reruntuhan di balik gerbang", "Baca prasasti di antara dua pilar");
+      p.pindah("candi"); this.isi.palang.visible = !this.terbuka; p.hutan.taruh(C.HX + q.x, q.z, dari === "kampung" ? Math.PI : Math.PI / 2); p.hutan.sebut("Candi Wening", "Reruntuhan di balik gerbang", p.tujuan("Baca prasasti di antara dua pilar"));
       if (this.pernah) { p.lepas(); return; }
       // kunjungan pertama: kamera turun pelan dari puncak pilar ke pemain
       this.pernah = true; const id = p.adegan, awal = v(C.HX, 6.2, -6.4); p.kam.f.copy(awal); p.kam.h = 17; p.arahan = { f: () => v(C.HX, 3.6, -5.2), h: 15.6, ikut: true, cepat: 0.7, tajam: true };
       void p.g.wait(2.3).then(() => { if (id === p.adegan) p.lepas(); });
     }, TIRAI);
   }
-  private async keHutan() { const p = this.p; await p.hutan.tirai(() => { p.pindah("hutan"); p.hutan.taruh(H.HX + H.AMBANG.x, -7.7, 0); p.lepas(); p.hutan.sebut("Alas Wingit", "Hutan di barat kampung", "Cari monster liar di rumput tinggi"); }, TIRAI); }
+  private async keHutan() { const p = this.p; await p.hutan.tirai(() => { p.pindah("hutan"); p.hutan.taruh(H.HX + H.AMBANG.x, -7.7, 0); p.lepas(); p.hutan.sebut("Alas Wingit", "Hutan di barat kampung", p.tujuan("Cari monster liar di rumput tinggi")); }, TIRAI); }
   private async keKampung() { const p = this.p; await p.hutan.tirai(() => { p.pindah("kampung"); p.hutan.taruh(7.5, -10.5, 0); p.lepas(); p.hutan.sebut("Kampung Lereng Arga", "Kaki gerbang candi", "Gerbang terbuka. Candi Wening bisa dikunjungi kapan saja"); }, TIRAI); }
 
   /* ---------- yang bisa dibaca ---------- */
@@ -87,7 +89,9 @@ export class Candi {
     const f = p.scene.fog as THREE.Fog; f.color.set("#dcb79c"); f.near = p.jarakKam + 6; f.far = p.jarakKam + 50;
     const A = p.atap.u; A.uAtas.value.set("#8c93bd"); A.uBawah.value.set("#ecc7a6"); A.uAwan.value.set("#fff0d6"); A.uTeduh.value.set("#c0a3b4"); A.uGunung.value.set("#a07f92"); A.uTurun.value = 0.2; A.uBulan.value = 1;
     const W = this.isi.air; W.uSurya.value.set("#ffe0a8"); W.uDalam.value.set("#1f6f7c"); W.uDangkal.value.set("#8fb8a0");
-    const P = C.PRASASTI; p.gaib.position.set(C.HX + P.x, C.TERAS.t + 1.5, P.z + 0.8); p.gaib.color.set("#ffb45a"); p.gaib.intensity = 3 + this.baca * 16; p.unggun.intensity = 0;
+    // adegan batu: matahari tertahan sebentar, sendangnya yang menerangi
+    const s = this.sorotan, y = this.nyala; if (s > 0) { p.surya.intensity *= 1 - 0.5 * s; p.langit.intensity *= 1 - 0.34 * s; f.color.lerp(c("#5f7f9c"), 0.4 * s); } if (y > 0) { W.uDalam.value.lerp(c("#3fb4ff"), 0.85 * y).multiplyScalar(1 + 0.9 * y); W.uDangkal.value.lerp(c("#9fe0ff"), 0.7 * y); }
+    const P = C.PRASASTI; p.gaib.position.set(C.HX + P.x, C.TERAS.t + 1.5, P.z + 0.8); p.gaib.color.set("#ffb45a"); p.gaib.intensity = 3 + this.baca * 16; p.unggun.intensity = 0; if (y > 0.02) { p.gaib.position.set(C.HX + C.KOLAM.x, 0.7, C.KOLAM.z); p.gaib.color.set("#62b8ff"); p.gaib.intensity = 16 * y; }
     this.isi.pijar.value = 0.34 + 0.1 * Math.sin(T * 1.3) + this.baca * 0.6;
     // aksara menyala satu-satu mengikuti telunjuk Nyi Kenanga: dua baris tiap sapuan, seirama kliplnya
     { const o = this.orang[0]; this.isi.telunjuk.value = o.a.visible && !o.sibuk && o.a.playing === "idleKhas" ? telunjuk(o.a.fase * 10) : -9; }
@@ -97,6 +101,7 @@ export class Candi {
   }
   update(dt: number) {
     const p = this.p, { g, fx: F } = p, a = p.pemain.pos, f = p.kam.f, x = a.x - C.HX, S = g.store, T = this.T;
+    { const c = S.state.cerita, o = this.orang[0]; if (p.bebas && c.awal && !c.batu.length && o.a.visible && Math.hypot(a.x - o.a.pos.x, a.z - o.a.pos.z) < 3.6) void batuPertama(p); }
     if (p.bebas) { if (x < C.TANGGA_BARAT.x && Math.abs(a.z - 4) < 1.7) void this.keHutan(); else if (this.terbuka && a.z > C.GERBANG.z && Math.abs(x) < 1.8) void this.keKampung(); const n = p.bebas ? this.ajakan() : null; if (S.state.ajakan !== n) S.set({ ajakan: n }); } else if (S.state.ajakan) S.set({ ajakan: null });
     T.api += dt; while (T.api > 0.05) { T.api -= 0.05; for (const o of this.isi.dian) if (o.distanceTo(f) < 16) { F.emit({ n: 1, pos: o, spread: [0.06, 0.02, 0.06], dir: v(0.1, 1, 0), cone: 0.12, speed: [0.6, 1.2], drag: 0.9, life: [0.28, 0.55], size: [0.28, 0.06], colors: ["#fff0a8", "#ffae2e", "#ff5a18", "#7a1a18"], gain: 1.25, kind: "flame" }); if (Math.random() < 0.03) F.emit({ n: 1, pos: o, dir: v(0.2, 1, 0), cone: 0.3, speed: [0.5, 1.1], drag: 0.3, life: [1, 2], size: [0.04, 0.02], colors: ["#ffd070", "#ff6a20"], gain: 2.4 }); } }
     // bunga kamboja lepas satu-satu dari ujung cabangnya

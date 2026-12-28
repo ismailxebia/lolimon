@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "@/game/game";
 import { SUDUT, type UiState } from "@/game/data";
+import { SAPTA } from "@/game/peta/sapta";
 import PilihKartu from "./PilihKartu";
 import css from "./Peta.module.css";
 
@@ -13,7 +14,7 @@ export default function Peta({ s, game }: { s: UiState; game: Game }) {
     <>
       {s.balon && <Balon key={s.balon.id} b={s.balon} game={game} />}
       {s.tempat && !s.balon && (!s.bars || s.prolog || s.lewati) && <div className={css.tempat}><h2>{s.tempat.nama}</h2><p>{s.tempat.sub}</p></div>}
-      {s.tugas && <p className={css.tugas} data-on={bebas} key={s.tugas}><i />{s.tugas}</p>}
+      {s.tugas && <p className={css.tugas} data-on={bebas} key={s.tugas}><i /><span>{s.tugas}{s.cerita.awal && <Sapta batu={s.cerita.batu} />}</span></p>}
       {s.ajak && bebas && <button className={css.ajak} key={s.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajak === "Ki Arga" && !s.cerita.kosong ? "Tantang Ki Arga" : `Bicara dengan ${s.ajak}`}</button>}
       {!s.bars && <Kamera s={s} game={game} />}
       {s.lod && <PapanLod a={s.lod} />}
@@ -23,6 +24,11 @@ export default function Peta({ s, game }: { s: UiState; game: Game }) {
       <p className={css.cara} data-on={bebas && !s.ajak}><span>WASD atau klik tanah untuk lari{s.cerita.kosong ? ", Enter untuk bicara" : ", klik monstermu untuk mengelusnya"}</span><span>Geser analog untuk lari, A untuk bicara{s.cerita.kosong ? "" : ", B untuk melihat tim"}</span></p>
     </>
   );
+}
+
+/** tujuh batu yang dicari: yang sudah didapat menyala dengan warnanya. */
+function Sapta({ batu }: { batu: string[] }) {
+  return <small className={css.sapta} role="img" aria-label={`Batu Sapta ${batu.length} dari ${SAPTA.length}`}>{SAPTA.map((b) => <b key={b.id} data-ada={batu.includes(b.id)} style={{ background: batu.includes(b.id) ? b.warna : undefined }} />)}<span>{batu.length}/{SAPTA.length}</span></small>;
 }
 
 /** arah dan sudut turun kamera; keduanya disimpan di browser. */

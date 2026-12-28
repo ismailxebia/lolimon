@@ -181,7 +181,7 @@ export interface UiState {
   /** cerita awal di situs galian: pemain belum punya monster, jadi tombol timnya belum ada. */
   prolog: boolean;
   /** jalan cerita: `kosong` = pemain belum punya monster, `awal` = monster pertama yang dipilihnya. */
-  cerita: { kosong: boolean; awal: string | null };
+  cerita: { kosong: boolean; awal: string | null; /** id Batu Sapta yang sudah didapat (lihat peta/sapta.ts). */ batu: string[] };
   /** tiga kartu di altar Ki Wana sedang ditawarkan; `i` = yang sedang dilirik. */
   trio: { isi: string[]; i: number } | null;
   /** keterangan cerita di adegan pembuka. */
@@ -205,7 +205,7 @@ export const freshFighters = (trainer = "damar", id = monsterId("player", traine
   return { player, enemy: segar(monsterOf("enemy", trainer).hp, 20) };
 };
 export class Store {
-  state: UiState = { phase: "loading", progress: 0, hud: false, bars: false, ...freshFighters(), trainer: "damar", line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], balon: null, ajak: null, ajakan: null, kantong: { kartu: 0, isi: [], aktif: -1 }, liar: null, akhir: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, prolog: false, cerita: { kosong: false, awal: null }, trio: null, kamera: SUDUT.awal, lurus: false, lod: null, sound: true, fast: false, turn: 1 };
+  state: UiState = { phase: "loading", progress: 0, hud: false, bars: false, ...freshFighters(), trainer: "damar", line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], balon: null, ajak: null, ajakan: null, kantong: { kartu: 0, isi: [], aktif: -1 }, liar: null, akhir: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, prolog: false, cerita: { kosong: false, awal: null, batu: [] }, trio: null, kamera: SUDUT.awal, lurus: false, lod: null, sound: true, fast: false, turn: 1 };
   private subs = new Set<() => void>();
   subscribe = (f: () => void) => { this.subs.add(f); return () => void this.subs.delete(f); };
   get = () => this.state;

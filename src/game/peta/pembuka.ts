@@ -8,6 +8,7 @@ import { ease, v } from "../panggung";
 import type { Actor } from "../sprite";
 import { GAPURA, L2, layar, tinggi, type P2 } from "./denah";
 import type { Peta } from "./peta";
+import { buatBatu, SAPTA } from "./sapta";
 import { PEMBUKA } from "./warga";
 
 /** tempat pemain akhirnya berhenti, dan titik-titik jatuhnya: [kanan, mendekat] dari situ menurut layar. */
@@ -21,7 +22,6 @@ const BATAL = Symbol("adegan dihentikan");
 const main = (a: Actor, n: string, ganti: string, opts?: { restart?: boolean }) => a.play(a.punya(n) ? n : ganti, opts);
 
 const tuanRumah = (P: Peta) => { const id = P.pemain.name === "damar" ? "gani" : "damar", o = P.orang.find((q) => q.d.id === id)!, sisi = id === "damar" ? -1 : 1; return { id, o, sisi }; };
-const SAPTA = ["#ff7a4a", "#f6c24e", "#9ae06a", "#6fc4b0", "#62b8ff", "#b48cff", "#ff9ac4"];
 
 /** keadaan akhir adegan: dipakai saat selesai wajar dan saat dilewati. */
 export function akhiri(P: Peta, lompat: boolean) {
@@ -42,11 +42,11 @@ export async function pembuka(P: Peta) {
 }
 type Orang = Peta["orang"][number];
 /** berlari atau berjalan menyusuri jalur yang bebas halangan. */
-async function berjalan(P: Peta, o: Orang, ke: P2, laju: number, klip: string, sah: () => boolean) {
+export async function berjalan(P: Peta, o: Orang, ke: P2, laju: number, klip: string, sah: () => boolean) {
   const a = o.a, titik: P2[] = [[a.pos.x, a.pos.z], ...P.rintang.jalur(a.pos.x, a.pos.z, ke[0], ke[1]), ke], nama = a.punya(klip) ? klip : "walk"; a.play(nama); a.speed = P.tempo(nama, laju);
   for (let i = 1; i < titik.length; i++) {
     const [x0, z0] = titik[i - 1], [x1, z1] = titik[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.03) continue; const w = Math.atan2(x1 - x0, z1 - z0);
-    await P.g.tween(L / laju, (k) => { if (!sah()) return; a.pos.x = x0 + (x1 - x0) * k; a.pos.z = z0 + (z1 - z0) * k; a.facing += Math.atan2(Math.sin(w - a.facing), Math.cos(w - a.facing)) * 0.18; }); if (!sah()) throw BATAL;
+    await P.g.tween(L / laju, (k) => { if (!sah()) return; a.pos.x = x0 + (x1 - x0) * k; a.pos.z = z0 + (z1 - z0) * k; a.pos.y = a.lantai = tinggi(a.pos.x, a.pos.z); a.facing += Math.atan2(Math.sin(w - a.facing), Math.cos(w - a.facing)) * 0.18; }); if (!sah()) throw BATAL;
   }
   a.play("idle"); a.speed = 1;
 }
@@ -120,16 +120,16 @@ async function adegan(P: Peta, sah: () => boolean) {
 
   /** bayangan masa lalu di atas gerbang: tujuh batu menyala satu per satu, lalu melesat ke tujuh arah. */
   async function sapta() {
-    const geo = new THREE.DodecahedronGeometry(0.27, 0), grup = new THREE.Group(), pusat = v(7.6, L2 + 2.7, -10.9);
-    const isi = SAPTA.map((c, i) => { const a = ((i - 3) / 3) * 1.32, m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.75, flatShading: true, roughness: 0.5 })), q = pusat.clone().add(v(Math.sin(a) * 2.7, Math.cos(a) * 2.1 - 0.5, 0)); m.position.copy(q); m.scale.setScalar(0); m.layers.set(1); grup.add(m); return { m, q, c, a, k: 0, lepas: 0 }; });
+    const grup = new THREE.Group(), pusat = v(7.6, L2 + 2.7, -10.9);
+    const isi = SAPTA.map(({ warna: c }, i) => { const a = ((i - 3) / 3) * 1.32, m = buatBatu(c), q = pusat.clone().add(v(Math.sin(a) * 2.7, Math.cos(a) * 2.1 - 0.5, 0)); m.position.copy(q); grup.add(m); return { m, q, c, a, k: 0, lepas: 0 }; });
     P.scene.add(grup); let hidup = true;
     void g.tween(30, () => { if (!hidup || !sah()) return; const t = g.time; for (const [i, b] of isi.entries()) { b.m.scale.setScalar(Math.max(1e-3, b.k)); b.m.rotation.set(t * 0.9 + i, t * 1.3 + i * 2, 0); if (!b.lepas) b.m.position.copy(b.q).setY(b.q.y + Math.sin(t * 2 + i) * 0.08); } });
     try {
       await diam(0.8); kisah(PEMBUKA.sapta);
       for (const [i, b] of isi.entries()) { void gerak(0.4, (k) => (b.k = k), ease.back); g.sound.play("aksara", i % 4); F.glow(b.q.clone(), b.c, 0.95, 0.7, 1.1); F.sparks(b.q, 7, 2, ["#ffffff", b.c]); await diam(0.17); }
-      await diam(0.95); F.gather(pusat, 22, 2.6, SAPTA, 0.09); await diam(0.35); g.sound.play("dash"); g.sound.play("whoosh"); g.shake(0.25); g.shockwave(pusat, 0.03, 0.7);
+      await diam(0.95); F.gather(pusat, 22, 2.6, SAPTA.map((b) => b.warna), 0.09); await diam(0.35); g.sound.play("dash"); g.sound.play("whoosh"); g.shake(0.25); g.shockwave(pusat, 0.03, 0.7);
       for (const b of isi) { b.lepas = 1; const q0 = b.m.position.clone(), ke = pusat.clone().add(v(Math.sin(b.a) * 17, 5 + Math.cos(b.a) * 7, Math.cos(b.a * 2.3) * 6)); void gerak(1.15 + Math.abs(b.a) * 0.12, (k) => { b.m.position.lerpVectors(q0, ke, k); b.m.position.y += Math.sin(k * Math.PI) * 1.3; b.k = 1 - k * 0.45; F.emit({ n: 2, pos: b.m.position, spread: 0.06, cone: 1, speed: [0.05, 0.4], drag: 1.5, life: [0.35, 0.8], size: [0.12, 0.03], colors: ["#ffffff", b.c], gain: 2 }); }, ease.in2); }
       await diam(1.7);
-    } finally { hidup = false; P.scene.remove(grup); geo.dispose(); for (const b of isi) b.m.material.dispose(); }
+    } finally { hidup = false; P.scene.remove(grup); for (const b of isi) (b.m.material as THREE.Material).dispose(); }
   }
 }

@@ -54,7 +54,6 @@
 [data-sentuh="true"] .kantong { left: calc(16px + env(safe-area-inset-left)); top: calc(16px + env(safe-area-inset-top)); bottom: auto; padding: .22em .6em .28em .45em; }
 [data-sentuh="true"] .kantong .ikon { width: 17px; height: 24px; }
 @media (max-width: 370px) { [data-sentuh="true"] .kantong { left: 7px; } } /* HP sempit: tidak menindih tombol di kanannya */
-@media (orientation: landscape) { [data-sentuh="true"] .kantong { top: calc(16px + 2.3em); } }
 @media (orientation: landscape) and (max-height: 520px) {
   .hasil { padding: 8vh 5vw 5vh; gap: .3em; } .hasil h2 { font-size: 40px; } .hasil div { gap: 18px; margin-top: .2em; }
   .aksi { margin-bottom: 9px; } .aksi.aksi button { padding: .2em .7em .26em .85em; } .aksi .ikon { width: 16px; height: 22px; }

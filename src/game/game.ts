@@ -758,7 +758,7 @@ export class Game {
   muat(id: string) { return this.sheets[id]; }
   punyaImut(m: { name: string }) { return Object.keys(IMUT).some((id) => MONSTERS[id] === m); }
   /** jalan cerita: belum punya monster, atau sudah membawa yang dipilih di altar. */
-  aturCerita(kosong: boolean, awal: string | null = null) { tim.awal = awal; this.store.set({ cerita: { kosong, awal } }); if (this.store.state.kantong.aktif !== -1 && (kosong || awal)) aturKantong(this.store, { aktif: -1 }); if (this.peta) { this.peta.pet.ada = !kosong; if (awal) this.peta.pet.pakai(this.imut()); } }
+  aturCerita(kosong: boolean, awal: string | null = null) { tim.awal = awal; this.store.set({ cerita: { kosong, awal, batu: [] } }); if (this.store.state.kantong.aktif !== -1 && (kosong || awal)) aturKantong(this.store, { aktif: -1 }); if (this.peta) { this.peta.pet.ada = !kosong; if (awal) this.peta.pet.pakai(this.imut()); } }
   bukaPapan(on: boolean) { if (this.store.state.papan === on || (on && this.store.state.cerita.kosong)) return; if (on && !this.peta.bebas) return; if (on) this.peta.berhenti(); else this.peta.kunci = false; this.sound.play("select"); this.store.set({ papan: on, ajak: null, ajakan: null }); }
   /** -1 = kembali ke monster bawaan trainer. */
   pilihMonster(i: number) { if (this.store.state.kantong.aktif !== i) { aturKantong(this.store, { aktif: i }); this.sound.play("buff"); } if (!this.liar) { this.samakan(); this.store.set({ ...this.segar() }); } this.peta?.pet.pakai(this.imut()); }

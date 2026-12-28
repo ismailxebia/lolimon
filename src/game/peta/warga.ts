@@ -89,7 +89,31 @@ export const KI_WANA = {
     merakara: "Merakara. Dia membaca lebih banyak daripada kita berdua.",
     layangga: "Layangga. Jangan titip makanan padanya.",
   } as Record<string, string>,
-  pesan: ["Sekarang soal tujuh Batu Sapta. Tiap batu dijaga tempat yang menyembunyikannya, jadi jangan terburu-buru.", "Berlatihlah dulu di rumput tinggi. Kalau kartu sucimu habis, altar ini selalu terbuka."],
+  pesan: ["Sekarang soal tujuh Batu Sapta. Yang pertama tidak jauh. Masuklah lewat ambang batu di timur hutan ini.", "Di baliknya ada Candi Wening. Nyi Kenanga sedang membaca prasastinya, tanyalah padanya.", "Kalau ragu, berlatihlah dulu di rumput tinggi. Kalau kartu sucimu habis, altar ini selalu terbuka."],
   /** obrolan sesudahnya. */
   kata: { awal: ["Dengarkan rumputnya. Yang bergoyang sendiri biasanya sedang menunggumu.", "Dua kartu yang lain titip salam."], win: ["Ki Arga akhirnya duduk juga, ya. Tanahnya terasa lebih ringan."], lose: ["Pohon ini juga pernah patah. Lihat dia sekarang."] },
+};
+
+/** sudah punya monster, belum punya batu: ke mana mencarinya. */
+export const PETUNJUK_BATU: Record<string, string[]> = {
+  wana: ["Ambang batunya di timur, di seberang jembatan. Nyi Kenanga ada di baliknya."],
+  gani: ["Wah, sudah ada temannya! Nah, batunya. Coba tanya Nyi Kenanga di Candi Wening, lewat ambang batu di hutan."],
+  damar: ["Kalian cocok. Batu pertamanya coba cari di Candi Wening, lewat ambang batu di hutan."],
+};
+export const SESUDAH_BATU: Record<string, string[]> = {
+  kenanga: ["Baris di bawahnya masih kubersihkan. Kalau menyebut batu lain, kamu yang pertama kuberi tahu.", "Naganya terlihat lebih lega, ya?"],
+};
+
+/** BATU TIRTA, Batu Sapta pertama, di sendang Candi Wening. */
+export const BATU_TIRTA = {
+  buka: "Pelan-pelan. Aku baru sampai di baris terakhir, dan yang ini bukan hitungan tari.",
+  tanya: "Apa di situ ada kata Batu Sapta, Nyi? Aku mencari tujuh.",
+  jawab: "Ada satu. Berdirilah di sampingku. Hurufnya cuma menyala kalau dibaca keras-keras.",
+  baris: "\u201cNaga menelan cahaya. Pada hitungan ketiga, airnya mengembalikan yang dititipkan.\u201d",
+  hitung: ["Satu.", "Dua.", "Tiga."],
+  dalam: "Itu dia, di dasar sendang. Tapi dalam sekali.",
+  lirik: "Sepertinya ada yang lebih berani daripada kita berdua.",
+  tunggu: "Sabar. Naga selalu mengembalikan titipannya.",
+  tutup: ["Batu Tirta. Ia menyimpan mata air pertama lereng ini.", "Satu sudah pulang, enam masih menunggu. Baris berikutnya aus, jadi beri aku waktu."],
+  pamit: "Terima kasih, Nyi. Satu dari tujuh.",
 };
