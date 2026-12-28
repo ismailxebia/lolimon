@@ -43,7 +43,8 @@ const LOKASI: Record<Lokasi, { x: number; kanan: number; kiri: number; belakang:
 /** pemain selalu berlari (satuan per detik); panjang satu putaran klip (satuan) tokoh 3D. */
 const LAJU = 4.2, PUTARAN = { jelajah: 56 / 46, lari: 100 / 46 };
 /** tinggi dunia yang terlihat setinggi layar. Lensanya panjang supaya garis-garisnya nyaris sejajar, seperti gambar isometrik. */
-const LUAS = 13.2, FOV = 20;
+/** tinggi pandangan saat menjelajah (satuan dunia); di HP 10% lebih dekat ke pemain. Adegan memakai jaraknya sendiri. */
+const LUAS = hemat(12, 13.2), FOV = 20;
 /** tempat setelan sudut kamera pemain disimpan di browser. */
 const SIMPAN = "lolimon.kamera", SIMPAN_ARAH = "lolimon.arah";
 export interface Orang { a: Actor; d: Warga; ke: number; diam: number; sibuk: boolean; badan: Bulat }
