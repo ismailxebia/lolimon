@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Game } from "@/game/game";
-import { daya, MAKS_CAP, MOODS, MONSTERS, LAWAN, PICK, Store, TRAINERS, monsterOf, type Mood, type Prompt, type Side, type UiState } from "@/game/data";
+import { daya, MAKS_CAP, MOODS, MONSTERS, LAWAN, PICK, PILIH_TRAINER, Store, TRAINERS, monsterOf, type Mood, type Prompt, type Side, type UiState } from "@/game/data";
 import Kendali, { useSentuh } from "./Kendali";
 import { AksiLiar, KantongMap, LapisLiar } from "./Hutan";
 import LayarPenuh from "./LayarPenuh";
@@ -46,13 +46,13 @@ export default function Battle() {
         <div className={css.end}>
           <h2 data-r={s.phase}>{s.phase === "win" ? "Menang!" : "Kalah..."}</h2>
           <p>{s.phase === "win" ? `${MONSTERS[LAWAN].name} kembali tidur setelah ${s.turn} giliran.` : monsterOf("player", s.trainer).tumbang}</p>
-          <div><button autoFocus className={css.go} onClick={() => void game?.start(true)}>Tarung lagi</button><button className={css.alt} onClick={() => game?.masukPeta(s.phase as "win" | "lose")}>Balik ke kampung</button><button className={css.alt} onClick={() => game?.toTitle()}>Ganti trainer</button></div>
+          <div><button autoFocus className={css.go} onClick={() => void game?.start(true)}>Tarung lagi</button><button className={css.alt} onClick={() => game?.masukPeta(s.phase as "win" | "lose")}>Balik ke kampung</button><button className={css.alt} onClick={() => game?.toTitle()}>{KE_JUDUL}</button></div>
         </div>
       )}
       {s.phase === "error" && <div className={css.end}><h2 data-r="lose">Gagal memuat</h2><p>Game ini butuh WebGL 2. {err}</p></div>}
       <div className={css.tools}>
         {game && s.phase !== "title" && <>
-          {s.phase === "peta" ? <button onClick={(e) => { e.currentTarget.blur(); game.toTitle(); }}>Ganti trainer</button> : <button onClick={() => game.toggleFast()} aria-pressed={s.fast}>{s.fast ? "2x" : "1x"}</button>}
+          {s.phase === "peta" ? <button onClick={(e) => { e.currentTarget.blur(); game.toTitle(); }}>{KE_JUDUL}</button> : <button onClick={() => game.toggleFast()} aria-pressed={s.fast}>{s.fast ? "2x" : "1x"}</button>}
           <button onClick={(e) => { if (s.phase === "peta") e.currentTarget.blur(); game.toggleSound(); }} aria-pressed={s.sound}>{s.sound ? "Suara nyala" : "Suara mati"}</button>
         </>}
         <LayarPenuh />
@@ -144,6 +144,7 @@ function Ask({ p, game, streak }: { p: Prompt; game: Game; streak: number }) {
   );
 }
 
+const KE_JUDUL = PILIH_TRAINER ? "Ganti trainer" : "Ke judul";
 const KOLOM = 6; // Dua baris untuk sebelas trainer, termasuk layar mendatar.
 function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; onStart: () => void; onDuel: () => void }) {
   const ready = s.phase === "title" && !!game;
@@ -154,6 +155,7 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
     if (!ready) return;
     const k = (e: KeyboardEvent) => {
       const n = PICK.length, at = PICK.indexOf(s.trainer), x = { ArrowLeft: -1, ArrowRight: 1, a: -1, d: 1 }[e.key], y = { ArrowUp: -1, ArrowDown: 1, w: -1, s: 1 }[e.key], baris = Math.ceil(n / KOLOM);
+      if (!PILIH_TRAINER && e.key !== "Enter") return;
       if (x) { e.preventDefault(); pick(PICK[(at + x + n) % n]); }
       else if (y) { e.preventDefault(); pick(PICK[Math.min(n - 1, ((Math.floor(at / KOLOM) + y + baris) % baris) * KOLOM + (at % KOLOM))]); }
       else if (e.key === "Enter") { e.preventDefault(); onStart(); }
@@ -163,15 +165,17 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
   });
   const who = TRAINERS[s.trainer], mon = monsterOf("player", s.trainer), face = useBlink(mood);
   return (
-    <div className={css.title} data-ready={ready} data-el={mon.el}>
+    <div className={css.title} data-ready={ready} data-el={mon.el} data-pilih={PILIH_TRAINER}>
       <h1>Lolimon</h1>
       {ready ? (
         <>
-          <Face key={s.trainer} id={s.trainer} mood={face} className={css.hero} />
-          <div className={css.who} key={"w" + s.trainer}><h2>{who.name}</h2><p>{who.role}. {who.bio}</p><p className={css.mon} data-el={mon.el}>Monster: <b>{mon.name}</b>, {mon.title.toLowerCase()}</p></div>
-          <div className={css.pick} style={{ "--kolom": KOLOM } as CSSProperties} role="radiogroup" aria-label="Pilih trainer">
-            {PICK.map((id) => <button key={id} role="radio" data-tokoh={id} aria-checked={id === s.trainer} aria-label={TRAINERS[id].name} onClick={() => pick(id)}><Face id={id} mood={id === s.trainer ? "serius" : "biasa"} /></button>)}
-          </div>
+          {PILIH_TRAINER && <>
+            <Face key={s.trainer} id={s.trainer} mood={face} className={css.hero} />
+            <div className={css.who} key={"w" + s.trainer}><h2>{who.name}</h2><p>{who.role}. {who.bio}</p><p className={css.mon} data-el={mon.el}>Monster: <b>{mon.name}</b>, {mon.title.toLowerCase()}</p></div>
+            <div className={css.pick} style={{ "--kolom": KOLOM } as CSSProperties} role="radiogroup" aria-label="Pilih trainer">
+              {PICK.map((id) => <button key={id} role="radio" data-tokoh={id} aria-checked={id === s.trainer} aria-label={TRAINERS[id].name} onClick={() => pick(id)}><Face id={id} mood={id === s.trainer ? "serius" : "biasa"} /></button>)}
+            </div>
+          </>}
           <div className={css.mulai}><button className={css.go} onClick={onStart}>Mulai</button><button className={css.alt} onClick={onDuel}>Langsung duel</button></div>
         </>
       ) : <div className={css.load}><i style={{ width: `${s.progress * 100}%` }} /></div>}

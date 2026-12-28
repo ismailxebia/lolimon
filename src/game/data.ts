@@ -127,6 +127,8 @@ export const TRAINERS: Record<string, TrainerInfo> = {
   bima: { name: "Bima", role: "Jawara kampung", bio: "Bicara sedikit, pukul banyak.", open: "Minggir, atau kupindahkan.", win: "Selesai.", lose: "Hmph. Kau kuat, Ki.", poke: ["Hmph.", "Pukul yang keras."] },
   kiarga: { name: "Ki Arga", role: "Penjaga gunung", bio: "", open: "Banyak yang datang menantang gunung ini. Tak satu pun pulang sebagai pemenang.", win: "Gunung tidak pernah terburu-buru.", lose: "Heh... akhirnya ada yang pantas lewat.", poke: ["Ragu, Nak?", "Batu tidak punya rasa takut."] },
 };
+/** tokoh utama sudah ditentukan ceritanya (Damar, si arkeolog). `true` = layar judul menampilkan menu pilih trainer lagi. */
+export const PILIH_TRAINER = false;
 export const PICK = ["damar", "jingga", "gani", "laras", "raka", "sekar", "banyu", "kenanga", "bima", "wira", "surya"];
 /** urutan kolom di lembar potret; sama dengan FACES di tools/sprites/portraits.ts. */
 export const MOODS = ["biasa", "bicara", "kedip", "serius", "teriak", "senang", "sedih"] as const;
@@ -159,7 +161,7 @@ export interface UiState {
   card: { name: string; el: string; big: boolean } | null;
   popups: Popup[];
   /** balon bicara di map; ekornya mengikuti kepala pembicara. */
-  balon: { id: number; nama: string; teks: string; pilihan?: string[] } | null;
+  balon: { id: number; nama: string; teks: string; pilihan?: string[]; /** ditutup adegannya sendiri; pemain hanya membaca. */ otomatis?: boolean } | null;
   /** kartu suci dan monster yang tertangkap. */
   kantong: Kantong;
   /** monster liar yang sedang dihadapi, dan akhir pertemuannya. */
@@ -175,6 +177,8 @@ export interface UiState {
   tempat: { nama: string; sub: string } | null;
   /** tujuan pemain di map. */
   tugas: string | null;
+  /** cerita awal di situs galian: pemain belum punya monster, jadi tombol timnya belum ada. */
+  prolog: boolean;
   /** keterangan cerita di adegan pembuka. */
   narasi: string | null;
   /** adegan pembuka sedang berjalan dan boleh dilewati. */
@@ -196,7 +200,7 @@ export const freshFighters = (trainer = "damar", id = monsterId("player", traine
   return { player, enemy: segar(monsterOf("enemy", trainer).hp, 20) };
 };
 export class Store {
-  state: UiState = { phase: "loading", progress: 0, hud: false, bars: false, ...freshFighters(), trainer: "damar", line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], balon: null, ajak: null, ajakan: null, kantong: { kartu: 0, isi: [], aktif: -1 }, liar: null, akhir: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, kamera: SUDUT.awal, lurus: false, lod: null, sound: true, fast: false, turn: 1 };
+  state: UiState = { phase: "loading", progress: 0, hud: false, bars: false, ...freshFighters(), trainer: "damar", line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], balon: null, ajak: null, ajakan: null, kantong: { kartu: 0, isi: [], aktif: -1 }, liar: null, akhir: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, prolog: false, kamera: SUDUT.awal, lurus: false, lod: null, sound: true, fast: false, turn: 1 };
   private subs = new Set<() => void>();
   subscribe = (f: () => void) => { this.subs.add(f); return () => void this.subs.delete(f); };
   get = () => this.state;

@@ -283,7 +283,8 @@ export class Sound {
   private petaTimer?: ReturnType<typeof setInterval>;
   private alam?: { bus: GainNode; terjun: GainNode; air: GainNode; api: GainNode; src: AudioBufferSourceNode[] };
   private nadaP = 0; private burungT = 0; private apiT = 0;
-  peta(on: boolean) {
+  /** `malam` = situs galian: jangkrik dan burung hantu jauh, musiknya hanya beberapa nada. */
+  peta(on: boolean, malam = false) {
     if (!this.c) return;
     const c = this.c, t = c.currentTime;
     clearInterval(this.petaTimer); this.petaTimer = undefined;
@@ -297,7 +298,7 @@ export class Sound {
     this.alam.bus.gain.cancelScheduledValues(t); this.alam.bus.gain.setTargetAtTime(0.8, t, 0.8);
     this.mus.gain.cancelScheduledValues(t); this.mus.gain.setTargetAtTime(0.27, t, 1.1);
     this.next = t + 0.5; this.nadaP = 0;
-    this.petaTimer = setInterval(() => { while (this.c && this.next < this.c.currentTime + 0.3) { this.seqPeta(this.nadaP++, this.next); this.next += 60 / 76 / 2; } this.kicau(); }, 90);
+    this.petaTimer = setInterval(() => { while (this.c && this.next < this.c.currentTime + 0.3) { if (malam) this.seqMalam(this.nadaP++, this.next); else this.seqPeta(this.nadaP++, this.next); this.next += 60 / 76 / 2; } if (malam) this.jangkrik(); else this.kicau(); }, 90);
   }
   /** musik kampung berhenti, angin mereda: sesaat sebelum Ki Arga menghentak. */
   petaRedam() { if (!this.c) return; const t = this.c.currentTime; clearInterval(this.petaTimer); this.petaTimer = undefined; this.mus.gain.setTargetAtTime(0.0001, t, 0.35); this.alam?.bus.gain.setTargetAtTime(0.25, t, 0.5); }
@@ -310,6 +311,15 @@ export class Sound {
   private kicau() {
     if (!this.c || this.muted || this.c.currentTime < this.burungT) return; const t = this.c.currentTime; this.burungT = t + 1.6 + Math.random() * 4.5;
     const f = 2300 + Math.random() * 1500, n = 2 + Math.floor(Math.random() * 4), v = 0.012 + Math.random() * 0.02; for (let i = 0; i < n; i++) this.tone(t + i * (0.09 + Math.random() * 0.05), 0.07, "sine", f * (1 + Math.random() * 0.2), f * (0.82 + Math.random() * 0.5), v, 0.012);
+  }
+  private jangkrik() {
+    if (!this.c || this.muted || this.c.currentTime < this.burungT) return; const t = this.c.currentTime; this.burungT = t + 0.45 + Math.random() * 0.9;
+    const f = 4100 + Math.random() * 700, n = 5 + Math.floor(Math.random() * 6), v = 0.006 + Math.random() * 0.01; for (let i = 0; i < n; i++) this.tone(t + i * 0.034, 0.02, "sine", f, f * 0.985, v, 0.006); if (Math.random() < 0.05) this.play("dekut", 0.12);
+  }
+  /** malam di situs: dengung rendah, beberapa bilah yang jatuh satu-satu, dan suling jauh. */
+  private seqMalam(i: number, t: number) {
+    const m = this.mus, s = i % 32, f = (n: number, o = 0) => 196 * Math.pow(2, (PELOG[((n % 7) + 7) % 7] + 1200 * o) / 1200); if (i % 64 === 0) this.gong(t, 0.34, m); if (s === 0) { this.tone(t, 12, "sine", 98, 98, 0.16, 3, m); this.tone(t, 12, "sine", f(4, -1), f(4, -1), 0.08, 4, m); }
+    if ([2, 5, 9, 14, 18, 21, 27].includes(s)) this.bilah(t, f([0, 4, 3, 6, 1, 3, 0][(i * 5 + (i >> 5)) % 7], 1), 0.13, 2.6, 1.6, m); if (s === 12 && i > 20) this.suling(t, f(4, 1), 1.5, 0.07); if (s === 16 && i > 20) this.suling(t, f(3, 1), 2.2, 0.06);
   }
   /** suling: nada sinus dengan napas dan getar, masuk pelan. */
   private suling(t: number, f: number, dur: number, vol: number) {

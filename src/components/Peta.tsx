@@ -11,7 +11,7 @@ export default function Peta({ s, game }: { s: UiState; game: Game }) {
   return (
     <>
       {s.balon && <Balon key={s.balon.id} b={s.balon} game={game} />}
-      {s.tempat && !s.balon && !s.bars && <div className={css.tempat}><h2>{s.tempat.nama}</h2><p>{s.tempat.sub}</p></div>}
+      {s.tempat && !s.balon && (!s.bars || s.prolog) && <div className={css.tempat}><h2>{s.tempat.nama}</h2><p>{s.tempat.sub}</p></div>}
       {s.tugas && <p className={css.tugas} data-on={bebas} key={s.tugas}><i />{s.tugas}</p>}
       {s.ajak && bebas && <button className={css.ajak} key={s.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajak === "Ki Arga" ? "Tantang Ki Arga" : `Bicara dengan ${s.ajak}`}</button>}
       {!s.bars && <Kamera s={s} game={game} />}
@@ -77,6 +77,7 @@ function Balon({ b, game }: { b: NonNullable<UiState["balon"]>; game: Game }) {
   useEffect(() => { if (habis) muncul.current = performance.now(); }, [habis]);
   const lanjut = (i = at) => { if (!habis) setN(b.teks.length); else if (!b.pilihan || performance.now() - muncul.current > 320) game.peta.jawab(i); };
   useEffect(() => {
+    if (b.otomatis) return;
     const k = (e: KeyboardEvent) => {
       const d = { ArrowUp: -1, ArrowLeft: -1, w: -1, a: -1, ArrowDown: 1, ArrowRight: 1, s: 1, d: 1 }[e.key];
       if (d && b.pilihan && habis) { e.preventDefault(); setAt((q) => (q + d + b.pilihan!.length) % b.pilihan!.length); game.sound.play("select"); }
@@ -88,13 +89,13 @@ function Balon({ b, game }: { b: NonNullable<UiState["balon"]>; game: Game }) {
   });
   return (
     <>
-      <div className={css.lapis} onClick={() => { if (!b.pilihan || !habis) lanjut(); }} />
+      {!b.otomatis && <div className={css.lapis} onClick={() => { if (!b.pilihan || !habis) lanjut(); }} />}
       <div className={css.letak} ref={el}>
         <div className={css.balon} role="dialog" aria-label={`${b.nama}: ${b.teks}`}>
           <b>{b.nama}</b>
           <p aria-hidden>{b.teks.slice(0, n)}<s>{b.teks.slice(n)}</s></p>
           {b.pilihan && <ul data-on={habis}>{b.pilihan.map((q, i) => <li key={q}><button data-at={i === at} tabIndex={habis ? 0 : -1} onPointerEnter={() => setAt(i)} onClick={() => habis && game.peta.jawab(i)}>{q}</button></li>)}</ul>}
-          {!b.pilihan && <i data-on={habis} />}
+          {!b.pilihan && !b.otomatis && <i data-on={habis} />}
           <em />
         </div>
       </div>

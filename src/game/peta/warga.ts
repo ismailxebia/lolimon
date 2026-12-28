@@ -30,18 +30,29 @@ export const KI_ARGA = {
   win: ["Batu itu sudah lama tidak tidur senyenyak ini.", "Gerbangnya terbuka untukmu. Mau mengujinya sekali lagi?"],
   lose: ["Kakimu masih gemetar, tapi kamu kembali. Itu yang jarang.", "Mau coba lagi?"],
 };
+/** PROLOG: malam di situs galian, sebelum pemain tertarik ke masa lalu. */
+export const PROLOG = {
+  narasi: { bulan: "Gunung Arga, malam ke-41 penggalian.", turun: "Candi ini tertimbun seribu tahun, dan tak ada yang ingat namanya.", gali: "Satu lapis tanah lagi.", hangat: "Tanahnya hangat.", bentur: "Sekopnya membentur sesuatu.", peripih: "Sebuah peripih. Segelnya belum pernah dibuka.", jawab: "Kartu itu mengenali sentuhannya.", mundur: "Sepuluh tahun. Seratus. Seribu.", utuh: "Candi itu ingat bentuknya.", pintu: "Dan pintunya terbuka." },
+  /** kalimat pertama di dekat api unggun, menurut trainer yang dipilih. */
+  gumam: {
+    damar: "Yang lain sudah tidur. Satu lapis lagi, baru aku menyusul.", gani: "Alat ukurnya berbunyi terus dari tadi. Pasti ada sesuatu di depan tangga itu.", jingga: "Satu kotak galian lagi, terus tidur. Janji. Kali ini beneran.", laras: "Catatan lama menyebut sesuatu dikubur di depan tangga. Malam ini aku periksa.",
+    wira: "Jadwal gali selesai jam sembilan. Sekarang jam satu. Sedikit lagi saja.", raka: "Kalau tidak ketemu malam ini, aku yang jadi fosilnya.", sekar: "Tanah di depan tangga itu hangat sejak sore. Aku penasaran.", banyu: "Menggali itu mirip memancing. Yang sabar yang dapat.",
+    kenanga: "Reliefnya menunjuk ke depan tangga. Batu tidak pernah berbohong.", bima: "Hmph. Satu lapis lagi.", surya: "Tenda bisa menunggu. Tanah di depan tangga itu tidak.",
+  } as Record<string, string>,
+};
+
 /** PEMBUKA: portal, jatuh, dan kenapa pemain harus menemui Ki Arga. */
 export const PEMBUKA = {
-  narasi: ["Gerbang di Gunung Arga sudah tidur seribu tahun.", "Pagi ini ia terbangun, dan memanggil sebuah nama.", "Namamu."],
+  narasi: ["Lereng yang sama, seribu tahun sebelumnya.", "Pagi ini gerbangnya terbangun, dan memanggil sebuah nama.", "Namamu."],
   /** kata pertama setelah mendarat, menurut trainer yang dipilih. */
   aduh: {
-    damar: "Aduh... tadi aku masih di jalur pendakian.", gani: "Aduh. Kunci pasku mana? Eh, ini di mana?", jingga: "Aduh... suratnya masih utuh. Akunya yang tidak.", laras: "Aduh... halaman yang kubaca tadi menyala, lalu gelap.",
-    wira: "Satu, dua... Tunggu. Di mana rombonganku?",
-    raka: "Aduh... yang jatuh aku, kan? Bukan langitnya?", sekar: "Aduh... untung jatuh di rumput. Maaf ya, rumput.", banyu: "Aduh... aku yang memancing, kok aku yang ketarik?", kenanga: "Aduh... pendaratan yang buruk. Semoga tidak ada yang lihat.", bima: "Hmph. Tanahnya keras.",
+    damar: "Aduh... tadi masih malam. Tendaku mana?", gani: "Aduh. Sekopku mana? Eh, ini di mana?", jingga: "Aduh... kartunya masih utuh. Akunya yang tidak.", laras: "Aduh... kartu itu menyala, candinya utuh, lalu gelap.",
+    wira: "Satu, dua... Tunggu. Di mana tim galianku?",
+    raka: "Aduh... yang jatuh aku, kan? Bukan langitnya?", sekar: "Aduh... untung jatuh di rumput. Maaf ya, rumput.", banyu: "Aduh... aku yang menggali, kok aku yang ketarik?", kenanga: "Aduh... pendaratan yang buruk. Semoga tidak ada yang lihat.", bima: "Hmph. Tanahnya keras.", surya: "Aduh... matahari? Tadi masih jam satu malam.",
   } as Record<string, string>,
-  panggil: "Ada yang menyebut namaku, lalu tanahnya hilang.",
+  panggil: "Aku sedang menggali candi. Ada kartu, lalu semuanya berputar mundur.",
   tuan: {
-    damar: ["Hei! Kamu tidak apa-apa? Kamu barusan jatuh dari langit!", "Itu pintu gaib. Kakekku pernah cerita, tapi aku belum pernah lihat.", "Asalnya dari gerbang candi di atas sana. Jalan pulangmu juga lewat situ.", "Penjaganya Ki Arga. Temui dia, biar dia yang menilai kamu siap atau belum.", "Monstermu ikut jatuh, tuh. Ajak dia, kalian bakal saling butuh."],
-    gani: ["Woi! Masih utuh? Bunyi jatuhmu lebih keras dari gerobakku!", "Itu pintu gaib. Setahuku mesinnya sudah mati seribu tahun.", "Sumbernya gerbang candi di atas sana. Kalau mau pulang, ya lewat situ.", "Yang jaga Ki Arga. Temui dia, dia yang tahu cara membukanya.", "Monstermu ikut jatuh, tuh. Untung empuk. Jalan sana, berdua."],
+    damar: ["Hei! Kamu tidak apa-apa? Kamu barusan jatuh dari langit!", "Menggali candi? Candinya baru selesai dibangun, lho. Kamu datang dari mana, sih?", "Itu pasti pintu gaib. Asalnya dari gerbang di atas sana. Jalan pulangmu juga lewat situ.", "Penjaganya Ki Arga. Temui dia, biar dia yang menilai kamu siap atau belum.", "Eh, ada yang ikut keluar dari cahaya kartumu. Ajak dia, kalian bakal saling butuh."],
+    gani: ["Woi! Masih utuh? Bunyi jatuhmu lebih keras dari gerobakku!", "Menggali candi? Batunya saja baru dipasang. Kamu ini dari kapan, sih?", "Itu pintu gaib. Sumbernya gerbang di atas sana. Kalau mau pulang, ya lewat situ.", "Yang jaga Ki Arga. Temui dia, dia yang tahu cara membukanya.", "Tuh, ada yang ikut keluar dari cahaya kartumu. Untung empuk. Jalan sana, berdua."],
   } as Record<string, string[]>,
 };

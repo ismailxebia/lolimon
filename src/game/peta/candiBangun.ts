@@ -17,13 +17,13 @@ import { bahanBatu, bongkah, kebun, RONA, type Rgb } from "./tanaman";
 
 const V = THREE.Vector3, W = (x: number) => x + C.HX;
 type V3 = [number, number, number];
-const mtx = (p: V3, r: V3 = [0, 0, 0], s: V3 | number = 1) => new THREE.Matrix4().compose(new V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), typeof s === "number" ? new V(s, s, s) : new V(...s));
-const putaran = (p: [number, number][], seg = 8) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+export const mtx = (p: V3, r: V3 = [0, 0, 0], s: V3 | number = 1) => new THREE.Matrix4().compose(new V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), typeof s === "number" ? new V(s, s, s) : new V(...s));
+export const putaran = (p: [number, number][], seg = 8) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), seg);
 /** arah muka: 0 = selatan (+z), 1 = timur (+x), 2 = utara, 3 = barat. */
 const PUTARAN = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 
 /** semua bahan batu candi. Tiap bahan satu jala, jadi seluruh bangunan hanya beberapa perintah gambar. */
-class Batu {
+export class Batu {
   tex = { andesit: texAndesit(), halus: texHalus(), sulur: texSulur(), padma: texPadma(), ukir: texUkir(), stupa: texStupa(), undak: texUndak() };
   andesit = Bak.dari(this.tex.andesit); halus = Bak.dari(this.tex.halus); sulur = Bak.dari(this.tex.sulur); padma = Bak.dari(this.tex.padma); ukir = Bak.dari(this.tex.ukir); stupa = Bak.dari(this.tex.stupa); undak = Bak.dari(this.tex.undak); relief = new Bak(LEMBAR.w, LEMBAR.h);
   constructor(readonly pahat: Pahatan) {}
@@ -115,7 +115,7 @@ function galeri(B: Batu, x: number, z: number, y: number, isi: Panel[], runtuh =
   for (let i = 0; i <= m; i++) { const px = x0 + 0.1 + i * (pw + 0.16); B.susun(px, z - 0.1, t, [[0.62, 0.16, "h"], [0.46, 0.18, "a"], [0.56, 0.08, "h"]]); B.halus.bentuk(ratna, mtx([px, t + 0.42, z - 0.1]), 1.12, [1, 1]); }
   return { x0, w };
 }
-interface Batu { susunPita(x: number, y: number, z: number, w: number): number }
+export interface Batu { susunPita(x: number, y: number, z: number, w: number): number }
 Batu.prototype.susunPita = function (this: Batu, x: number, y: number, z: number, w: number) { this.halus.balok([x, y + 0.06, z], [w + 0.2, 0.12, 1.24], 1.1); this.sabuk(this.ukir, 128, [x, y + 0.31, z - 0.04], [w + 0.04, 0.38, 1.1], 1.08); this.halus.balok([x, y + 0.56, z + 0.02], [w + 0.34, 0.12, 1.36], 1.14).balok([x, y + 0.67, z], [w + 0.5, 0.1, 1.5], 1.14); return y + 0.72; };
 
 /** undakan keliling teras: bibir batu lebar di atas, lalu anak tangga yang sudutnya bertemu rapi. */

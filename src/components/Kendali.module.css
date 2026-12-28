@@ -21,6 +21,6 @@
 .tombol[data-besar="true"] { --t: 84px; bottom: 12px; } .tombol[data-besar="true"] b { font-size: 38px; }
 .tombol[data-besar="true"] span { left: auto; right: 0; translate: none; font-size: 20px; }
 
-:is(.analog, .tombol)[data-on="false"] { opacity: 0; pointer-events: none; }
+:is(.analog, .tombol)[data-on="false"][data-on="false"][data-on="false"] { opacity: 0; pointer-events: none; }
 @media (max-height: 420px) { .kendali { --a: 116px; --t: 62px; bottom: calc(18px + env(safe-area-inset-bottom)); } }
 @media (max-width: 350px) { .kendali { --a: 112px; --t: 60px; } .tombol[data-h="B"] { right: 70px; } }

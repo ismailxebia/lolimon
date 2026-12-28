@@ -18,6 +18,10 @@ import { JATUH, Lod, lod } from "./lod";
 import { JalaBanyak, Penggabung } from "./gabung";
 import { Candi, MATAHARI_CANDI, SOROT_CANDI } from "./candi";
 import { HX as HX_CANDI } from "./denahCandi";
+import { HX as HX_SITUS } from "./denahSitus";
+import { BULAN_SITUS, Situs } from "./situs";
+import { SOROT_SITUS } from "./situsBangun";
+import { prolog } from "./prolog";
 import { Hutan, SOROT_HUTAN } from "./hutan";
 import { HX } from "./denahHutan";
 import { GX, GZ, Kabut, Kala, Rantai, Retak } from "./murka";
@@ -35,11 +39,12 @@ const V = THREE.Vector3, v = (x: number, y: number, z: number) => new V(x, y, z)
 const TANPA_SINAR = new THREE.Vector4(0, 0, 0, 0);
 const MATAHARI = v(-0.34, 0.8, 0.49).normalize();
 /** tempat yang bisa didatangi: tengahnya di dunia, dan seberapa jauh pusat pandangan boleh ke tiap sisi. */
-export type Lokasi = "kampung" | "hutan" | "candi";
+export type Lokasi = "kampung" | "hutan" | "candi" | "situs";
 const LOKASI: Record<Lokasi, { x: number; kanan: number; kiri: number; belakang: number; depan: number; matahari: THREE.Vector3; sorot?: [number, number, number][]; jatuh: [number, number] }> = {
   kampung: { x: 0, kanan: 24, kiri: 20, belakang: 14.2, depan: 14.6, matahari: MATAHARI, jatuh: [1.1, -0.77] },
   hutan: { x: HX, kanan: 26, kiri: 25, belakang: 15.2, depan: 14.6, matahari: MATAHARI, sorot: SOROT_HUTAN, jatuh: [1.1, -0.77] },
   candi: { x: HX_CANDI, kanan: 21, kiri: 21, belakang: 17.5, depan: 15.5, matahari: MATAHARI_CANDI, sorot: SOROT_CANDI, jatuh: [1.3, -0.63] },
+  situs: { x: HX_SITUS, kanan: 60, kiri: 60, belakang: 60, depan: 60, matahari: BULAN_SITUS, sorot: SOROT_SITUS, jatuh: [1.09, -0.18] },
 };
 /** pemain selalu berlari (satuan per detik); panjang satu putaran klip (satuan) tokoh 3D. */
 const LAJU = 4.2, PUTARAN = { jelajah: 56 / 46, lari: 100 / 46 };
@@ -66,11 +71,11 @@ export class Peta {
   orang: Orang[] = [];
   bangunan!: Bangunan; air!: Air; satwa!: Satwa; rintang = new Halangan();
   surya = new THREE.SpotLight("#fff0cf", 1, 0, 0.44, 0.2, 0); langit = new THREE.HemisphereLight("#a9d2ff", "#9db07a", 2.2); balik = new THREE.DirectionalLight("#d6ecff", 0.5);
-  unggun = new THREE.PointLight("#ff8a3a", 0, 7, 1.8); private lampu = [new THREE.PointLight("#ffb055", 0, 5, 1.8), new THREE.PointLight("#ffb055", 0, 5, 1.8)]; gaib = new THREE.PointLight("#38ffd8", 0, 13, 1.6);
+  unggun = new THREE.PointLight("#ff8a3a", 0, 7, 1.8); lampu = [new THREE.PointLight("#ffb055", 0, 5, 1.8), new THREE.PointLight("#ffb055", 0, 5, 1.8)]; gaib = new THREE.PointLight("#38ffd8", 0, 13, 1.6);
   atap = buatLangit();
   awan = new Awan(); sinar!: Sinar;
   /** semua benda kampung; disembunyikan selama pemain di tempat lain. */
-  kampung = new THREE.Group(); hutan = new Hutan(this); candi = new Candi(this); di: Lokasi = "kampung"; get diHutan() { return this.di === "hutan"; } get diCandi() { return this.di === "candi"; }
+  kampung = new THREE.Group(); hutan = new Hutan(this); candi = new Candi(this); situs = new Situs(this); di: Lokasi = "kampung"; get diHutan() { return this.di === "hutan"; } get diCandi() { return this.di === "candi"; } get diSitus() { return this.di === "situs"; }
   /** arah sinar yang dibaca semua tokoh; isinya diganti saat pindah tempat. */
   private arahSinar = MATAHARI.clone().negate(); private rintangKampung = this.rintang;
   private kv = v(0, 0, 0); private jalur: P2[] = []; private tekan = new Set<string>(); private pegang?: { x: number; y: number; t: number; x0: number; y0: number; geser: number }; private stik = { x: 0, y: 0 }; private macet = 0; private ulang = 0; private dituju?: Orang | "arga";
@@ -132,7 +137,7 @@ export class Peta {
       debu: (p, k) => this.fx.emit({ n: Math.round(5 * k), pos: p.clone().setY(tinggi(p.x, p.z) + 0.05), spread: [0.1 * k, 0.02, 0.08 * k], dir: v(0, 0.5, 0), cone: 0.9, speed: [0.3, 0.9 * k], drag: 3.4, gravity: -0.2, life: [0.25, 0.6], size: [0.07, 0.24 * k], colors: ["#f4e4c0", "#d8bf94", "#b49a72"], kind: "puff", add: false, alpha: 0.55 }),
     });
     for (const a of [this.pemain, this.arga, this.pet.a, ...this.orang.map((o) => o.a)]) this.terang(a);
-    this.pancing(); await this.hutan.bangun(jeda); await this.candi.bangun(jeda, dir);
+    this.pancing(); await this.hutan.bangun(jeda); await this.candi.bangun(jeda, dir); await this.situs.bangun(jeda);
   }
   /** batu berfisika: menumbuk tiang, sayap tembok, arca, dan obor gerbang; benturannya berdebu dan berbunyi. */
   private pasangPuing() {
@@ -223,8 +228,8 @@ export class Peta {
   private lensa(jauh: number) { const c = this.g.camera; if (c.far === jauh) return; c.far = jauh; c.updateProjectionMatrix(); this.g.post.dof.cocMaterial.adoptCameraSettings(c); }
   /** berpindah tempat: benda, penghalang, dan mataharinya ikut pindah. Letak pemain diatur pemanggil. */
   pindah(ke: Lokasi) {
-    this.lensa(ke === "candi" ? 140 : 80); if (this.di === ke) return; this.di = ke; const kampung = ke === "kampung"; this.kampung.visible = kampung; this.hutan.isi.grup.visible = ke === "hutan"; this.candi.isi.grup.visible = ke === "candi"; this.rintang = this.pet.rintang = ke === "hutan" ? this.hutan.rintang : ke === "candi" ? this.candi.rintang : this.rintangKampung;
-    const s = this.surya, { x, matahari, sorot, jatuh } = LOKASI[ke]; this.arahSinar.copy(matahari).negate(); JATUH.set(jatuh[0], 0, jatuh[1]); this.awan.u.uKelam.value = 0.1; this.atap.u.uTurun.value = this.atap.u.uBulan.value = 0; s.position.copy(matahari).multiplyScalar(92).add(v(x, 1, -1)); s.target.position.set(x, 1, -1); this.awan.pasang(s, sorot); this.sinar.pindah(sorot); this.balik.position.set(x + 9, 8, -12); this.balik.target.position.set(x, 0, 0); this.balik.target.updateMatrixWorld();
+    this.lensa(ke === "candi" || ke === "situs" ? 140 : 80); if (this.di === ke) return; this.di = ke; const kampung = ke === "kampung"; this.kampung.visible = kampung; this.hutan.isi.grup.visible = ke === "hutan"; this.candi.isi.grup.visible = ke === "candi"; this.situs.isi.grup.visible = ke === "situs"; this.lampu.forEach((l) => { l.distance = 5; l.intensity = 0; l.color.set("#ffb055"); }); this.unggun.distance = 7; this.unggun.position.copy(this.bangunan.api).add(v(0, 0.75, 0.1)); this.rintang = this.pet.rintang = ke === "hutan" ? this.hutan.rintang : ke === "candi" ? this.candi.rintang : ke === "situs" ? this.situs.rintang : this.rintangKampung;
+    const s = this.surya, { x, matahari, sorot, jatuh } = LOKASI[ke]; this.arahSinar.copy(matahari).negate(); JATUH.set(jatuh[0], 0, jatuh[1]); this.awan.u.uKelam.value = 0.1; this.atap.u.uTurun.value = this.atap.u.uBulan.value = this.atap.u.uMalam.value = 0; s.position.copy(matahari).multiplyScalar(92).add(v(x, 1, -1)); s.target.position.set(x, 1, -1); this.awan.pasang(s, sorot); this.sinar.pindah(sorot); this.balik.position.set(x + 9, 8, -12); this.balik.target.position.set(x, 0, 0); this.balik.target.updateMatrixWorld();
     for (const a of [this.arga, ...this.orang.map((o) => o.a)]) a.group.visible = kampung && a.visible; this.candi.tampil(ke === "candi"); this.jejak.t.fill(99); angin.uGoyang.value.w = 0;
   }
   /** pemain berhenti di tempat dan tidak menerima perintah. */
@@ -254,7 +259,7 @@ export class Peta {
     angin.uJejak.value.copy(this.pemain.pos); this.pemain.lantai = this.pemain.pos.y; this.pet.pakai(g.imut(id)); this.terang(this.pet.a); this.pet.taruh(this.pemain.pos, hasil === "awal" ? 0.95 : -0.9, 0.2);
     S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, balon: null, ajak: null, tempat: null, popups: [] });
     g.sound.peta(true); g.flash("#0a0805", 1, 1.1);
-    if (hasil === "awal") { this.penutup = () => akhiri(this, true); await pembuka(this); }
+    if (hasil === "awal") { if (!(await prolog(this))) return; this.penutup = () => akhiri(this, true); await pembuka(this); }
     else if (hasil === "win") await pulangMenang(this);
     else {
       this.kam.f.copy(this.pemain.pos).add(v(0, 1, -0.6)); this.kam.h = 13; this.kam.az = PUTAR; this.kam.el = this.turunKam; this.arahan = { f: () => this.pemain.pos.clone().lerp(this.arga.pos, 0.5).add(v(0.2, 1.1, 0)), h: 10.6, el: 24, az: -6, cepat: 2 };
@@ -266,13 +271,15 @@ export class Peta {
   /** kendali kembali ke pemain, fokusnya juga: lawan bicara tidak lagi jadi subjek. */
   lepas() { this.arahan = undefined; this.pembicara = undefined; this.kunci = false; this.cepatKam = 2.2; }
   /** hentikan semua percakapan yang sedang jalan (ganti trainer, mulai ulang). */
-  batal() { this.adegan++; this.lensa(80); bersihkan(this); this.portal.tutup(); this.sinarPortal = 0; this.melayang = this.pet.diatur = false; for (const a of [this.pemain, this.pet.a]) { a.guling = 0; a.scale = a.speed = 1; a.visible = true; } this.g.rumble(0); this.jawabFn = undefined; this.pembicara = undefined; this.arahan = undefined; this.pegang = undefined; this.tekan.clear(); this.dituju = undefined; this.seru.visible = false; this.g.store.set({ balon: null, ajak: null, ajakan: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false }); }
+  batal() { this.adegan++; this.lensa(80); bersihkan(this); this.situs.pulih(); this.portal.tutup(); this.sinarPortal = 0; this.melayang = this.pet.diatur = false; for (const a of [this.pemain, this.pet.a]) { a.guling = 0; a.scale = a.speed = 1; a.visible = true; } this.g.rumble(0); this.jawabFn = undefined; this.pembicara = undefined; this.arahan = undefined; this.pegang = undefined; this.tekan.clear(); this.dituju = undefined; this.seru.visible = false; this.g.store.set({ balon: null, ajak: null, ajakan: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, prolog: false }); }
 
   /* ---------- percakapan ---------- */
-  bicara(a: Actor, teks: string, pilihan?: string[]) {
-    this.pembicara = a; const id = ++this.balonId, nama = this.candi.orang.find((o) => o.a === a)?.d.nama ?? TRAINERS[a.name]?.name ?? ""; this.g.store.set({ balon: { id, nama, teks, pilihan }, ajak: null });
+  /** `otomatis` = balonnya tidak menerima masukan; ditutup adegannya sendiri lewat `selesaiBicara`. */
+  bicara(a: Actor, teks: string, pilihan?: string[], otomatis?: boolean) {
+    this.pembicara = a; const id = ++this.balonId, nama = this.candi.orang.find((o) => o.a === a)?.d.nama ?? TRAINERS[a.name]?.name ?? ""; this.g.store.set({ balon: { id, nama, teks, pilihan, otomatis }, ajak: null });
     return new Promise<number>((ok) => { this.jawabFn = (i) => { this.jawabFn = undefined; this.g.store.set({ balon: null }); ok(i); }; });
   }
+  selesaiBicara() { this.jawabFn?.(0); }
   /** dipanggil balon saat pemain menekan lanjut. */
   jawab(i = 0) { this.g.sound.play("select"); this.jawabFn?.(i); }
   hadapkan(a: Actor, ke: THREE.Vector3, dur = 0.28) { const d0 = a.facing, d = Math.atan2(Math.sin(Math.atan2(ke.x - a.pos.x, ke.z - a.pos.z) - d0), Math.cos(Math.atan2(ke.x - a.pos.x, ke.z - a.pos.z) - d0)); return this.g.tween(dur, (k) => (a.facing = d0 + d * k), ease.out); }
@@ -322,9 +329,9 @@ export class Peta {
   /** analog di layar sentuh: kanan dan bawah menurut layar; (0, 0) = dilepas. */
   setir(kanan: number, bawah: number) { this.stik.x = kanan; this.stik.y = bawah; }
   /** ajak bicara yang terdekat (tombol Enter, spasi, E, atau tombol di layar). */
-  sapa() { if (!this.bebas) return; if (this.diHutan) { if (this.hutan.diAltar) void this.hutan.doa(); return; } if (this.diCandi) { this.candi.sapa(); return; } const d = this.terdekat(); if (d === "arga") void this.temuiArga(); else if (d) void this.obrol(d); }
+  sapa() { if (!this.bebas) return; if (this.diHutan) { if (this.hutan.diAltar) void this.hutan.doa(); return; } if (this.diCandi) { this.candi.sapa(); return; } if (this.diSitus) return; const d = this.terdekat(); if (d === "arga") void this.temuiArga(); else if (d) void this.obrol(d); }
   terdekat(): Orang | "arga" | undefined {
-    if (this.diHutan) return;
+    if (this.diHutan || this.diSitus) return;
     const p = this.pemain.pos; let m = 1.55, h: Orang | "arga" | undefined; for (const o of this.diCandi ? this.candi.orang : this.orang) if (o.a.visible && !o.sibuk) { const d = o.a.pos.distanceTo(p); if (d < m) { m = d; h = o; } } if (!this.diCandi && this.arga.pos.distanceTo(p) < Math.max(m, 2.6)) h = "arga"; return h;
   }
   turun(e: PointerEvent) { if (this.bebas) this.pegang = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: 0, geser: 0 }; }
@@ -337,11 +344,11 @@ export class Peta {
   }
   private ke(x: number, z: number) { this.jalur = this.rintang.jalur(this.pemain.pos.x, this.pemain.pos.z, x, z); this.macet = this.ulang = 0; }
   private kena(x: number, y: number): Orang | "arga" | undefined {
-    if (this.diHutan) return;
+    if (this.diHutan || this.diSitus) return;
     const uji = (a: Actor) => { const lo = this.g.project(a.at(0, 0)), hi = this.g.project(a.at(0, a.height)), W = window.innerWidth, H = window.innerHeight, h = (hi.y - lo.y) * H; return Math.abs(x - lo.x * W) < h * 0.36 && y < (1 - lo.y) * H + h * 0.1 && y > (1 - hi.y) * H - h * 0.08; };
     if (this.diCandi) return this.candi.orang.find((o) => o.a.visible && !o.sibuk && uji(o.a)); if (uji(this.arga)) return "arga"; return this.orang.find((o) => o.a.visible && !o.sibuk && uji(o.a));
   }
-  private kenaPet(x: number, y: number) { const a = this.pet.a; if (this.lajuHal > 0.5) return false; const s = this.g.project(a.at(0, a.height * 0.5)), H = window.innerHeight, h = (this.g.project(a.at(0, a.height)).y - this.g.project(a.at(0, 0)).y) * H; return Math.hypot(x - s.x * window.innerWidth, y - (1 - s.y) * H) < h * 0.55; }
+  private kenaPet(x: number, y: number) { const a = this.pet.a; if (this.lajuHal > 0.5 || !a.visible) return false; const s = this.g.project(a.at(0, a.height * 0.5)), H = window.innerHeight, h = (this.g.project(a.at(0, a.height)).y - this.g.project(a.at(0, 0)).y) * H; return Math.hypot(x - s.x * window.innerWidth, y - (1 - s.y) * H) < h * 0.55; }
   /** titik tanah di bawah kursor: sinar kamera berjalan sampai menyentuh medan. */
   private tanahDi(x: number, y: number) {
     const c = this.g.camera, o = c.position, d = v((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2, 0.5).unproject(c).sub(o).normalize(); if (d.y > -0.01) return;
@@ -398,8 +405,10 @@ export class Peta {
   }
   /** sudut turun terendah (derajat) supaya tanah tinggi di antara kamera dan pemain tidak menutupinya. */
   private tertutup(p: THREE.Vector3) { let m = 0; for (let s = 0.7; s < 15; s += 0.45) { const [x, z] = layarKini(0, s); m = Math.max(m, (tinggi(p.x + x, p.z + z) - p.y - 0.55) / s); } return Math.min(SUDUT.max + 3, (Math.atan(m) * 180) / Math.PI); }
+  /** layar tegak: pandangannya dilebarkan sebanyak ini. */
+  get tegak() { return Math.min(1.62, Math.max(1, Math.pow(1.7 / this.g.camera.aspect, 0.38))); }
   private kamera(dt: number, real: number) {
-    const g = this.g, c = g.camera, k = this.kam, asp = c.aspect, tegak = Math.min(1.62, Math.max(1, Math.pow(1.7 / asp, 0.38))), A = this.arahan, p = this.pemain.pos; this.cepatKam += (4.6 - this.cepatKam) * Math.min(1, real * 1.5);
+    const g = this.g, c = g.camera, k = this.kam, asp = c.aspect, tegak = this.tegak, A = this.arahan, p = this.pemain.pos; this.cepatKam += (4.6 - this.cepatKam) * Math.min(1, real * 1.5);
     // laju naik turun ikut didahului, jadi di tangga kamera tidak tertinggal
     const B = this.bidik, vy = real > 0 ? Math.max(-4, Math.min(4, (p.y - B.y0) / real)) : 0; B.y0 = p.y; B.naik += (vy - B.naik) * Math.min(1, real * 12); const dulu = 1 / this.cepatKam;
     const h = (A?.h ?? LUAS) * tegak, s = 1 - Math.exp(-real * (A?.cepat ?? this.cepatKam)), lb = (h * asp) / 2;
@@ -412,7 +421,7 @@ export class Peta {
     if (this.miringKam && this.bebas) this.aturKamera(this.turunKam + this.miringKam * real * 22);
     // teras yang lebih tinggi di antara kamera dan pemain: kamera naik secukupnya supaya pemain tetap terlihat
     { const n = this.tertutup(p); this.naikKam += (n - this.naikKam) * (1 - Math.exp(-real * (n > this.naikKam ? 5 : 2))); }
-    const el = Math.max(A?.tetap ? 0 : this.naikKam, A?.el === undefined ? this.turunKam : A.tetap ? A.el : Math.min(A.el, this.turunKam));
+    const el = Math.max(A?.tetap ? -30 : this.naikKam, A?.el === undefined ? this.turunKam : A.tetap ? A.el : Math.min(A.el, this.turunKam));
     k.f.lerp(tuju, s); k.h += (h - k.h) * s; k.el += (el - k.el) * (A ? s : Math.min(1, real * 7)); { const n = (A && !A.ikut ? PUTAR : this.putarKam) + (A?.az ?? 0) - k.az; k.az += (n - 360 * Math.round(n / 360)) * s; }
     const e = (k.el * Math.PI) / 180, a = (k.az * Math.PI) / 180, D = (this.jauhKam = k.h / (2 * Math.tan((FOV * Math.PI) / 360)));
     arahkan(a); angin.uPutar.value.set(Math.cos(a - ARAH), Math.sin(a - ARAH)); lod.uPandang.value.set(Math.sin(a), Math.cos(a), Math.sin(e), Math.cos(e));
@@ -455,6 +464,7 @@ export class Peta {
     if (this.bebas) { const d = this.terdekat(), n = d === "arga" ? "Ki Arga" : d ? d.d.nama ?? TRAINERS[d.d.id].name : null; if ((g.store.state.ajak ?? null) !== n) g.store.set({ ajak: n }); if (!this.sudahTantang && p.y > 3.6 && p.distanceTo(this.arga.pos) < 3.7) { this.sudahTantang = true; void this.temuiArga(); } } else if (g.store.state.ajak) g.store.set({ ajak: null });
     if (this.diHutan) { this.hutan.suasana(); this.suasanaPartikel(dt); this.hutan.update(dt); this.candi.diHutan(dt); return this.akhiri(dt, real, D, [0, 0, 0, 0]); }
     if (this.diCandi) { this.candi.suasana(); this.suasanaPartikel(dt); this.candi.update(dt); return this.akhiri(dt, real, D, this.rawat(this.candi.orang, dt)); }
+    if (this.diSitus) { this.situs.suasana(); this.situs.update(dt); return this.akhiri(dt, real, D, [0, 0, 0, 0]); }
     this.candi.diKampung();
     if (this.bebas && p.x < GAPURA.x - 0.12 && Math.abs(p.z - GAPURA.z) < 1.1) void this.hutan.masuk();
     this.suasana(); this.suasanaPartikel(dt); this.satwa.update(dt, T, p, this.lajuHal, this.pet); this.air.update(dt);
@@ -492,7 +502,7 @@ export class Peta {
   private ringankan() {
     if (!HP) return; const K = new THREE.Vector3(); this.pemain.hemat = this.pet.a.hemat = this.arga.hemat = 2; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false;
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || m instanceof JalaBanyak || m.layers.mask !== 1 || (m as THREE.InstancedMesh).isInstancedMesh || !m.geometry.attributes.position || (m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); m.getWorldScale(K); if (m.geometry.boundingSphere!.radius * Math.max(K.x, K.y, K.z) < 0.75) m.layers.set(1); });
-    for (const akar of [this.kampung, this.hutan.isi.grup, this.candi.isi.grup]) this.gabung.tambah(akar);
+    for (const akar of [this.kampung, this.hutan.isi.grup, this.candi.isi.grup, this.situs.isi.grup]) this.gabung.tambah(akar);
   }
   /** susun shader di muka supaya masuk map tidak tersendat. */
   panaskan() { this.ringankan(); const g = this.g; this.scene.add(new THREE.Object3D()); g.camera.layers.enable(1); this.kamera(0, 0); g.post.tilt.kuat = 0; g.renderer.compile(this.scene, g.camera); this.rintang.siapkan(); }
