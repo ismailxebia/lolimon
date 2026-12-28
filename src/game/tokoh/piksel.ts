@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { Jarik } from "./jarik";
 import { Sampur } from "./sampur";
 import { ALAS, cetak, CX, KEPALAN, kisi, L, PUTAR, T, type Cetakan, MUKA } from "./cetak";
-import { HIDUP, hidup, KLIP, pindah, rangka, siapkan, siapkanSikap, tekukan, type Sendi, type Sikap } from "./gerak";
+import { HIDUP, hidup, KLIP, pindah, rangka, siapkan, siapkanSikap, tekukan, tekukJari, type Sendi, type Sikap } from "./gerak";
 import { DAGU, GRUP, kode, TABEL, type Art, type Ayunan, type Karakter, type Kotak } from "./templat";
 import type { SheetMeta } from "../sprite";
 
@@ -26,10 +26,10 @@ const lin = (c: number) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0
 const K = (c: string) => `${kode(c)}.0`;
 
 const layarV = /* glsl */ `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const mBentuk = ({ atlas, tinta, sendi, baris, ujungRambut, berongga, selubung }: Cetakan, polos: boolean, lebar: number) => new THREE.ShaderMaterial({
+const mBentuk = ({ atlas, tinta, jari, sendi, baris, ujungRambut, berongga, selubung }: Cetakan, polos: boolean, lebar: number) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, side: THREE.DoubleSide,
   uniforms: {
-    uB: { value: Array.from({ length: Object.keys(T).length }, () => new THREE.Matrix4()) }, uYaw: { value: new THREE.Vector2(1, 0) }, uPitch: { value: 0 },
+    uB: { value: Array.from({ length: Object.keys(T).length + jari.length }, () => new THREE.Matrix4()) }, uYaw: { value: new THREE.Vector2(1, 0) }, uPitch: { value: 0 },
     uAtlas: { value: atlas }, uBaris: { value: new THREE.Vector4(...baris) }, uTangan: { value: new THREE.Vector2() }, uNaik: { value: new THREE.Vector2() }, uGeser: { value: 0 }, uSisi: { value: 0 },
     uKain: { value: new THREE.Vector3() }, uRambut: { value: new THREE.Vector3() }, uManset: { value: [new THREE.Vector3(), new THREE.Vector3()] },
     uSiku: { value: new THREE.Vector4() }, uLutut: { value: new THREE.Vector4() }, uTeduh: { value: tinta.teduh }, uTerang: { value: tinta.terang }, uPolos: { value: polos ? 1 : 0 }, uRona: { value: new THREE.Vector2() }, uMuka: { value: new Float32Array(13) }, uBatas: { value: new Float32Array(13).fill(99) },
@@ -41,7 +41,7 @@ const mBentuk = ({ atlas, tinta, sendi, baris, ujungRambut, berongga, selubung }
   },
   vertexShader: /* glsl */ `
     in vec2 aUv, aInfo; in vec4 aKulit; in vec3 aBenda; flat out vec3 vBenda;
-    uniform mat4 uB[${Object.keys(T).length}]; uniform vec2 uYaw, uTangan, uNaik; uniform float uPitch, uPolos; uniform vec3 uKain, uRambut, uManset[2]; uniform vec2 uToleh; // [arah toleh kepala di layar (+ kanan), besarnya dalam derajat], hanya untuk rambut panjang
+    uniform mat4 uB[${Object.keys(T).length + jari.length}]; uniform vec2 uYaw, uTangan, uNaik; uniform float uPitch, uPolos; uniform vec3 uKain, uRambut, uManset[2]; uniform vec2 uToleh; // [arah toleh kepala di layar (+ kanan), besarnya dalam derajat], hanya untuk rambut panjang
     uniform vec2 uPanjang; // [baris ujung rambut panjang atau 0, bagian dalam terlihat]
     uniform float uMuka[13]; // geseran garis muka di layar untuk baris 10 sampai 22
     uniform float uBatas[13]; // rambut panjang: batas depan muka per baris; permukaan rambut di sisi jauh tidak boleh melewatinya
@@ -258,7 +258,8 @@ export const mPilih = () => new THREE.ShaderMaterial({
       o0 = c[k]; o1 = texelFetch(b, p + ivec2(k % 3, k / 3), 0);
     }`,
 });
-const mTinta = ({ tinta, ujungRambut, selubung }: Cetakan, polos: boolean, terusan: boolean) => new THREE.ShaderMaterial({
+const mTinta = ({ tinta, ujungRambut, selubung }: Cetakan, polos: boolean, terusan: boolean, bayangLipatan?: boolean) => new THREE.ShaderMaterial({
+  defines: bayangLipatan ? { BAYANG_LIPATAN: 1 } : {},
   glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
   uniforms: { a: { value: null }, b: { value: null }, cap: { value: null }, pal: { value: tinta.warna.map((w) => new THREE.Vector3(...w.map(lin))) }, tepi: { value: tinta.tepi }, uTeduh: { value: tinta.teduh }, uPolos: { value: polos ? 1 : 0 }, uTerusan: { value: polos || terusan ? 1 : 0 }, uHelai: { value: ujungRambut > DAGU ? 1 : 0 }, uMukaUtuh: { value: selubung ? 1 : 0 }, uPegang: { value: 0 } }, vertexShader: layarV,
   fragmentShader: /* glsl */ `
@@ -313,8 +314,26 @@ const mTinta = ({ tinta, ujungRambut, selubung }: Cetakan, polos: boolean, terus
         if (d < 0.5 && h == ${K("u")} && (kaki || kosong)) h = kaki ? ${K("P")} : ${K("k")};
       }
       else if (dalam) h = uTeduh[int(h)];
+      #ifdef BAYANG_LIPATAN
+      // B.xy adalah normal dalam ruang pandang, B.z kedalaman sebelum
+      // garis tepi. Warna tetap satu dari palet asli di setiap sudut.
+      else if (c < .5 && h > 0.) {
+        vec2 arah = vec2(-.72,.93);
+        float terang = dot(B.xy,arah);
+        ivec2 atas = min(p + ivec2(0,1),sz-1), kiri = max(p - ivec2(1,0),ivec2(0));
+        vec4 A1 = texelFetch(b,atas,0), A2 = texelFetch(b,kiri,0);
+        bool lindung = (A1.z > B.z + 1.6 && texelFetch(a,atas,0).a > .5) ||
+                       (A2.z > B.z + 2.2 && texelFetch(a,kiri,0).a > .5);
+        if (lindung || terang < -.22) h = uTeduh[int(h)];
+        if (terang < -.55 || (lindung && terang < .02)) h = uTeduh[int(h)];
+      }
+      #endif
       o0 = vec4(pal[int(h) + (l == ${L.kepala}.0 ? 0 : l < ${L.pinggul}.0 ? ${TABEL} : ${2 * TABEL})], 1.0); // tiap kelompok bagian punya tabel warnanya sendiri
       o1 = vec4(B.xy * 0.22 + 0.5, 0.0, 1.0);
+      #ifdef BAYANG_LIPATAN
+      // Kedalaman sebelum efek cahaya lokal. Kanal biru tetap untuk emisi arena.
+      o1.a = .5 + B.z / 128.;
+      #endif
     }`,
 });
 
@@ -373,7 +392,7 @@ export class Tokoh {
     // Ruang simetris untuk jari atau kelim, tanpa menggeser titik pijak.
     const lebar = W + 2 * Math.max(karakter.sampur ? 22 : 0, karakter.ruangSamping ?? 0);
     this.cap = new Uint8Array(lebar * H);
-    this.bentuk = mBentuk(this.cetakan, !!karakter.kulit, lebar); this.tinta = mTinta(this.cetakan, !!karakter.kulit, !!karakter.terusan);
+    this.bentuk = mBentuk(this.cetakan, !!karakter.kulit, lebar); this.tinta = mTinta(this.cetakan, !!karakter.kulit, !!karakter.terusan, karakter.bayangLipatan);
     if (this.sendi.alat) {
       const sumbu = this.sendi.gelangR.clone().sub(this.sendi.sikuR).normalize();
       this.bentuk.uniforms.uPilin.value.set(sumbu.x, sumbu.y, sumbu.z, 0);
@@ -403,11 +422,15 @@ export class Tokoh {
     this.capT = new THREE.DataTexture(this.cap, lebar, H, THREE.RedFormat); this.capT.magFilter = this.capT.minFilter = THREE.NearestFilter; this.capT.unpackAlignment = 1; this.capT.needsUpdate = true;
     this.pilih.uniforms.a.value = this.g.textures[0]; this.pilih.uniforms.b.value = this.g.textures[1];
     this.tinta.uniforms.a.value = this.p.textures[0]; this.tinta.uniforms.b.value = this.p.textures[1]; this.tinta.uniforms.cap.value = this.capT;
-    this.meta = { w: lebar, h: H, ox: lebar/2, oy: OY, cols: 1, dirs: 1, ppu: PPU, anims: Object.fromEntries(Object.entries(KLIP).map(([n, asli]) => [n, KLIP[karakter.gerak?.[n] ?? ""] ?? asli] as const).map(([n, k]) => [n, { start: 0, count: k.count, fps: k.fps, loop: k.loop }])) };
+    this.meta = { w: lebar, h: H, ox: lebar/2, oy: OY, cols: 1, dirs: 1, ppu: PPU, anims: Object.fromEntries(Object.entries({ ...KLIP, ...karakter.adegan }).map(([n, asli]) => [n, KLIP[karakter.gerak?.[n] ?? ""] ?? asli] as const).map(([n, k]) => [n, { start: 0, count: k.count, fps: k.fps, loop: k.loop }])) };
   }
   get color() { return this.out.textures[0]; }
   get aux() { return this.out.textures[1]; }
   get bayangan() { return this.bay.textures[0]; }
+  /** Titik di ruang model setelah pose terakhir, untuk pusat efek di benda yang dipegang. */
+  titikTulang(tulang: keyof typeof T, titik: THREE.Vector3) {
+    return titik.applyMatrix4(this.bentuk.uniforms.uB.value[T[tulang]]);
+  }
   /** tentukan pose; ganti klip = dilebur 0,3 detik dengan kaki melangkah. `t` 0..1 di dalam klip. */
   pose(klip: string, t: number, dt: number, kedip = false, pos?: THREE.Vector3, hadap?: number) {
     klip = this.karakter.gerak?.[klip] ?? klip;
@@ -454,7 +477,9 @@ export class Tokoh {
   private gambar(a: number, pitch: number, ke: THREE.WebGLRenderTarget) {
     const { p, r } = this.kini!, { sudut, geserTelinga } = this.karakter, u = this.bentuk.uniforms, c = Math.cos(a), s = Math.sin(a);
     const hadap = Math.atan2(Math.sin(a + p.putar * rad), Math.cos(a + p.putar * rad)) / rad, B = rangka({ ...p, toleh: p.toleh + lirik(hadap, sudut) * Math.max(0, 1 - Math.abs(p.toleh) / 20) }, this.sendi);
-    (u.uB.value as THREE.Matrix4[]).forEach((m, i) => m.copy(B[i]));
+    const matriks = u.uB.value as THREE.Matrix4[];
+    B.forEach((m,i) => matriks[i].copy(m));
+    tekukJari(matriks, this.cetakan.jari, p.cengkeram);
     u.uYaw.value.set(c, s); u.uPitch.value = Math.sin(pitch); u.uTangan.value.set(r.tr, r.tl);
     const dalam = (t: number, x: number) => { const v = new THREE.Vector3(x, 7, -1).applyMatrix4(B[t]); return -v.x * s + v.z * c; }, beda = dalam(T.telapakR, -6) - dalam(T.telapakL, 6);
     u.uNaik.value.set(1.1 * Math.tanh(Math.max(0, -beda) / 3), 1.1 * Math.tanh(Math.max(0, beda) / 3));

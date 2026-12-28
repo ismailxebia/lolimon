@@ -3,11 +3,13 @@
  * Satuan piksel & derajat. Pose nol = persis gambar. Panjang lengan dan kaki tetap (dua tulang + sendi tengah).
  */
 import * as THREE from "three";
-import { T, type Cetakan, type V3 } from "./cetak";
+import { T, type BukuJari, type Cetakan, type V3 } from "./cetak";
 import type { Karakter, Mata } from "./templat";
 
 export type Tangan = 0 | 1 | 2; // lemas, mengepal, menunjuk
 export interface Pose {
+  cengkeram: number; // lenturan jari kayu, dari membuka (-1) sampai menggenggam (1)
+  tumbuh: number; // pertambahan skala badan dari titik pijak
   y: number; lompat: number; condong: number; putar: number; miring: number; // badan (putar + = bahu kanan maju)
   geser: number; pp: number; pm: number; // pinggul: pindah berat ke samping, putar, miring
   wr: number; wl: number; // pergelangan tangan (+ = tangan tertinggal ke belakang)
@@ -28,9 +30,9 @@ export interface Pose {
 }
 export interface Raut { mata: Mata; mulut: 0 | 1 | 2; tr: Tangan; tl: Tangan }
 export interface Sikap { p: Pose; r: Raut }
-const NOL: Pose = { y: 0, lompat: 0, condong: 0, putar: 0, miring: 0, geser: 0, pp: 0, pm: 0, wr: 0, wl: 0, angguk: 0, toleh: 0, teleng: 0, ky: 0, hr: [0, 0, 0], hl: [0, 0, 0], fr: [0, 0, 0], fl: [0, 0, 0], jr: 0, jl: 0, pegang: 0, lipat: 0, bentang: 0, bahuR: 0, zr: 0, zl: 0, sandang: 0, ambil: 0, pilin: 0, lentik: 0, salam: 0, tarik: 0 };
+const NOL: Pose = { cengkeram: 0, tumbuh: 0, y: 0, lompat: 0, condong: 0, putar: 0, miring: 0, geser: 0, pp: 0, pm: 0, wr: 0, wl: 0, angguk: 0, toleh: 0, teleng: 0, ky: 0, hr: [0, 0, 0], hl: [0, 0, 0], fr: [0, 0, 0], fl: [0, 0, 0], jr: 0, jl: 0, pegang: 0, lipat: 0, bentang: 0, bahuR: 0, zr: 0, zl: 0, sandang: 0, ambil: 0, pilin: 0, lentik: 0, salam: 0, tarik: 0 };
 const BIASA: Raut = { mata: "buka", mulut: 0, tr: 0, tl: 0 };
-const ANGKA = ["y", "lompat", "condong", "putar", "miring", "geser", "pp", "pm", "wr", "wl", "angguk", "toleh", "teleng", "ky", "jr", "jl", "pegang", "lipat", "bentang", "bahuR", "zr", "zl", "sandang", "ambil", "pilin", "lentik", "salam", "tarik"] as const, VEK = ["hr", "hl", "fr", "fl"] as const;
+const ANGKA = ["cengkeram", "tumbuh", "y", "lompat", "condong", "putar", "miring", "geser", "pp", "pm", "wr", "wl", "angguk", "toleh", "teleng", "ky", "jr", "jl", "pegang", "lipat", "bentang", "bahuR", "zr", "zl", "sandang", "ambil", "pilin", "lentik", "salam", "tarik"] as const, VEK = ["hr", "hl", "fr", "fl"] as const;
 export function campur(a: Pose, b: Pose, k: number): Pose {
   const o = { ...a };
   for (const n of ANGKA) o[n] = a[n] + (b[n] - a[n]) * k;
@@ -50,7 +52,7 @@ interface Kunci extends Partial<Pose> { t: number; mata?: Mata; mulut?: 0 | 1 | 
  * dari genggaman tiap tokoh. Kedua kaki tetap berpijak selama menunggu. */
 export type KunciIdle = Omit<Kunci, "fr" | "fl" | "jr" | "jl" | "lompat" | "pegang" | "lipat">;
 /** kurva halus lewat semua pose kunci (Catmull-Rom); yang tidak ditulis = pose nol. */
-function kurva(ks: Kunci[], loop: boolean) {
+export function kurva(ks: Kunci[], loop: boolean) {
   const P = ks.map((k) => ({ ...NOL, ...k }) as Pose & Kunci), n = P.length;
   return (t: number): Sikap => {
     let i = 0; while (i < n - 1 && P[i + 1].t <= t) i++;
@@ -140,10 +142,12 @@ function susunIdle(kunci: KunciIdle[]) {
 
 /** Pose dasar dan genggaman harus sudah terpasang sebelum gerak khas
  * ditambahkan agar jari tetap membawa kain saat tangan terangkat. */
-export function siapkanSikap({ genggam, idleKhas, batasAyun }: Karakter) {
+export function siapkanSikap({ genggam, idleKhas, batasAyun, sikap, adegan }: Karakter) {
   const khas = idleKhas?.length ? susunIdle(idleKhas) : undefined;
   return (klip: string, t: number, umur = 0): Sikap => {
-    const s = KLIP[klip].f(t, umur);
+    if (adegan?.[klip]) return adegan[klip].f(t, umur);
+    const dasar = KLIP[klip].f(t, umur);
+    const s = sikap ? sikap(dasar, klip, t) : dasar;
     if (batasAyun && (klip === "walk" || klip === "jelajah" || klip === "lari" || klip === "command")) {
       // Dekati batas secara bertahap sebelum IK menentukan siku.
       // Lepas batas ketika pergelangan sudah terangkat melewati sabuk.
@@ -328,8 +332,20 @@ const SIKU_ALAT = new THREE.Vector3(-1.05,-1.1,-.25).normalize();
 const SIKU_SALAM = new THREE.Vector3(-.85,-1,-.16).normalize();
 const ARAH_SALAM = euler(0,0,104);
 const ARAH_GAGANG = euler(90,0,0);
+const ARAH_TAS = euler(-31,0,6);
+const PUSAT_KEPALAN = new THREE.Vector3(0,-3.9,0);
 /** arah siku kiri saat tangannya di belakang punggung. */
 const SIKU_LIPAT = new THREE.Vector3(0.86, -0.4, -0.3).normalize();
+/** Matriks anak selalu relatif terhadap induknya. Buku, ujung jari dan
+ * normal permukaan berputar bersama, tanpa mengubah panjang ruas. */
+export function tekukJari(b: THREE.Matrix4[], jari: BukuJari[], lentur: number) {
+  const awal = b.length - jari.length;
+  for (let i=0; i<jari.length; i++) {
+    const { induk, pusat, sumbu, sudut, tunda } = jari[i];
+    const k = Math.sign(lentur) * halus(tunda,1,Math.abs(lentur));
+    sekitar(b[awal+i], pusat, q.setFromAxisAngle(sumbu, sudut*k), pusat).premultiply(b[induk]);
+  }
+}
 /** isi `tulang` untuk satu pose. Hasilnya dipakai bersama: salin sebelum memanggil untuk tokoh lain. */
 export function rangka(p: Pose, S: Sendi) {
   const naik = p.lompat, B = tulang;
@@ -341,7 +357,19 @@ export function rangka(p: Pose, S: Sendi) {
   B[T.kepala].copy(dada).multiply(sekitar(M(), leher, euler(p.angguk - p.condong * 0.55, p.toleh, p.teleng), leher.clone().add(new THREE.Vector3(0, p.ky, 0))));
   for (const n of ["R", "L"] as const) {
     const sd = n === "R" ? -1 : 1, b = S["bahu" + n], s = S["siku" + n], g = S["gelang" + n], h = n === "R" ? p.hr : p.hl;
-    const sasaran = g.clone().add(v3(h)), beda = Math.hypot(...h), r = sasaran.clone().sub(b).normalize(), up = Math.max(0, r.y), fw = Math.max(0, r.z);
+    const sasaran = g.clone().add(v3(h));
+    // Saat bertumpu, hl menentukan letak tongkat di tanah dan tinggi angkat.
+    // Hitung mundur dari pusat kepalan supaya napas tidak mengangkat pangkal.
+    const tongkat = n === "L" && S.tongkat;
+    if (tongkat) sasaran.set(h[0], tongkat.y + Math.max(0,h[1]), h[2] - 3.9).applyMatrix4(dada.clone().invert());
+    // Ujung selempang mengikuti pinggul. Hitung posisi pergelangan di
+    // ruang dada agar bahu dan siku boleh berputar saat berjalan.
+    const tas = n === "R" && S.tas && p.pegang > 0 ? Math.min(1,p.pegang) : 0;
+    if (tas) {
+      const ujung = S.tas.clone().sub(PUSAT_KEPALAN.clone().applyQuaternion(ARAH_TAS));
+      sasaran.lerp(ujung.applyMatrix4(B[T.panggul]).applyMatrix4(dada.clone().invert()),tas);
+    }
+    const beda = Math.hypot(...h), r = sasaran.clone().sub(b).normalize(), up = Math.max(0, r.y), fw = Math.max(0, r.z);
     // siku: ke belakang saat menggantung, ke bawah saat tangan maju, ke samping saat tangan terangkat
     const kutub = new THREE.Vector3(sd * (0.45 + 0.55 * up), -1.0 * fw - 0.1, -1 + 0.8 * up + 0.5 * fw).normalize(), ikat = s.clone().sub(b.clone().add(g).multiplyScalar(0.5)).normalize();
     kutub.lerp(ikat, 1 - halus(0.5, 5, beda)).normalize();
@@ -366,7 +394,15 @@ export function rangka(p: Pose, S: Sendi) {
     if (n === "R" && tekukan.pilin) pergelangan.premultiply(q.setFromAxisAngle(sumbu, tekukan.pilin));
     B[ib].copy(dada).multiply(sekitar(M(), s, rot, A.tengah.clone().add(angkat)));
     const salam = n === "R" && p.salam > 0;
-    if (salam || p.lentik > 0) {
+    if (tongkat) {
+      const ujung = A.ujung.clone().add(angkat).applyMatrix4(dada);
+      sekitar(B[ic], g, euler(-90,0,0), ujung);
+    } else if (tas) {
+      const arah = new THREE.Quaternion().setFromRotationMatrix(dada).invert()
+        .multiply(new THREE.Quaternion().setFromRotationMatrix(B[T.panggul])).multiply(ARAH_TAS);
+      rot.multiply(pergelangan).slerp(arah,tas);
+      B[ic].copy(dada).multiply(sekitar(M(),g,rot,A.ujung.clone().add(angkat)));
+    } else if (salam || p.lentik > 0) {
       // Putar dari gelang agar tangan tetap menyatu dengan lengan.
       const arah = salam ? ARAH_SALAM : n === "R" ? euler(8,-12,163) : euler(-9,12,-32);
       rot.multiply(pergelangan).slerp(arah, salam ? p.salam : p.lentik);
@@ -388,11 +424,23 @@ export function rangka(p: Pose, S: Sendi) {
   // Gagang melintang di telapak. Saat terangkat, baik posisi maupun
   // arah alat terkunci ke tangan, termasuk ketika badan menoleh.
   const alat = B[T.alat].copy(B[T.panggul]);
-  if (S.alat && p.ambil > 0) {
+  if (S.tongkat) {
+    const pusat = S.gelangL.clone().add(PUSAT_KEPALAN).applyMatrix4(B[T.tanganL]);
+    sekitar(alat, S.tongkat, euler(p.wl, 0, p.zl), pusat);
+  } else if (S.alat && p.ambil > 0) {
     const asal = S.alat.clone().applyMatrix4(alat);
     const tangan = S.gelangR.clone().add(new THREE.Vector3(0, -3.6, 0)).applyMatrix4(B[T.tanganR]);
     const arah = new THREE.Quaternion().setFromRotationMatrix(B[T.tanganR]).multiply(ARAH_GAGANG);
     sekitar(alat, S.alat, q.setFromRotationMatrix(alat).slerp(arah, p.ambil), asal.lerp(tangan, p.ambil));
+  }
+  if (p.tumbuh) {
+    // Besarkan geometri sebelum rasterisasi. Kepala tetap memakai kisi asli
+    // untuk cap mata dan mulut, posisinya mengikuti pangkal leher.
+    const skala = 1 + p.tumbuh, besar = M().makeScale(skala, skala, skala);
+    for (const m of B) {
+      if (m === B[T.kepala]) m.setPosition(leher.clone().applyMatrix4(m).multiplyScalar(p.tumbuh).add(a2.setFromMatrixPosition(m)));
+      else m.premultiply(besar);
+    }
   }
   return B;
 }

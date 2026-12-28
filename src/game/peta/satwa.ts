@@ -6,7 +6,7 @@ import { ARAH, kini, tinggi, type Halangan } from "./denah";
 
 const V = THREE.Vector3, R = (a: number, b: number) => a + Math.random() * (b - a);
 /** gambar huruf -> tekstur; tiap bingkai berjajar ke kanan. */
-function huruf(bingkai: string[][], warna: Record<string, string>) {
+export function huruf(bingkai: string[][], warna: Record<string, string>) {
   const w = bingkai[0][0].length, h = bingkai[0].length, W = w * bingkai.length, d = new Uint8Array(W * h * 4), pal: Record<string, RGB> = Object.fromEntries(Object.entries(warna).map(([k, v]) => [k, hx(v)]));
   bingkai.forEach((b, f) => b.forEach((s, y) => [...s].forEach((c, x) => { if (pal[c]) d.set([...pal[c], 255], ((h - 1 - y) * W + f * w + x) * 4); })));
   const t = finish(W, h, d, true, false); t.generateMipmaps = false; t.minFilter = THREE.NearestFilter; return t;
@@ -20,7 +20,7 @@ const AYAM = [
 ];
 const BURUNG = [["......kk..", ".kk..kbbyy", "kbbkkbbbk.", ".kwwwwbk..", "..kkkkk...", "...y.y...."], ["kbk.......", ".kbbk.kk..", "..kbbkbbyy", "..kwwwbk..", "...kkkk...", ".........."], ["..........", "......kk..", ".kkkkkbbyy", "kbbwwwbk..", ".kbbkkk...", "..kk......"]];
 
-const KUPU = [["bb.....bb", "bwb...bwb", "bwwb.bwwb", ".bwwkwwb.", "..bbkbb..", ".bwbkbwb.", ".bbb.bbb."]];
+export const KUPU = [["bb.....bb", "bwb...bwb", "bwwb.bwwb", ".bwwkwwb.", "..bbkbb..", ".bwbkbwb.", ".bbb.bbb."]];
 interface Hewan { g: THREE.Group; m: THREE.Mesh; mat: THREE.MeshLambertMaterial; p: THREE.Vector3; ke: THREE.Vector3; t: number; mode: "diam" | "patuk" | "jalan" | "kabur" | "terbang"; f: number; hadap: number; y0: number; v: THREE.Vector3; pulang: THREE.Vector3 }
 export class Satwa {
   grup = new THREE.Group();

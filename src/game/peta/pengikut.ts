@@ -43,6 +43,8 @@ export class Pengikut {
   get pos() { return this.a.pos; }
   get kecepatan() { return this.laju; }
   get jenis() { return this.spesies; }
+  /** `false` = pemain belum punya monster: tidak ada yang mengekor, di adegan mana pun. */
+  ada = true;
   pakai(id: string) { this.m = this.sheets[`${id}-imut`].live as Makhluk; if (this.spesies && this.spesies !== id) this.a.swap(`${id}-imut`, this.sheets[`${id}-imut`]); this.spesies = id; }
   /** letakkan di samping pemain tanpa berjalan (masuk map, pulang dari duel): `kanan` dan `depan` menurut layar. */
   taruh(p: THREE.Vector3, kanan = -0.85, depan = 0.25) {
@@ -79,6 +81,7 @@ export class Pengikut {
 
   /* ---------- tiap frame ---------- */
   update(dt: number, T: number, pemain: Actor, k: { bicara?: THREE.Vector3; kupu?: THREE.Vector3 }, cam: THREE.Camera) {
+    if (!this.ada) { this.a.visible = false; this.a.pos.y = -60; this.a.lantai = -60; this.p0.copy(pemain.pos); this.a.update(dt, cam); return; }
     if (this.diatur) { const a = this.a; a.squash += (0 - a.squash) * Math.min(1, dt * 9); this.p0.copy(pemain.pos); this.m.laju = this.m.belok = this.m.naik = 0; this.m.lihat.toleh = this.m.lihat.tunduk = 0; a.update(dt, cam); this.hatiNaik(dt); return; }
     const a = this.a, p = pemain.pos, dari = a.pos.clone(), dx = p.x - this.p0.x, dz = p.z - this.p0.z, L = Math.hypot(dx, dz), d = Math.max(dt, 1e-4);
     if (L > 2.5) this.taruh(p);

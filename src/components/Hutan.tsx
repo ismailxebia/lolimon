@@ -53,21 +53,21 @@ export function LapisLiar({ s, game }: { s: UiState; game: Game }) {
 
 /** tombol kantong di map, papan tim, dan ajakan yang bukan orang. */
 export function KantongMap({ s, game }: { s: UiState; game: Game }) {
-  const bebas = !s.balon && !s.bars && !s.papan, k = s.kantong, bawaan = TRAINERS[s.trainer]?.monster ?? "singabara";
+  const bebas = !s.balon && !s.bars && !s.papan, k = s.kantong, bawaan = s.cerita.awal ?? TRAINERS[s.trainer]?.monster ?? "singabara";
   useEffect(() => {
     const t = (e: KeyboardEvent) => { if (e.repeat || e.metaKey || e.ctrlKey) return; if (e.key.toLowerCase() === "t" && !s.balon && !s.bars) game.bukaPapan(!s.papan); else if (e.key === "Escape" && s.papan) game.bukaPapan(false); };
     window.addEventListener("keydown", t); return () => window.removeEventListener("keydown", t);
   }, [game, s.papan, s.balon, s.bars]);
   const kartu = (i: number, id: string, lv: number) => (
     <li key={i} data-maju={k.aktif === i}>
-      <button aria-pressed={k.aktif === i} onClick={() => game.pilihMonster(i)}><Rupa id={id} game={game} /><b>{MONSTERS[id].name}</b><span>{i < 0 ? "Bawaan" : `Lv${lv}`} · {k.aktif === i ? "Maju" : MONSTERS[id].el}</span></button>
+      <button aria-pressed={k.aktif === i} onClick={() => game.pilihMonster(i)}><Rupa id={id} game={game} /><b>{MONSTERS[id].name}</b><span>{i < 0 ? (s.cerita.awal ? "Teman pertama" : "Bawaan") : `Lv${lv}`} · {k.aktif === i ? "Maju" : MONSTERS[id].el}</span></button>
       {i >= 0 && k.aktif !== i && <button className={css.lepas} aria-label={`Lepaskan ${MONSTERS[id].name} Lv${lv}`} onClick={() => game.lepasMonster(i)}>Lepas</button>}
     </li>
   );
   return (
     <>
       {s.ajakan && bebas && <button className={peta.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajakan}</button>}
-      {!s.balon && !s.bars && <button className={css.kantong} aria-expanded={s.papan} onClick={(e) => { e.currentTarget.blur(); game.bukaPapan(!s.papan); }}><IkonKartu /><span>{k.kartu}</span><b>Tim {k.isi.length + 1}</b><kbd>T</kbd></button>}
+      {!s.balon && !s.bars && !s.cerita.kosong && <button className={css.kantong} aria-expanded={s.papan} onClick={(e) => { e.currentTarget.blur(); game.bukaPapan(!s.papan); }}><IkonKartu /><span>{k.kartu}</span><b>Tim {k.isi.length + 1}</b><kbd>T</kbd></button>}
       {s.papan && (
         <div className={css.lapis} onClick={(e) => { if (e.target === e.currentTarget) game.bukaPapan(false); }}>
           <div className={css.papan} role="dialog" aria-label="Tim monster">

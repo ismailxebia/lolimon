@@ -85,6 +85,10 @@ export interface Tempelan {
   ruas: [number, number, number, number][];
   /** pengali jari-jari ke arah x, y, z: untuk bentuk pipih. */
   skala?: [number, number, number];
+  /** Pertahankan orientasi penampang pada lintasan melengkung seperti tali dan sulur. */
+  alir?: boolean;
+  /** Sendi berantai dari pangkal jari. Setiap sudut memutar ruas berikutnya. */
+  tekuk?: { sumbu: [number, number, number]; sudut: number[]; tunda: number };
   /** 1 = bulat, makin kecil makin kotak. */
   siku?: number;
   /** bagian dari rambut: menyatu dengan kepala, antargumpal hanya garis teduh. */
@@ -121,6 +125,8 @@ export interface Karakter {
   /** warna huruf yang berbeda di satu bagian saja. Contoh: `h` di sepatu bukan rambut, jadi mengganti warna rambut tidak ikut mengubah sepatu. */
   warnaBagian?: Partial<Record<GrupWarna, Partial<Record<Huruf, string>>>>;
   tambahan?: Record<string, Tambahan>;
+  /** Tambahkan satu tingkat teduh pada sisi yang membelakangi cahaya dan di bawah benda. */
+  bayangLipatan?: boolean;
   /** arah badan dan kepala terhadap kamera di gambar konsep (derajat). */
   sudut: { badan: number; kepala: number };
   /** pose serong dari lembar konsep, SATU-SATUNYA acuan bentuk. Dekat/jauh = kiri/kanan gambar. */
@@ -171,8 +177,16 @@ export interface Karakter {
    * `pola` = kepalan digambar piksel demi piksel, 5 baris x 10 kolom: 2 kolom sisi luar, 6 kolom yang terlihat di pose konsep, 2 kolom sisi jari.
    */
   genggam?: { geser: [number, number, number]; pola: string[]; cabut?: [number, number, number] };
+  /** Tempat telapak kanan beristirahat di tutup tas [x, baris, z]. */
+  sandaran?: [number, number, number];
   /** Titik genggam alat di sabuk, dalam [x, baris, z] seperti ruas tempelan. */
   pangkalAlat?: [number, number, number];
+  /** Tongkat tegak pada tulang alat. Jarak pangkal ke pusat kepalan kiri. */
+  tongkat?: number;
+  /** Klip tambahan dengan durasi dan pose sendiri. */
+  adegan?: Record<string, import("./gerak").Klip>;
+  /** Sesuaikan pose dasar sebelum gerakan khas ditambahkan. */
+  sikap?: (s: import("./gerak").Sikap, klip: string, t: number) => import("./gerak").Sikap;
   /** klip yang diganti khusus tokoh ini: nama klip biasa -> nama klip di `gerak.ts`. Contoh `{ win: "wibawa" }`: menang dengan tenang, tidak melompat. */
   gerak?: Partial<Record<string, string>>;
   /** Gerakan singkat di sela empat napas (10 detik) pada tab Idle Studio. */
@@ -252,6 +266,13 @@ export function periksa(k: Karakter): string[] {
   for (const [n, b] of [["punggung", k.punggung], ["celana", k.celana], ["sepatu", k.sepatu]] as const) huruf(n, b.dasar + Object.values(b.pita ?? {}).join("") + (b.tempel ?? []).map((t) => t[4]).join(""));
   for (const [n, a] of [...Object.entries(k.wajah.rautMata), ...Object.entries(k.wajah.sempit), ...k.wajah.rautMulut.map((a, i) => [`mulut ${i}`, a] as const), ["mata sepasang", k.wajah.mataSepasang ?? []] as const, ["mulut samping", k.wajah.mulutSamping ?? []] as const, ...Object.entries(k.telinga ?? {})]) for (const b of a) huruf(`raut ${n}`, b[2]);
   (k.tempel ?? []).forEach((t, i) => { huruf(`tempel ${i}`, t.huruf); if (!t.ruas.length || t.ruas.some((q) => q.some((v) => !Number.isFinite(v)) || q[3] <= 0)) salah.push(`tempel ${i}: ruas butuh minimal satu titik [x, baris, z, jari-jari] dengan jari-jari di atas 0`); });
+  for (const [i,t] of (k.tempel ?? []).entries()) {
+    if (!t.tekuk) continue;
+    const { sumbu, sudut, tunda } = t.tekuk;
+    if (!sudut.length || sudut.length>=t.ruas.length || !sudut.every(Number.isFinite)
+      || !(Math.hypot(...sumbu)>0) || !(tunda>=0 && tunda<1))
+      salah.push(`tempel ${i}: periksa sumbu, jumlah sudut, dan waktu tunda sendi`);
+  }
   if (k.sampur) {
     const { panjang, lebar, warna, kelim } = k.sampur;
     if (!(panjang > 0 && lebar > 0 && Number.isFinite(panjang + lebar))) salah.push("sampur: ukuran harus positif");

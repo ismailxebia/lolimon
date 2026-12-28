@@ -3,23 +3,32 @@ import * as THREE from "three";
 import { MONSTERS } from "../data";
 import { ease } from "../panggung";
 import { aturKantong, KARTU_PENUH, undi, type Liar } from "../kantong";
-import { Kartu3, siapkanRelief } from "../kartuSuci";
-import type { Actor } from "../sprite";
+import { Kartu3, LENTUK, siapkanRelief } from "../kartuSuci";
+import { Actor, type Sheet } from "../sprite";
 import { cermin } from "./air";
 import { angin } from "./angin";
 import { GAPURA, Halangan, kini, tepiAir, tinggi } from "./denah";
 import * as H from "./denahHutan";
 import { bangunHutan, gapura, type IsiHutan } from "./hutanBangun";
+import { bangunKebun, KupuBanyak, WANA } from "./kebunWana";
+import { bertemu } from "./kiWana";
 import { kebun } from "./tanaman";
-import type { Peta } from "./peta";
+import type { Orang, Peta } from "./peta";
+import { KI_WANA } from "./warga";
 
 const V = THREE.Vector3, v = (x: number, y: number, z: number) => new V(x, y, z), rnd = (a: number, b: number) => a + Math.random() * (b - a);
-/** enam titik jatuh cahaya di hutan: [x, z, jari-jari], di celah tajuk sepanjang jalan. */
-export const SOROT_HUTAN = ([[15.4, 3.9, 1.1], [4.9, -2.2, 1.05], [-13.4, -3.2, 1.25], [4.0, 9.0, 1.05], [-8.2, 6.6, 1.05], [9.4, -7.4, 1.1]] as const).map(([x, z, r]): [number, number, number] => [x + H.HX, z, r]);
+/** enam titik jatuh cahaya di hutan: [x, z, jari-jari]. Tiga di celah tajuk sepanjang jalan, tiga di kebun Ki Wana (altar, kiri, dan kanannya). */
+export const SOROT_HUTAN = ([[15.4, 3.9, 1.1], [4.9, -2.2, 1.05], [-14.2, -4.3, 1.5], [-11.0, -3.6, 0.95], [-17.0, -3.0, 0.95], [9.4, -7.4, 1.1]] as const).map(([x, z, r]): [number, number, number] => [x + H.HX, z, r]);
+/** tiga monster yang ditawarkan di altar; semuanya punya wujud kecil. */
+export const TRIO = ["singabara", "merakara", "layangga"];
 const HELAI = ["#cfe070", "#9cc852", "#66a448", "#e0b050"];
 
 export class Hutan {
-  rintang = new Halangan(H.WILAYAH); isi!: IsiHutan; kartu = [new Kartu3(0.62), new Kartu3(0.5), new Kartu3(0.5)];
+  rintang = new Halangan(H.WILAYAH); isi!: IsiHutan; kartu = TRIO.map(() => new Kartu3(1.3));
+  /** Ki Wana menjaga altar; kupu-kupu di bunganya bisa dikumpulkan adegan. */
+  wana!: Orang; orang: Orang[] = []; kupu = new KupuBanyak();
+  /** 0..1: tiang cahaya di kebun menguat dan sekelilingnya meredup. */ sorotan = 0;
+  /** selama adegan memilih, letak ketiga kartu diatur adegannya. */ atur?: (dt: number) => void; pilih?: { lirik: (i: number) => void; ambil: () => void; di: () => THREE.Vector3[] };
   /** jarak yang masih aman ditempuh di rumput tinggi sebelum ada yang muncul. */
   private sisa = 5; private bunyi = 0; private pindahT = false;
   /** petak yang bergoyang sendiri: ada sesuatu di dalamnya. */
@@ -31,11 +40,25 @@ export class Hutan {
 
   /** gapura di sisi kampung; dibangun sebelum tanah kampung dilukis supaya kakinya ikut teduh. */
   gerbang(rintang: Halangan) { const p = this.p, K = kebun(rintang, 2207), daun = new THREE.Group(); gapura(K, rintang, daun, GAPURA.x, GAPURA.z, true); K.selesai(daun, daun, p.lod); p.kampung.add(daun); }
-  async bangun(jeda: () => Promise<void>) {
+  async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
     const p = this.p; this.isi = await bangunHutan(this.rintang, p.lod, p.g.camera, jeda);
-    cermin(this.isi.air.reflektor, p.lod);
+    cermin(this.isi.air.reflektor, p.lod); bangunKebun(this.isi.grup, this.rintang, p.lod); this.isi.grup.add(this.kupu.grup); await jeda();
+    const x = H.HX + WANA.x, y = tinggi(x, WANA.z), a = new Actor("wana", p["sheets"].wana as Sheet, p.scene, dir, { near: 0.3, blob: 1.25, height: 1.8 }).place(x, y, WANA.z, WANA.hadap); a.lantai = y; a.hemat = 5; a.group.visible = false;
+    this.wana = { a, d: { id: "wana", x, z: WANA.z, hadap: WANA.hadap, kata: KI_WANA.kata }, ke: 0, diam: 0, sibuk: false, badan: this.rintang.tambahBulat(x, WANA.z, 0.2, true) }; this.orang = [this.wana];
     this.kartu.forEach((k) => { k.lapisan(1); this.isi.grup.add(k.grup); });
     p.scene.add(this.isi.grup); this.isi.grup.visible = false;
+  }
+
+  tampil(ya: boolean) { for (const o of this.orang) o.a.group.visible = ya && o.a.visible; }
+  /** kebun seperti biasa: kartu yang sudah dipilih tidak lagi ada di altar, Ki Wana di tempatnya. */
+  pulih() {
+    if (!this.wana) return; const { a, d } = this.wana, awal = this.p.g.store.state.cerita.awal; this.atur = undefined; this.pilih = undefined; this.sorotan = 0; this.kupu.kumpul = 0; this.wana.sibuk = false; a.pos.set(d.x, tinggi(d.x, d.z), d.z); a.facing = d.hadap; a.speed = 1; a.play("idle");
+    this.kartu.forEach((k, i) => { k.cara = "ikut"; k.lentuk = LENTUK; k.grup.visible = TRIO[i] !== awal; k.d.uAda.value = k.d.uBatu.value = k.d.uKilat.value = k.d.uBuka.value = k.d.uHalus.value = k.u.uHilang.value = k.api.uApi.value = k.api.uSinar.value = 0; k.mantra.nyala = 0.8; });
+  }
+  /** jari atau tetikus menyentuh salah satu dari tiga kartu; menyentuh yang sudah dilirik = mengambilnya. */
+  sentuh(x: number, y: number) {
+    const q = this.pilih, s = this.p.g.store.state.trio; if (!q || !s) return; let m = 1e9, i = -1; q.di().forEach((t, n) => { const l = this.p.g.project(t), d = Math.hypot(x - l.x * innerWidth, (y - (1 - l.y) * innerHeight) * 0.7); if (d < m) { m = d; i = n; } });
+    if (m > innerHeight * 0.13) return; if (i === s.i) q.ambil(); else q.lirik(i);
   }
 
   /* ---------- pindah tempat ---------- */
@@ -51,15 +74,17 @@ export class Hutan {
   /** dari gapura kampung masuk ke hutan. */
   async masuk() {
     await this.tirai(() => { this.p.pindah("hutan"); this.taruh(H.HX + H.TIBA.x, H.TIBA.z, -Math.PI / 2); this.sisa = 6; this.goyang.t = 0; this.goyang.jeda = 3.5; this.p.lepas();
-      this.sebut("Alas Wingit", "Hutan di barat kampung", this.p.g.store.state.kantong.isi.length ? "Cari monster liar di rumput tinggi" : "Masuk ke rumput tinggi dan tangkap monster pertamamu"); });
+      this.sebut("Alas Wingit", "Hutan di barat kampung", this.kosong ? "Ikuti jalan setapak ke pohon terbesar dan temui Ki Wana" : "Cari monster liar di rumput tinggi"); if (this.kosong) for (const id of TRIO) siapkanRelief(id, this.p.g.renderer); });
   }
   /** kembali ke perkemahan kampung. */
-  async keluar() { await this.tirai(() => { this.p.pindah("kampung"); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", "Tantang Ki Arga di gerbang candi"); }); }
+  async keluar() { await this.tirai(() => { this.p.pindah("kampung"); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", this.kosong ? "Cari Ki Wana di hutan, lewat gapura di barat" : "Tantang Ki Arga di gerbang candi"); }); }
   /** pulang dari duel liar, berdiri di tempat semula. */
   pulang(pos: THREE.Vector3, hadap: number) {
     const p = this.p, S = p.g.store; p.pindah("hutan"); p.batal(); S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, popups: [], tugas: "Cari monster liar di rumput tinggi" });
     this.taruh(pos.x, pos.z, hadap); this.sisa = 6 + Math.random() * 6; this.goyang.t = 0; this.goyang.jeda = 5; angin.uGoyang.value.w = 0; p.g.sound.peta(true); p.g.flash("#fff3d4", 1, 1.0); p.lepas();
   }
+
+  private get kosong() { return this.p.g.store.state.cerita.kosong; }
 
   /* ---------- pertemuan ---------- */
   private daun(p: THREE.Vector3, n: number, kuat = 1) { this.p.fx.emit({ n, pos: p, spread: [0.35 * kuat, 0.2, 0.35 * kuat], dir: v(0, 1, 0), cone: 0.9, speed: [0.7, 2.4 * kuat], drag: 1.5, gravity: 3.2, life: [0.5, 1.2], size: [0.1, 0.06], colors: HELAI, kind: "leaf", add: false, swirl: 2 }); }
@@ -97,7 +122,9 @@ export class Hutan {
     const f = p.scene.fog as THREE.Fog; C(f.color, "#a4d4bc", 0.75); f.near -= 3; f.far -= 20; const A = this.isi.air; A.uSurya.value.copy(p.air.uSurya.value); A.uDalam.value.copy(p.air.uDalam.value).lerp(new THREE.Color("#176a72"), 0.75 * t); A.uDangkal.value.copy(p.air.uDangkal.value).lerp(new THREE.Color("#86b890"), 0.75 * t);
     C(p.atap.u.uGunung.value, "#4b8f6c", 0.6); C(p.atap.u.uBawah.value, "#bfe8d4", 0.45);
     const k = 0.8 + 0.2 * Math.sin(T * 2.1); p.gaib.position.copy(this.isi.kartuAltar).add(v(0.4, 0.3, 0.8)); p.gaib.color.set("#7fe8cc"); p.gaib.intensity = 5.5 * k + this.pijar * 14; p.unggun.intensity = 0;
-    p.sinar.redup(0.74);
+    // adegan di kebun: sekelilingnya meredup, tiang cahayanya menguat dan menghangat
+    const s = this.sorotan; if (s > 0) { p.surya.intensity *= 1 - 0.34 * s; p.langit.intensity *= 1 - 0.42 * s; p.balik.intensity *= 1 - 0.3 * s; f.color.lerp(new THREE.Color("#3f6f66"), 0.4 * s); }
+    p.sinar.redup(0.74 + 0.5 * s);
     const R = p.g.post.rona; if (R) R.gelap.lerp(new THREE.Color().setRGB(0.0, 0.008, 0.010), 0.6 * t);
   }
   /** rumput tinggi: gemerisik saat dilewati, sesekali bergoyang sendiri, dan kadang ada yang melompat keluar. */
@@ -106,7 +133,8 @@ export class Hutan {
     if (p.bebas) {
       if (k > 0.05 && L > 0.8) {
         this.bunyi += L * dt; if (this.bunyi > 0.62) { this.bunyi = 0; p.g.sound.play("langkah-rumput", 0.8); this.daun(v(a.x, a.y + 0.75, a.z), 3, 0.7); }
-        this.sisa -= L * dt; const dekat = G.t > 0 && Math.hypot(G.x - a.x, G.z - a.z) < 1.0; if (dekat || this.sisa <= 0) { const titik = dekat ? v(G.x, 0, G.z) : undefined; G.t = 0; this.sisa = 99; void this.temu(undi(H.zonaDi(x, a.z), dekat), titik); return; }
+        // belum punya monster: rumputnya hanya bergemerisik
+        if (!this.kosong) this.sisa -= L * dt; const dekat = !this.kosong && G.t > 0 && Math.hypot(G.x - a.x, G.z - a.z) < 1.0; if (dekat || this.sisa <= 0) { const titik = dekat ? v(G.x, 0, G.z) : undefined; G.t = 0; this.sisa = 99; void this.temu(undi(H.zonaDi(x, a.z), dekat), titik); return; }
       }
       if (G.t > 0) { G.t -= dt; const n = Math.max(0, Math.sin(G.t * 2.6)) ** 0.5 * Math.min(1, G.t); q.set(G.x, G.z, 0.95, n * 1.3); if ((G.daun += dt * n) > 0.3) { G.daun = 0; this.daun(v(G.x, tinggi(G.x, G.z) + 0.8, G.z), 3); if (Math.hypot(G.x - a.x, G.z - a.z) < 8) p.g.sound.play("langkah-rumput", 0.4); } if (G.t <= 0) { q.w = 0; G.jeda = rnd(5, 11); } }
       else if ((G.jeda -= dt) <= 0) { // pilih petak di dekat pemain, tidak persis di kakinya
@@ -115,9 +143,9 @@ export class Hutan {
   }
   update(dt: number) {
     const p = this.p, T = p.g.time, a = p.pemain.pos, f = p.kam.f; this.rumput(dt);
-    if (p.bebas) { if (a.x - H.HX > H.PINTU.x) void this.keluar(); const n = this.diAltar ? "Berdoa di altar" : null; if (p.g.store.state.ajakan !== n) p.g.store.set({ ajakan: n }); } else if (p.g.store.state.ajakan) p.g.store.set({ ajakan: null });
+    if (p.bebas) { if (a.x - H.HX > H.PINTU.x) void this.keluar(); if (this.kosong && Math.hypot(a.x - H.HX - H.ALTAR.x, a.z - H.ALTAR.z) < 4.4) void bertemu(p); const n = this.diAltar && !this.kosong && !p.g.store.state.ajak ? "Berdoa di altar" : null; if (p.g.store.state.ajakan !== n) p.g.store.set({ ajakan: n }); } else if (p.g.store.state.ajakan) p.g.store.set({ ajakan: null });
     // tiga kartu melayang di atas altar
-    const c = this.isi.kartuAltar; this.kartu.forEach((k, i) => { const s = T * 0.7 + i * 2.094, r = i ? 0.52 : 0; k.grup.position.set(c.x + Math.cos(s) * r, c.y + 0.14 * Math.sin(T * 1.6 + i * 1.7) + (i ? -0.1 : 0.1), c.z + Math.sin(s) * r); k.badan.rotation.set(Math.sin(T * 1.1 + i) * 0.12, T * (i ? 0.9 : 0.6) + i, 0); k.u.uPijar.value = 0.22 + 0.12 * Math.sin(T * 2.3 + i) + this.pijar; k.update(dt); });
+    this.kupu.update(dt, T, f); const c = this.isi.kartuAltar; if (this.atur) { this.atur(dt); for (const k of this.kartu) k.update(dt); } else this.kartu.forEach((k, i) => { if (!k.grup.visible) return; k.grup.scale.setScalar(i ? 0.385 : 0.477); const s = T * 0.7 + i * 2.094, r = i ? 0.52 : 0; k.grup.position.set(c.x + Math.cos(s) * r, c.y + 0.14 * Math.sin(T * 1.6 + i * 1.7) + (i ? -0.1 : 0.1), c.z + Math.sin(s) * r); k.badan.rotation.set(Math.sin(T * 1.1 + i) * 0.12, T * (i ? 0.9 : 0.6) + i, 0); k.u.uPijar.value = 0.22 + 0.12 * Math.sin(T * 2.3 + i) + this.pijar; k.update(dt); });
     if (Math.hypot(c.x - f.x, c.z - f.z) < 15 && Math.random() < dt * 7) p.fx.emit({ n: 1, pos: v(c.x + rnd(-0.9, 0.9), c.y - 0.9, c.z + rnd(-0.7, 0.7)), dir: v(0, 1, 0), cone: 0.2, speed: [0.2, 0.55], life: [1.4, 2.6], size: [0.06, 0.03], colors: ["#fff0a8", "#6fc4b0"], gain: 2.2, kind: "square" });
     // spora dari jamur pijar dan kunang siang di tempat teduh
     if (Math.random() < dt * 5) { const j = this.isi.jamur[Math.floor(Math.random() * this.isi.jamur.length)]; if (j && Math.hypot(j.x - f.x, j.z - f.z) < 14) p.fx.emit({ n: 1, pos: j, spread: 0.12, dir: v(0.1, 1, 0), cone: 0.4, speed: [0.1, 0.35], swirl: 0.6, life: [2, 3.6], size: [0.055, 0.02], colors: ["#d8fff0", "#7fe0c4"], gain: 2 }); }

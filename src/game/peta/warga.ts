@@ -27,6 +27,8 @@ export const KI_ARGA = {
   tanya: "Kamu siap?",
   siap: "Bagus. Bangunkan gunung ini.",
   nanti: "Gunung tidak pernah terburu-buru. Aku menunggu di sini.",
+  /** pemain datang sebelum punya monster. */
+  kosong: ["Kamu datang dengan tangan kosong, Nak. Badak batuku tidak bertarung melawan orang.", "Pergilah ke hutan di barat. Ki Wana tahu monster mana yang mau berjalan bersamamu."],
   win: ["Batu itu sudah lama tidak tidur senyenyak ini.", "Gerbangnya terbuka untukmu. Mau mengujinya sekali lagi?"],
   lose: ["Kakimu masih gemetar, tapi kamu kembali. Itu yang jarang.", "Mau coba lagi?"],
 };
@@ -51,8 +53,43 @@ export const PEMBUKA = {
     raka: "Aduh... yang jatuh aku, kan? Bukan langitnya?", sekar: "Aduh... untung jatuh di rumput. Maaf ya, rumput.", banyu: "Aduh... aku yang menggali, kok aku yang ketarik?", kenanga: "Aduh... pendaratan yang buruk. Semoga tidak ada yang lihat.", bima: "Hmph. Tanahnya keras.", surya: "Aduh... matahari? Tadi masih jam satu malam.",
   } as Record<string, string>,
   panggil: "Aku sedang menggali candi. Ada kartu, lalu semuanya berputar mundur.",
+  punya: "Cuma kartu ini. Tapi gambarnya sudah hilang.",
+  sapta: "Tujuh Batu Sapta, di tujuh tempat.",
   tuan: {
-    damar: ["Hei! Kamu tidak apa-apa? Kamu barusan jatuh dari langit!", "Menggali candi? Candinya baru selesai dibangun, lho. Kamu datang dari mana, sih?", "Itu pasti pintu gaib. Asalnya dari gerbang di atas sana. Jalan pulangmu juga lewat situ.", "Penjaganya Ki Arga. Temui dia, biar dia yang menilai kamu siap atau belum.", "Eh, ada yang ikut keluar dari cahaya kartumu. Ajak dia, kalian bakal saling butuh."],
-    gani: ["Woi! Masih utuh? Bunyi jatuhmu lebih keras dari gerobakku!", "Menggali candi? Batunya saja baru dipasang. Kamu ini dari kapan, sih?", "Itu pintu gaib. Sumbernya gerbang di atas sana. Kalau mau pulang, ya lewat situ.", "Yang jaga Ki Arga. Temui dia, dia yang tahu cara membukanya.", "Tuh, ada yang ikut keluar dari cahaya kartumu. Untung empuk. Jalan sana, berdua."],
+    damar: ["Hei! Kamu tidak apa-apa? Kamu barusan jatuh dari langit!", "Menggali candi? Candinya baru selesai dibangun, lho. Kamu datang dari mana, sih?", "Itu pasti pintu gaib. Asalnya dari gerbang di atas sana. Jalan pulangmu juga lewat situ.", "Penjaganya Ki Arga. Kamu harus mengalahkannya dulu, dan dia bertarung pakai monster. Kamu punya?", "Kosong? Berarti penghuninya tidak ikut ke sini.", "Satu lagi. Pintunya baru mengarah ke masamu kalau tujuh Batu Sapta terkumpul.", "Batunya berpencar ke tujuh tempat. Tapi urus monstermu dulu.", "Cari Ki Wana di hutan, lewat gapura itu. Dia yang merawat monster sejak sebelum aku lahir."],
+    gani: ["Woi! Masih utuh? Bunyi jatuhmu lebih keras dari gerobakku!", "Menggali candi? Batunya saja baru dipasang. Kamu ini dari kapan, sih?", "Itu pintu gaib. Sumbernya gerbang di atas sana. Kalau mau pulang, ya lewat situ.", "Yang jaga Ki Arga. Harus kamu kalahkan dulu, dan dia bertarung pakai monster. Kamu punya?", "Kosong, ya. Berarti penghuninya tidak ikut ke sini.", "Satu lagi. Pintunya baru mengarah ke masamu kalau tujuh Batu Sapta terpasang.", "Batunya berpencar ke tujuh tempat. Tapi urus monstermu dulu, baru cari batunya.", "Temui Ki Wana di hutan, lewat gapura itu. Dia yang merawat monster dari dulu."],
   } as Record<string, string[]>,
+};
+
+/** selama pemain belum punya monster, sebagian warga menunjukkan jalan ke Ki Wana. */
+export const PETUNJUK: Record<string, string[]> = {
+  damar: ["Ki Wana ada di hutan barat. Ikuti jalan setapaknya sampai pohon yang paling besar."],
+  gani: ["Gapuranya di sebelah barat, dekat perkemahan. Ki Wana biasanya di bawah pohon besar."],
+  jingga: ["Alamat Ki Wana gampang. Seberangi jembatan di hutan, lalu ikuti kupu-kupunya."],
+  sekar: ["Kebun Ki Wana itu yang paling rimbun di sini. Tolong jangan injak bunganya."],
+  raka: ["Kamu mau naik tanpa monster? Aku saja kalah, padahal bawa singa."],
+  bima: ["Hmph. Cari monster dulu."],
+};
+
+/** KI WANA di kebunnya: pertemuan pertama, lalu memilih satu dari tiga kartu. */
+export const KI_WANA = {
+  punggung: "Langkahmu belum pernah menginjak hutan ini, Nak.",
+  tanya: "Ki Wana? Katanya aku butuh monster untuk bisa pulang.",
+  jawab: ["Monster bukan barang yang dibutuhkan. Mereka teman yang memilih ikut.", "Tiga kartu di altar ini sudah lama tidur. Malam tadi ketiganya berdenyut bersamaan.", "Rupanya mereka menunggumu. Berdirilah di sana."],
+  bangun: "Bangunlah. Tamu kalian sudah datang.",
+  pilih: "Pilih satu. Dua yang lain tetap kujaga.",
+  /** kalimat pendek di papan pilihan. */
+  sifat: {
+    singabara: "Singa kecil yang menyimpan bara di surainya. Berani, dan paling keras pukulannya.",
+    merakara: "Merak yang ekornya penuh aksara. Tenang, dan pandai membaca gerak lawan.",
+    layangga: "Tupai pengantar surat. Cepat, usil, dan bisa memulihkan diri.",
+  } as Record<string, string>,
+  sambut: {
+    singabara: "Singabara. Kalau kamu ragu, lihat dia. Dia tidak pernah ragu.",
+    merakara: "Merakara. Dia membaca lebih banyak daripada kita berdua.",
+    layangga: "Layangga. Jangan titip makanan padanya.",
+  } as Record<string, string>,
+  pesan: ["Sekarang soal tujuh Batu Sapta. Tiap batu dijaga tempat yang menyembunyikannya, jadi jangan terburu-buru.", "Berlatihlah dulu di rumput tinggi. Kalau kartu sucimu habis, altar ini selalu terbuka."],
+  /** obrolan sesudahnya. */
+  kata: { awal: ["Dengarkan rumputnya. Yang bergoyang sendiri biasanya sedang menunggumu.", "Dua kartu yang lain titip salam."], win: ["Ki Arga akhirnya duduk juga, ya. Tanahnya terasa lebih ringan."], lose: ["Pohon ini juga pernah patah. Lihat dia sekarang."] },
 };

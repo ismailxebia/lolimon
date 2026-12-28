@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "@/game/game";
 import { SUDUT, type UiState } from "@/game/data";
+import PilihKartu from "./PilihKartu";
 import css from "./Peta.module.css";
 
 /** Lapisan antarmuka di atas map: balon bicara, ajakan bicara, papan nama tempat, dan tujuan. */
@@ -11,14 +12,15 @@ export default function Peta({ s, game }: { s: UiState; game: Game }) {
   return (
     <>
       {s.balon && <Balon key={s.balon.id} b={s.balon} game={game} />}
-      {s.tempat && !s.balon && (!s.bars || s.prolog) && <div className={css.tempat}><h2>{s.tempat.nama}</h2><p>{s.tempat.sub}</p></div>}
+      {s.tempat && !s.balon && (!s.bars || s.prolog || s.lewati) && <div className={css.tempat}><h2>{s.tempat.nama}</h2><p>{s.tempat.sub}</p></div>}
       {s.tugas && <p className={css.tugas} data-on={bebas} key={s.tugas}><i />{s.tugas}</p>}
-      {s.ajak && bebas && <button className={css.ajak} key={s.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajak === "Ki Arga" ? "Tantang Ki Arga" : `Bicara dengan ${s.ajak}`}</button>}
+      {s.ajak && bebas && <button className={css.ajak} key={s.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajak === "Ki Arga" && !s.cerita.kosong ? "Tantang Ki Arga" : `Bicara dengan ${s.ajak}`}</button>}
       {!s.bars && <Kamera s={s} game={game} />}
       {s.lod && <PapanLod a={s.lod} />}
       {s.narasi && <p className={css.narasi} key={s.narasi} role="status">{s.narasi}</p>}
+      {s.trio && <PilihKartu trio={s.trio} game={game} />}
       {s.lewati && <button className={css.lewati} onClick={(e) => { e.currentTarget.blur(); game.peta.lewati(); }}>Lewati <kbd>Esc</kbd></button>}
-      <p className={css.cara} data-on={bebas && !s.ajak}><span>WASD atau klik tanah untuk lari, klik monstermu untuk mengelusnya</span><span>Geser analog untuk lari, A untuk bicara, B untuk melihat tim</span></p>
+      <p className={css.cara} data-on={bebas && !s.ajak}><span>WASD atau klik tanah untuk lari{s.cerita.kosong ? ", Enter untuk bicara" : ", klik monstermu untuk mengelusnya"}</span><span>Geser analog untuk lari, A untuk bicara{s.cerita.kosong ? "" : ", B untuk melihat tim"}</span></p>
     </>
   );
 }

@@ -1,0 +1,18 @@
+/* papan pilihan di atas bilah bawah: kayu gelap yang sama dengan papan lain di map */
+.papan { position: absolute; left: 50%; bottom: calc(3.4vh + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(35em, calc(100vw - 28px)); display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: .9em; padding: .6em .9em .85em; text-align: center; color: #ffeec4; background: rgba(26,14,10,.9); box-shadow: 0 0 0 2px #1a0e0a, 0 0 0 4px #a5742c, 0 0 0 6px #1a0e0a; line-height: 1.12; animation: naik .3s cubic-bezier(.2,1.2,.4,1) both; }
+.papan h2 { font-family: var(--font-name); font-weight: 400; font-size: 1.55em; line-height: 1; color: #fff0cc; }
+.papan > div { min-height: 5.2em; animation: ganti .2s ease-out; }
+.papan > div p { font-size: 1.02em; text-wrap: balance; }
+.papan .gelar { font-size: .92em; margin: .12em 0 .3em; }
+.panah { width: 44px; height: 44px; display: grid; place-items: center; }
+.panah i { width: 14px; height: 20px; background: #f0c257; clip-path: polygon(100% 0, 100% 100%, 75% 100%, 75% 85%, 50% 85%, 50% 70%, 25% 70%, 25% 58%, 0 58%, 0 42%, 25% 42%, 25% 30%, 50% 30%, 50% 15%, 75% 15%, 75% 0); }
+.panah[data-kanan] i { scale: -1 1; }
+.panah:hover i { background: #fff0cc; }
+.bawa { grid-column: 1 / -1; justify-self: center; min-height: 38px; margin-top: .7em; padding: .2em 1.1em .3em; font-family: var(--font-name); font-size: 1.18em; line-height: 1; background: #a8361c; color: #fff0cc; box-shadow: 0 0 0 2px #1a0e0a, 0 0 0 4px #f0c257, 0 0 0 6px #1a0e0a; }
+.bawa:hover { background: #c4462a; }
+.panah:focus-visible, .bawa:focus-visible { outline: 3px solid #fff; outline-offset: 6px; }
+@keyframes naik { from { transform: translate(-50%, 24px); opacity: 0; } }
+@keyframes ganti { from { opacity: 0; transform: translateY(4px); } }
+/* HP mendatar: satu baris saja, supaya Ki Wana dan kartunya tetap terlihat */
+@media (max-height: 480px) { .papan { width: min(38em, calc(100vw - 48px)); grid-template-columns: auto 1fr auto auto; padding: .4em .8em .5em; } .papan > div { min-height: 0; } .papan h2 { font-size: 1.2em; } .papan .gelar { margin: .05em 0 .15em; } .papan > div p { font-size: .9em; } .bawa { grid-column: auto; min-height: 40px; margin: 0 .3em 0 .8em; font-size: 1em; white-space: nowrap; } }
+@media (prefers-reduced-motion: reduce) { .papan, .papan > div { animation: none; } }

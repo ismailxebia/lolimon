@@ -103,8 +103,8 @@ export const LAWAN = "badawatu";
 /** monster milik satu sisi; pemain mengikuti trainer yang dipilih. */
 /** lembar monster yang hanya muncul liar di hutan; dimuat bersama yang lain. */
 export const LIAR_SAJA = ["sarpana"];
-export const tim: { /** monster tangkapan yang sedang maju. */ aktif: string | null; /** monster liar yang sedang dihadapi. */ liar: string | null } = { aktif: null, liar: null };
-export const monsterId = (side: Side, trainer: string) => (side === "enemy" ? (tim.liar ?? LAWAN) : (tim.aktif ?? TRAINERS[trainer]?.monster ?? "singabara"));
+export const tim: { /** monster tangkapan yang sedang maju. */ aktif: string | null; /** monster liar yang sedang dihadapi. */ liar: string | null; /** monster pertama yang dipilih di altar Ki Wana; kosong = bawaan trainer. */ awal: string | null } = { aktif: null, liar: null, awal: null };
+export const monsterId = (side: Side, trainer: string) => (side === "enemy" ? (tim.liar ?? LAWAN) : (tim.aktif ?? tim.awal ?? TRAINERS[trainer]?.monster ?? "singabara"));
 export const monsterOf = (side: Side, trainer: string) => MONSTERS[monsterId(side, trainer)];
 
 /** trainer yang bisa dipilih + lawan. Kunci = nama lembar sprite dan potret. */
@@ -119,6 +119,7 @@ export const TRAINERS: Record<string, TrainerInfo> = {
   gani: { name: "Gani", role: "Montir keliling", bio: "Percaya semua yang macet bisa dibetulkan. Termasuk jalan yang dijaga badak batu.", open: "Badak batu, ya? Sini, kucari dulu bautnya di mana.", win: "Beres. Tinggal dilap sedikit.", lose: "Sebentar... kayaknya ada yang kupasang terbalik.", poke: ["Dengar bunyinya dulu. Kalau seret, tunggu.", "Kencangkan, baru hantam."] },
   laras: { monster: "merakara", name: "Laras", role: "Peneliti candi", bio: "Sudah membaca semua buku tentang gunung ini. Tidak satu pun menyebut badak batu.", open: "Menurut naskahnya, candinya persis di belakang badak itu, Ki.", win: "Kucatat: badak batu, ternyata bisa dibaca.", lose: "Halaman yang ini... tidak usah ditulis.", poke: ["Sebentar, kucatat dulu.", "Merakara sudah hafal semua naskah di candi ini. Aku belum."] },
   wira: { name: "Wira", role: "Pengawal kafilah", bio: "Selalu berjalan paling belakang. Ia menghitung langkah sampai semua orang tiba di rumah.", open: "Rombonganku masih di seberang, Ki. Aku harus menjemput mereka.", win: "Jalannya aman. Ayo, kita jemput yang lain.", lose: "Aku masih bisa berdiri. Beri aku sebentar.", poke: ["Dengar gesekan batunya? Dia mau menerjang.", "Singabara, tunggu aba-abaku."] },
+  wana: { name: "Ki Wana", role: "Penjaga rimba", bio: "Ia membawa benih dari setiap hutan yang pernah dilaluinya. Di tanah yang tandus, tongkatnya berakar.", open: "Ki Arga, ada akar yang merintih di bawah batu ini. Kau dengar juga?", win: "Beri ia sedikit ruang, Ki. Besok tunasnya akan muncul.", lose: "Rupanya aku harus belajar mendengar lebih lama.", poke: ["Dengarkan tanahnya.", "Tunggu sampai debunya turun."] },
   surya: { name: "Raden Surya", role: "Putra mahkota", bio: "Ia meninggalkan keraton untuk mencari tahu kenapa mata air desanya mengering.", open: "Izinkan aku memeriksa hulu sungai, Ki. Sawah di bawah sudah retak.", win: "Terima kasih, Ki. Sekarang, tunjukkan jalan ke mata air itu.", lose: "Aku terlalu terburu-buru. Boleh aku berguru padamu, Ki?", poke: ["Singabara, ikuti gerak tanganku.", "Tunggu sampai ia mengangkat kaki depannya."] },
   raka: { name: "Raka", role: "Penjinak muda", bio: "Nekat, cepat panas, dan belum pernah mundur dari duel.", open: "Gunung setinggi apa pun tetap bisa dibakar dari puncaknya.", win: "Hah! Kubilang juga apa!", lose: "Sial... kita latihan lagi besok.", poke: ["Fokus. Lihat gerak bahunya.", "Kapan pun kau siap!"] },
   sekar: { name: "Sekar", role: "Peramu tanaman", bio: "Tenang di luar, tapi tak pernah lupa siapa yang menginjak kebunnya.", open: "Permisi, Ki. Aku cuma butuh lumut dari puncak. Dan jalan lewat.", win: "Nah, sekarang boleh aku ambil lumutnya?", lose: "Aku... salah menakar.", poke: ["Napasmu diatur dulu.", "Hati-hati, lantainya licin."] },
@@ -129,7 +130,7 @@ export const TRAINERS: Record<string, TrainerInfo> = {
 };
 /** tokoh utama sudah ditentukan ceritanya (Damar, si arkeolog). `true` = layar judul menampilkan menu pilih trainer lagi. */
 export const PILIH_TRAINER = false;
-export const PICK = ["damar", "jingga", "gani", "laras", "raka", "sekar", "banyu", "kenanga", "bima", "wira", "surya"];
+export const PICK = ["damar", "jingga", "gani", "laras", "raka", "sekar", "banyu", "kenanga", "bima", "wira", "surya", "wana"];
 /** urutan kolom di lembar potret; sama dengan FACES di tools/sprites/portraits.ts. */
 export const MOODS = ["biasa", "bicara", "kedip", "serius", "teriak", "senang", "sedih"] as const;
 export type Mood = (typeof MOODS)[number];
@@ -179,6 +180,10 @@ export interface UiState {
   tugas: string | null;
   /** cerita awal di situs galian: pemain belum punya monster, jadi tombol timnya belum ada. */
   prolog: boolean;
+  /** jalan cerita: `kosong` = pemain belum punya monster, `awal` = monster pertama yang dipilihnya. */
+  cerita: { kosong: boolean; awal: string | null };
+  /** tiga kartu di altar Ki Wana sedang ditawarkan; `i` = yang sedang dilirik. */
+  trio: { isi: string[]; i: number } | null;
   /** keterangan cerita di adegan pembuka. */
   narasi: string | null;
   /** adegan pembuka sedang berjalan dan boleh dilewati. */
@@ -200,7 +205,7 @@ export const freshFighters = (trainer = "damar", id = monsterId("player", traine
   return { player, enemy: segar(monsterOf("enemy", trainer).hp, 20) };
 };
 export class Store {
-  state: UiState = { phase: "loading", progress: 0, hud: false, bars: false, ...freshFighters(), trainer: "damar", line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], balon: null, ajak: null, ajakan: null, kantong: { kartu: 0, isi: [], aktif: -1 }, liar: null, akhir: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, prolog: false, kamera: SUDUT.awal, lurus: false, lod: null, sound: true, fast: false, turn: 1 };
+  state: UiState = { phase: "loading", progress: 0, hud: false, bars: false, ...freshFighters(), trainer: "damar", line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], balon: null, ajak: null, ajakan: null, kantong: { kartu: 0, isi: [], aktif: -1 }, liar: null, akhir: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, prolog: false, cerita: { kosong: false, awal: null }, trio: null, kamera: SUDUT.awal, lurus: false, lod: null, sound: true, fast: false, turn: 1 };
   private subs = new Set<() => void>();
   subscribe = (f: () => void) => { this.subs.add(f); return () => void this.subs.delete(f); };
   get = () => this.state;

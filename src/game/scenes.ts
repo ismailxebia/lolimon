@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Game } from "./game";
 import type { Gaya, Move, Side } from "./data";
 import type { Actor } from "./sprite";
+import { DETIK_ALIH, HENTAK } from "./tokoh/karakter/gerakWana";
 import { SARPANA } from "./sarpana";
 import { BELUHIMA } from "./jurusBeluhima";
 import { LAYANGGA } from "./layangga";
@@ -18,13 +19,30 @@ export async function trainerCall(g: Game, side: Side, m: Move) {
   const api = w.pal === "api", nyala = api ? "#ff9a2a" : side === "enemy" ? "#2fe0c4" : w.inti;
   const f = v(Math.sin(man.facing), 0, Math.cos(man.facing)), s = v(f.z, 0, -f.x);
   const sd = hot ? 1 : -1;
+  if (big && man.punya("alih")) {
+    const lama = DETIK_ALIH/1.4;
+    g.cam.cut(t => {
+      const u = Math.min(1,t/lama), naik = ease.io(Math.min(1,u/HENTAK));
+      const jarak = 4.6 + .85*naik - 1.15*ease.io(Math.max(0,(u-.76)/.24));
+      const arah = -.62 + .47*u;
+      return shot(man.at(jarak*Math.cos(arah),1.23-.65*naik,jarak*Math.sin(arah)),
+        man.at(0,1.02+.23*u), 31, { range:4.1, bokeh:4, focus:man.at(0,1.1) });
+    });
+    man.play("alih", { restart:true, speed:1.4 });
+    g.sound.play("charge");
+    await g.wait(lama*HENTAK);
+    g.sound.play("heavy"); g.shake(.38);
+    g.vfx.ripple(man.at(.28,.04,.42),3.4,.09);
+    g.fx.light(() => man.at(0,.68), "#84ffd7", 13, 1.35, {dist:4});
+    await g.wait(lama*(1-HENTAK));
+  }
   // potret mengisi satu sisi layar, jadi tubuhnya ditaruh di sisi lain
   g.cam.cut((t) => {
     const d = 3.5 - Math.min(1, t / 1.3) * 0.7 - (t > 0.42 ? Math.min(0.45, (t - 0.42) * 4) : 0);
     return shot(man.pos.clone().addScaledVector(f, d).addScaledVector(s, -0.75 * sd).setY(1.0), man.pos.clone().addScaledVector(s, 0.42 * sd).setY(1.16), 32, { range: 3.2, bokeh: 5, roll: sd * -3, focus: man.pos.clone().setY(1.2) });
   });
   g.say(side, m.shout, "teriak");
-  man.play("talk");
+  if (!(big && man.punya("alih"))) man.play("talk");
   await g.wait(0.36);
   man.play("command", { restart: true });
   g.sound.play("whoosh");

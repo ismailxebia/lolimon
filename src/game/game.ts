@@ -5,7 +5,7 @@ import { KARAKTER } from "./tokoh/karakter";
 import { Makhluk } from "./tokoh/makhluk";
 import { Beluhima } from "./tokoh/beluhima";
 import { IMUT } from "./tokoh/imut";
-import { Tokoh } from "./tokoh/piksel";
+import { buatTokoh } from "./tokoh/alihWana";
 import { Fx } from "./fx";
 import { Vfx } from "./vfx";
 import { Post } from "./post";
@@ -104,7 +104,7 @@ export class Game {
     // trainer 3D dirender langsung; sisanya memakai lembar sprite
     for (const [id, k] of Object.entries(KARAKTER)) {
       if (this.studio && id !== this.store.state.trainer && id !== "kiarga") continue;
-      const t = new Tokoh(this.renderer, k);
+      const t = buatTokoh(this.renderer, k);
       this.tokoh.push(t); sheets[id] = { meta: t.meta, color: t.color, aux: t.aux, live: t };
     }
     // monster imut yang mengekor di kampung; dirender dengan cara yang sama
@@ -757,12 +757,14 @@ export class Game {
   /** gambar dan ukuran lembar, untuk lukisan di kartu suci. */
   muat(id: string) { return this.sheets[id]; }
   punyaImut(m: { name: string }) { return Object.keys(IMUT).some((id) => MONSTERS[id] === m); }
-  bukaPapan(on: boolean) { if (this.store.state.papan === on) return; if (on && !this.peta.bebas) return; if (on) this.peta.berhenti(); else this.peta.kunci = false; this.sound.play("select"); this.store.set({ papan: on, ajak: null, ajakan: null }); }
+  /** jalan cerita: belum punya monster, atau sudah membawa yang dipilih di altar. */
+  aturCerita(kosong: boolean, awal: string | null = null) { tim.awal = awal; this.store.set({ cerita: { kosong, awal } }); if (this.store.state.kantong.aktif !== -1 && (kosong || awal)) aturKantong(this.store, { aktif: -1 }); if (this.peta) { this.peta.pet.ada = !kosong; if (awal) this.peta.pet.pakai(this.imut()); } }
+  bukaPapan(on: boolean) { if (this.store.state.papan === on || (on && this.store.state.cerita.kosong)) return; if (on && !this.peta.bebas) return; if (on) this.peta.berhenti(); else this.peta.kunci = false; this.sound.play("select"); this.store.set({ papan: on, ajak: null, ajakan: null }); }
   /** -1 = kembali ke monster bawaan trainer. */
   pilihMonster(i: number) { if (this.store.state.kantong.aktif !== i) { aturKantong(this.store, { aktif: i }); this.sound.play("buff"); } if (!this.liar) { this.samakan(); this.store.set({ ...this.segar() }); } this.peta?.pet.pakai(this.imut()); }
   lepasMonster(i: number) { const k = this.store.state.kantong; if (i === k.aktif) return; aturKantong(this.store, { isi: k.isi.filter((_, n) => n !== i), aktif: k.aktif > i ? k.aktif - 1 : k.aktif }); this.sound.play("whoosh"); }
   /** siapa yang mengekor di map: yang maju kalau punya wujud kecil, kalau tidak monster bawaan trainer. */
-  imut(trainer = this.store.state.trainer) { const id = monsterId("player", trainer); return id in IMUT ? id : TRAINERS[trainer]?.monster ?? "singabara"; }
+  imut(trainer = this.store.state.trainer) { const id = monsterId("player", trainer); return id in IMUT ? id : tim.awal ?? TRAINERS[trainer]?.monster ?? "singabara"; }
   lanjutLiar() { if (!this.lanjut) return; this.sound.play("select"); this.lanjut(); }
   /** kembali ke hutan, berdiri di petak rumput yang sama. */
   private async pulangLiar() {
@@ -811,7 +813,7 @@ export class Game {
   toTitle() {
     this.run++;
     this.tasks.clear();
-    this.tinggalkanPeta(); this.bereskanLiar(); this.samakan(); this.sound.music(false);
+    this.tinggalkanPeta(); this.bereskanLiar(); this.aturCerita(false); this.samakan(); this.sound.music(false);
     this.reset(); this.settle();
     this.store.set({ ...this.segar(), phase: "title", hud: false, bars: false, line: null, cutin: null, prompt: null, card: null });
     this.poseTitle(true);

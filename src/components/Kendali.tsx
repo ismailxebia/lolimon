@@ -33,12 +33,12 @@ const getar = () => { try { navigator.vibrate?.(8); } catch { /* tidak didukung 
 /** Analog transparan di kiri, A dan B di kanan. Hanya untuk layar sentuh. */
 export default function Kendali({ s, game }: { s: UiState; game: Game }) {
   if (s.phase === "peta") {
-    const pilih = !!s.balon?.pilihan, main = !s.papan && !s.prolog && (!s.bars || !!s.balon);
-    const a = s.balon ? (pilih ? "Pilih" : "Lanjut") : s.ajak === "Ki Arga" ? "Tantang" : s.ajak ? "Bicara" : s.ajakan ? s.ajakan.split(" ")[0] : "";
+    const pilih = !!s.balon?.pilihan, main = !s.papan && !s.prolog && !s.trio && (!s.bars || !!s.balon), kosong = s.cerita.kosong;
+    const a = s.balon ? (pilih ? "Pilih" : "Lanjut") : s.ajak === "Ki Arga" && !kosong ? "Tantang" : s.ajak ? "Bicara" : s.ajakan ? s.ajakan.split(" ")[0] : "";
     return (
       <div className={css.kendali} data-on={main}>
         <Analog game={game} pilih={pilih} on={main && (!s.balon || pilih)} />
-        <Tombol huruf="B" teks={pilih ? "Batal" : s.balon ? "Lanjut" : "Tim"} siap on={main} turun={() => (s.balon ? kirim("keydown", "Backspace") : game.bukaPapan(true))} />
+        <Tombol huruf="B" teks={pilih ? "Batal" : s.balon ? "Lanjut" : "Tim"} siap={!!s.balon || !kosong} on={main && (!!s.balon || !kosong)} turun={() => (s.balon ? kirim("keydown", "Backspace") : game.bukaPapan(true))} />
         <Tombol huruf="A" teks={a} siap={main && !!a} on={main} turun={() => kirim("keydown", "Enter")} naik={() => kirim("keyup", "Enter")} />
       </div>
     );

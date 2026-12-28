@@ -8,7 +8,7 @@ import { ease, rnd, v } from "../panggung";
 import { GALI } from "../tokoh/gerakSitus";
 import { tinggi, type P2 } from "./denah";
 import * as D from "./denahSitus";
-import { akhiri } from "./pembuka";
+import { akhiri, pembuka } from "./pembuka";
 import type { Peta } from "./peta";
 import { LAPIS, Y_TUTUP } from "./situs";
 import { PROLOG } from "./warga";
@@ -23,7 +23,8 @@ interface Bidikan { f: THREE.Vector3 | (() => THREE.Vector3); h: number; el: num
 export async function prolog(P: Peta): Promise<boolean> {
   const n = P.adegan, sah = () => n === P.adegan, g = P.g;
   const rapikan = () => { P.selesaiBicara(); P.situs.pulih(); const p = P.pemain; p.scale = p.speed = 1; p.guling = p.squash = 0; p.visible = true; P.melayang = false; g.rumble(0); Object.assign(g.post, { blur: 0, ca: 0, lines: 0 }); P.pindah("kampung"); g.sound.peta(true); g.store.set({ prolog: false, narasi: null, tempat: null }); };
-  P.penutup = () => { rapikan(); akhiri(P, true); };
+  // melewati prolog tidak ikut melewati adegan kampung: di situlah pemain tahu harus ke mana
+  P.penutup = () => { rapikan(); P.penutup = () => akhiri(P, true); g.store.set({ bars: true, lewati: true }); void pembuka(P); };
   try { await adegan(P, sah); } catch (e) { if (e !== BATAL) throw e; return false; }
   rapikan(); return true;
 }

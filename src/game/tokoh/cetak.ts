@@ -311,7 +311,7 @@ function bungkus(q: Irisan, m: Irisan, celah: number) {
 
 /* ---------- potongan 3D yang menempel ---------- */
 /** satu tempelan jadi titik, arah, dan segitiga: penampang bulat (atau kotak) disapu sepanjang lintasan, ujungnya ditutup kubah. */
-function sapu({ ruas, skala = [1, 1, 1], siku = 1, putar = 0 }: Tempelan, balik: boolean, sumbu?: THREE.Vector3) {
+function sapu({ ruas, skala = [1, 1, 1], siku = 1, putar = 0, alir }: Tempelan, balik: boolean, sumbu?: THREE.Vector3) {
   const P = ruas.map(([x, r, z, j]) => ({ p: new THREE.Vector3(balik ? -x : x, ALAS - r, z), j })), n = P.length, gelang = n > 2 && P[0].p.distanceTo(P[n - 1].p) < 0.01, M = 14;
   const arah = P.map((_, i) => { const a = gelang ? P[(i - 1 + n - 1) % (n - 1)].p : P[Math.max(0, i - 1)].p, b = gelang ? P[(i + 1) % (n - 1)].p : P[Math.min(n - 1, i + 1)].p, d = new THREE.Vector3().subVectors(b, a); return d.lengthSq() < 1e-6 ? new THREE.Vector3(0, 1, 0) : d.normalize(); });
   const cincin: { c: THREE.Vector3; d: THREE.Vector3; j: number; naik: number }[] = [], K = 4; // naik = kemiringan kubah di ujung, -1..1
@@ -319,8 +319,16 @@ function sapu({ ruas, skala = [1, 1, 1], siku = 1, putar = 0 }: Tempelan, balik:
   P.forEach(({ p, j }, i) => cincin.push({ c: p, d: arah[i], j, naik: 0 }));
   if (!gelang) for (let k = 1; k <= K; k++) { const a = (k / K) * (Math.PI / 2); cincin.push({ c: P[n - 1].p.clone().addScaledVector(arah[n - 1], Math.sin(a) * P[n - 1].j), d: arah[n - 1], j: Math.max(0.01, Math.cos(a)) * P[n - 1].j, naik: Math.sin(a) }); }
   const pos: number[] = [], nor: number[] = [], idx: number[] = [], S = new THREE.Vector3(...skala), kotak = (v: number) => Math.sign(v) * Math.abs(v) ** siku;
+  let sebelum: THREE.Vector3 | undefined;
   for (const { c, d, j, naik } of cincin) {
-    const acuan = sumbu ?? (Math.abs(d.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)), u = new THREE.Vector3().crossVectors(acuan, d).normalize(), v = new THREE.Vector3().crossVectors(d, u);
+    const acuan = sumbu ?? (Math.abs(d.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0));
+    // Perubahan sumbu acuan di tengah lekukan dapat memuntir jala 180°.
+    // Teruskan arah cincin sebelumnya pada bidang penampang yang baru.
+    const u = sebelum?.clone().projectOnPlane(d) ?? new THREE.Vector3();
+    if (u.lengthSq() < 1e-6) u.crossVectors(acuan,d);
+    u.normalize();
+    if (alir) sebelum = u;
+    const v = new THREE.Vector3().crossVectors(d, u);
     const pusat = P.reduce((a, b) => (b.p.distanceToSquared(c) < a.p.distanceToSquared(c) ? b : a)).p;
     for (let k = 0; k <= M; k++) {
       const a = (k / M) * Math.PI * 2, o = u.clone().multiplyScalar(kotak(Math.cos(a))).addScaledVector(v, kotak(Math.sin(a))), q = c.clone().addScaledVector(o, j).sub(pusat).multiply(S).add(pusat);
@@ -369,7 +377,11 @@ function permukaan(S: Irisan[], r0: number, x: number, r: number, depan: boolean
 }
 
 /* ---------- jala ---------- */
+export interface BukuJari {
+  induk: number; pusat: THREE.Vector3; sumbu: THREE.Vector3; sudut: number; tunda: number;
+}
 export interface Cetakan {
+  jari: BukuJari[];
   geo: THREE.BufferGeometry; atlas: THREE.DataTexture; tinta: Tinta;
   /** baris yang berbeda tiap karakter dan dipakai shader: [ubun-ubun, dahi, ujung baju, ujung lengan]. */
   baris: [number, number, number, number];
@@ -383,7 +395,7 @@ export interface Cetakan {
   tepiKepala: (r: number, h: number) => number;
   /** titik-titik permukaan kepala di baris r (ruang tokoh, sebelum rangka bergerak). */
   irisKepala: (r: number) => V3[];
-  sendi: Record<"bahuR" | "sikuR" | "gelangR" | "bahuL" | "sikuL" | "gelangL" | "pangkalR" | "lututR" | "mataR" | "pangkalL" | "lututL" | "mataL", V3> & { alat?: V3 };
+  sendi: Record<"bahuR" | "sikuR" | "gelangR" | "bahuL" | "sikuL" | "gelangL" | "pangkalR" | "lututR" | "mataR" | "pangkalL" | "lututL" | "mataL", V3> & { alat?: V3; tongkat?: V3; tas?: V3 };
 }
 /** setengah ukuran kepalan tangan, piksel. */
 export const KEPALAN: V3 = [2.9, 3.3, 3.2];
@@ -434,6 +446,11 @@ export function cetak(K: Karakter): Cetakan {
     sendi[`bahu${n}`] = di(a, 30.5); sendi[`siku${n}`] = di(a, 39.5); sendi[`gelang${n}`] = di(a, 48);
     sendi[`pangkal${n}`] = di(k, 50.5); sendi[`lutut${n}`] = di(k, 62.5); sendi[`mata${n}`] = di(k, 74.5);
   }
+  if (K.sandaran) {
+    const [x, r, z] = K.sandaran;
+    sendi.tas = [x, ALAS - r, z];
+  }
+  if (K.tongkat) sendi.tongkat = [0, K.tongkat, 0];
   if (K.pangkalAlat) {
     const [x, baris, z] = K.pangkalAlat;
     sendi.alat = [x, ALAS - baris, z];
@@ -470,6 +487,7 @@ export function cetak(K: Karakter): Cetakan {
   }
   const benda = new Array<number>((pos.length / 3) * 3).fill(0); // [nomor potongan, ayunan, tanpa garis]; 0 = badan
   for (const i of selubung) benda[i * 3] = 1;
+  const jari: BukuJari[] = [], awalJari = Object.keys(T).length;
   let nomor = luar ? 1 : 0;
   for (const t of K.tempel ?? []) for (const balik of t.kembar ? [false, true] : [false]) {
     const badan = BAGIAN[L.badan], S = I[L.badan], jarak = t.lekat?.jarak, rata = t.lekat?.baris;
@@ -478,6 +496,16 @@ export function cetak(K: Karakter): Cetakan {
       return Math.abs(z) > 1 && Math.abs(z) > Math.abs(pz) ? [x, r, z, j] : [px, ALAS - py, pz, j];
     });
     const { pos: p, nor: q, idx: s, lebarCincin, kubah } = sapu({ ...t, ruas }, balik), awal = pos.length / 3, lain = (b: number) => (b === 0 || b > T.telapakL ? b : b >= T.pahaL ? b - 3 : b >= T.pahaR ? b + 3 : b >= T.atasL ? b - 3 : b >= T.atasR ? b + 3 : b), tulang = balik ? lain(T[t.tulang]) : T[t.tulang];
+    const pangkal = awalJari + jari.length;
+    if (t.tekuk) {
+      const { sumbu, sudut, tunda } = t.tekuk;
+      const arah = new THREE.Vector3(...sumbu).normalize();
+      for (let j = 0; j < sudut.length; j++) {
+        const [x,r,z] = ruas[j];
+        jari.push({ induk: j === 0 ? tulang : pangkal+j-1, pusat: new THREE.Vector3(x, ALAS-r, z),
+          sumbu: arah, sudut: sudut[j]*rad, tunda: tunda+j*.035 });
+      }
+    }
     nomor++;
     for (let i = 0; i < p.length; i += 3) {
       // Mulut warangka tetap di sabuk, ujung bilah selalu bertemu gagang.
@@ -488,6 +516,12 @@ export function cetak(K: Karakter): Cetakan {
       if (t.lekat) { // tulang dan ayunan sama dengan kain di baris itu (rumus ayunan = shader badan); `ayun` menambah goyangan bagian bawahnya
         const r = ALAS - p[i + 1], di = Math.min(badan.r1, Math.max(badan.r0, rata ?? r)), [b0, b1, w] = badan.bobot(di), k = mulus(31, badan.r1, di), hadap = Math.abs(Math.atan2(p[i], p[i + 2])) * (180 / Math.PI);
         kulit.push(b1, b0, 1 - w, 60); ayun = k * k * (1 + 0.5 * (1 - mulus(20, 75, hadap))) + ayun * Math.max(0, r - badan.r1 + 3) / 10;
+      } else if (t.tekuk) {
+        // Cincin di buku jari mengikuti kedua ruas. Ujung ikut ruas terakhir.
+        const j = Math.floor(i/(3*lebarCincin))-kubah;
+        const ke = Math.min(jari.length+awalJari-1, pangkal+Math.max(0,j));
+        const dari = ke === pangkal ? tulang : ke-1;
+        kulit.push(ke,dari,j<0 ? 0 : j>=t.tekuk.sudut.length ? 1 : .5,60);
       } else if (t.rambut && ujungRambut > DAGU) { const [b0, b1, w] = (luar ?? kepala).bobot(ALAS - p[i + 1]); kulit.push(b0, b1, w, 60); } // helai rambut panjang ikut bahu seperti rambut di sebelahnya
       else kulit.push(tulang, tulang, 1, 60);
       benda.push(nomor, ayun, t.garis === false ? 1 : 0); }
@@ -496,7 +530,7 @@ export function cetak(K: Karakter): Cetakan {
   const geo = new THREE.BufferGeometry(), set = (n: string, a: number[], s: number) => geo.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
   set("position", pos, 3); set("normal", nor, 3); set("aUv", uv, 2); set("aInfo", info, 2); set("aKulit", kulit, 4); set("aBenda", benda, 3);
   geo.setIndex(idx);
-  const hasil: Cetakan = { geo, atlas, sendi, tinta: huruf, baris: [kepala.r0, K.dahi, BAGIAN[L.badan].r1, K.ujungLengan], ujungRambut, selubung: S2 && { dahi: S2.dahi, geser: S2.geserTelinga, sudut: S2.sudut.kepala }, berongga: terbuka || ujungRambut > DAGU, tepiKepala: (r, h) => batas(I[L.kepala][r - kepala.r0], h, 1),
+  const hasil: Cetakan = { geo, atlas, jari, sendi, tinta: huruf, baris: [kepala.r0, K.dahi, BAGIAN[L.badan].r1, K.ujungLengan], ujungRambut, selubung: S2 && { dahi: S2.dahi, geser: S2.geserTelinga, sudut: S2.sudut.kepala }, berongga: terbuka || ujungRambut > DAGU, tepiKepala: (r, h) => batas(I[L.kepala][r - kepala.r0], h, 1),
     irisKepala: (r) => { const q = I[L.kepala][r - kepala.r0]; return q.R.map((v, j) => [q.cx + v * Math.sin(az(j)), ALAS - r, q.cz + v * Math.cos(az(j))]); } };
   simpan.set(K, hasil);
   return hasil;
