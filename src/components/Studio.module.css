@@ -1,6 +1,13 @@
 .akar { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 320px; background: #76828c; color: #1b1928; font-family: var(--font-body), sans-serif; font-size: 20px; }
-.kanvas { width: 100%; height: 100%; min-height: 0; display: block; cursor: grab; touch-action: none; }
+.panggung { position: relative; min-width: 0; min-height: 0; }
+.kanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 .kanvas:active { cursor: grabbing; }
+.zoom { position: absolute; bottom: 12px; left: 12px; display: flex; background: #1b1928; }
+.zoom button { min-width: 40px; height: 40px; border: 0; color: #f4f4e7; background: transparent; cursor: pointer; font: 26px/1 var(--font-body), sans-serif; touch-action: manipulation; }
+.zoom button:nth-child(2) { min-width: 62px; font-size: 20px; color: #f8ba80; }
+.zoom button:disabled { color: #84879a; cursor: default; }
+.zoom button:enabled:hover { background: #39435f; }
+.zoom button:focus-visible { outline: 2px solid #f4f4e7; outline-offset: -2px; }
 .panel { background: #1b1928; color: #f4f4e7; padding: 24px; display: flex; flex-direction: column; gap: 24px; overflow-y: auto; }
 .judul { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tab { display: flex; flex-wrap: wrap; column-gap: 24px; row-gap: 4px; border-bottom: 2px solid #39435f; }
@@ -18,6 +25,8 @@
 .galat { position: absolute; left: 24px; top: 24px; margin: 0; background: #79314b; color: #f4f4e7; padding: 12px 16px; }
 @media (max-width: 760px) {
   .akar { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .zoom { top: 8px; bottom: auto; left: 8px; }
   .panel { padding: 16px; gap: 12px; max-height: 46dvh; }
   .tab button { font-size: 28px; min-height: 44px; }
 }
+.monster { color: #f8ba80; font: 400 28px/1 var(--font-name), sans-serif; text-decoration: none; }

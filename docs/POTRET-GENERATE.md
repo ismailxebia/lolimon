@@ -23,7 +23,7 @@ Latar hijau dilepas, ukuran jadi 128 x 170, warna dibatasi 72, dan badan disamak
 
 Gambar yang menghadap kiri diberi `"hadapKiri": true`.
 
-Potret Laras di game sekarang sementara: dirender dari badan 3D-nya (`public/sprites/laras.potret.png`). Begitu `tools/potret/laras.png` ada, perintah di atas menggantinya.
+Potret Laras dan Ki Arga di game sekarang sementara: dirender dari badan 3D-nya (`public/sprites/laras.potret.png`, `kiarga.potret.png`). Begitu `tools/potret/<nama>.png` ada, perintah di atas menggantinya. Sebelum itu jangan jalankan `npm run sprites` untuk `kiarga`: hasilnya kembali ke potret kakek bertongkat yang lama.
 
 ## Prompt potret
 
@@ -56,5 +56,8 @@ Row 2: shouting with mouth wide open; happy smile; sad with raised inner eyebrow
 | Jingga | young man, messy orange ginger hair, light skin with a slight blush, dark brown eyes, mustard yellow knit sweater with ribbed crew neck, dark green messenger bag strap running from his left shoulder down across the chest | ada |
 | Gani | young man, dark brown skin, short black curls with faded sides, brass goggles with pale blue lenses pushed up on the forehead, teal mechanic coverall with open collar and front zipper, small orange emblem on the sleeve | ada |
 | Laras | young woman, long wavy light brown hair with an off-center part falling past both shoulders, fair warm skin, light brown eyes, open beige trench coat with wide lapels over a white blouse, brown plaid skirt with a dark waistband | ada |
+| Ki Arga | Javanese man in his fifties, calm caretaker of a mountain temple, tan brown skin, a short brown-gray mustache that curves down at both ends, clean chin, black blangkon headcloth with gold batik lines and a small knot at the back, black high-collared beskap jacket with thin gold piping and a column of small gold buttons, wooden keris hilt tucked in a patterned brown sash | ada |
+| [Wira](wira.md) | adult Indonesian caravan guard with warm tan skin, thin mustache, short chin tuft, small dark topknot, crossed sand-gold headband and layered bronze armor | [potret acuan](../tools/potret/acuan/wira.png) |
+| [Nyi Kenanga](kenanga.md) | adult Javanese court dancer, dark hair in a high bun with a gold band, gold jamang with a jade center, drop earrings and diamond pendant, brown batik kemben with gold trim | [potret acuan](../tools/potret/acuan/kenanga.png) |
 
-Raka, Sekar, Banyu, Nyi Kenanga, Bima, dan Ki Arga belum punya gambar konsep. Tentukan dulu mukanya sebelum dibuat.
+Raka, Sekar, Banyu, dan Bima belum punya gambar konsep. Tentukan dulu mukanya sebelum dibuat.

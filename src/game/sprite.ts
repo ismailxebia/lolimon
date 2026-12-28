@@ -1,15 +1,18 @@
 import * as THREE from "three";
-import { TRAINERS } from "./data";
-import type { Tokoh } from "./tokoh/piksel";
+import { LAWAN, LIAR_SAJA, MONSTERS, TRAINERS } from "./data";
 
-export interface AnimMeta { start: number; count: number; fps: number; loop: boolean }
-export interface SheetMeta { w: number; h: number; ox: number; oy: number; cols: number; dirs: number; ppu: number; anims: Record<string, AnimMeta> }
-export interface Sheet { meta: SheetMeta; color: THREE.Texture; aux: THREE.Texture; /** tokoh 3D yang dirender ke tekstur tiap frame, pengganti lembar gambar (lihat tokoh/piksel.ts). */ live?: Tokoh }
+export interface AnimMeta { start: number; count: number; fps: number; loop: boolean; lebar?: { x: number; w: number; asal: [number, number][] } }
+export interface SheetMeta { w: number; h: number; ox: number; oy: number; cols: number; dirs: number; rows?: number; ppu: number; anims: Record<string, AnimMeta> }
+/** badan 3D yang dirender ke tekstur tiap frame: tokoh (tokoh/piksel.ts) atau monster imut (tokoh/makhluk.ts). */
+export interface Hidup { readonly bayangan: THREE.Texture; pose(klip: string, t: number, dt: number, kedip?: boolean, pos?: THREE.Vector3, hadap?: number): void; render(yaw: number, pitch: number, cahaya?: number): void }
+export interface Sheet { meta: SheetMeta; color: THREE.Texture; aux: THREE.Texture; /** pengganti lembar gambar. */ live?: Hidup }
 
 const loader = new THREE.TextureLoader();
-export async function loadSheets(onProgress: (p: number) => void): Promise<Record<string, Sheet>> {
+export async function loadSheets(onProgress: (p: number) => void, studio?: string): Promise<Record<string, Sheet>> {
   const meta: Record<string, SheetMeta> = await (await fetch("/sprites/meta.json")).json();
-  const names = Object.keys(meta);
+  // Lembar monster uji berukuran besar. Muat hanya petarung yang bisa tampil.
+  const pemain = studio ? [studio] : Object.values(TRAINERS).map(t => t.monster ?? "singabara");
+  const names = Object.keys(meta).filter(n => !(n in MONSTERS) || n === LAWAN || LIAR_SAJA.includes(n) || pemain.includes(n));
   let done = 0;
   const tick = <T,>(v: T) => { onProgress(++done / (names.length * 2)); return v; };
   const out: Record<string, Sheet> = {}, faces: Promise<void>[] = [];
@@ -37,8 +40,8 @@ export function spriteMaterial(sheet: Sheet) {
   const { meta } = sheet;
   const u = {
     uAux: { value: sheet.aux },
-    uCell: { value: new THREE.Vector4(0, 0, 1 / meta.cols, 1 / meta.dirs) },
-    uSheet: { value: new THREE.Vector2(meta.w * meta.cols, meta.h * meta.dirs) },
+    uCell: { value: new THREE.Vector4(0, 0, 1 / meta.cols, 1 / (meta.rows ?? meta.dirs)) },
+    uSheet: { value: new THREE.Vector2(meta.w * meta.cols, meta.h * (meta.rows ?? meta.dirs)) },
     uNear: { value: 0.7 },
     uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
     uRim: { value: new THREE.Vector4(1, 0.8, 0.5, 0) },
@@ -142,7 +145,7 @@ function plane({ w, h, ox, oy, ppu }: SheetMeta) {
 function shadowTexture(s: Sheet) {
   if (s.live) return s.live.bayangan;
   const m = s.color.clone();
-  m.repeat.set(1 / s.meta.cols, 1 / s.meta.dirs); m.needsUpdate = true;
+  m.repeat.set(1 / s.meta.cols, 1 / (s.meta.rows ?? s.meta.dirs)); m.needsUpdate = true;
   return m;
 }
 
@@ -166,6 +169,10 @@ export class Actor {
   lantai = 0;
   /** tokoh 3D di latar: bayangannya cukup digambar ulang tiap beberapa frame. */
   hemat = 1; private hitung = 0;
+  /** LOD: gambar tokoh 3D diperbarui tiap sekian frame; geraknya tetap dihitung penuh. */
+  jarang = 1; private giliran = 0;
+  /** putaran badan di bidang layar (radian, + = searah jarum jam): terlempar, tergeletak. Bagian terbawahnya tetap di `pos.y`. `tebal` = tebal badan terhadap tingginya. */
+  guling = 0; tebal = 0.13;
   height: number;
   /** 0..1 saat disorot penunjuk. */
   hover = 0;
@@ -213,11 +220,11 @@ export class Actor {
 
   /** ganti karakter tanpa membuat ulang aktor; ukuran lembar boleh berbeda. */
   swap(name: string, sheet: Sheet, tubuh?: { near: number; blob: number; height: number; glow?: number }) {
-    const old = this.sheet, { cols, dirs, w, h } = sheet.meta;
+    const old = this.sheet, { cols, dirs, rows = dirs, w, h } = sheet.meta;
     this.name = name; this.sheet = sheet; this.dir = 0;
     if (tubuh) { this.height = tubuh.height; this.mat.u.uNear.value = tubuh.near; this.mat.u.uGlow.value = tubuh.glow ?? 1.6; this.blob.scale.setScalar(tubuh.blob); }
     this.mat.map = sheet.color; this.mat.u.uAux.value = sheet.aux;
-    this.mat.u.uSheet.value.set(w * cols, h * dirs); this.mat.u.uCell.value.set(0, 0, 1 / cols, 1 / dirs);
+    this.mat.u.uSheet.value.set(w * cols, h * rows); this.mat.u.uCell.value.set(0, 0, 1 / cols, 1 / rows);
     this.aura.material.uniforms.map.value = sheet.color;
     this.mesh.geometry.dispose();
     this.mesh.geometry = this.shadow.geometry = this.aura.geometry = plane(sheet.meta);
@@ -260,7 +267,7 @@ export class Actor {
   update(dt: number, cam: THREE.Camera): void {
     this.group.visible = this.visible && !this.luput;
     if (!this.visible) return;
-    const { anims, cols, dirs } = this.sheet.meta, live = this.sheet.live;
+    const { meta, live } = this.sheet, { anims, cols, dirs, rows = dirs } = meta;
     const a = anims[this.anim];
     this.t += dt * a.fps * this.speed;
     let f = Math.floor(this.t);
@@ -300,26 +307,30 @@ export class Actor {
     const flat = Math.hypot(tmp.x, tmp.z);
     const pitch = Math.max(-0.12, Math.min(0.62, Math.atan2(tmp.y - this.height * 0.5, flat)));
     const la = Math.atan2(-this.lightDir.x, -this.lightDir.z);
+    const lebar = a.lebar, rasio = lebar ? lebar.w / meta.w : 1;
+    const baris = lebar ? dirs : 0, du = rasio / cols;
+    const u = col * du + (lebar ? lebar.x / (cols * meta.w) : 0);
     if (live) {
       // waktu kontinu, bukan nomor frame: gerakannya sehalus layar
-      live.pose(this.anim, a.loop ? (this.t / a.count) % 1 : Math.min(1, this.t / a.count), dt, wink);
-      live.render(-az, 0.07 + pitch * 0.45, this.hitung++ % this.hemat ? undefined : this.facing - la);
+      live.pose(this.anim, a.loop ? (this.t / a.count) % 1 : Math.min(1, this.t / a.count), dt, wink, this.pos, this.facing);
+      if (this.giliran++ % this.jarang === 0) live.render(-az, 0.07 + pitch * 0.45, this.hitung++ % this.hemat ? undefined : this.facing - la);
     } else {
       this.dir = pick(az, this.dir);
-      this.mat.u.uCell.value.set(col / cols, 1 - (this.dir + 1) / dirs, 1 / cols, 1 / dirs);
+      this.mat.u.uCell.value.set(u, 1 - (baris + this.dir + 1) / rows, du, 1 / rows);
     }
     this.mesh.rotation.set(-pitch, Math.atan2(tmp.x, tmp.z), 0, "YXZ");
     const sx = this.scale * (1 + this.squash * 0.5), sy = this.scale * (1 - this.squash);
-    this.mesh.scale.set(sx, sy, this.scale);
+    this.mesh.scale.set(sx * rasio, sy, this.scale);
     this.mesh.position.set(Math.cos(this.mesh.rotation.y) * this.shakeX, 0, -Math.sin(this.mesh.rotation.y) * this.shakeX);
 
     // bayangan memakai siluet dari sudut pandang cahaya
+    const ld = Math.round(((((la - this.facing) / TAU) * dirs) % dirs + dirs) % dirs) % dirs;
     if (!live) {
-      const ld = Math.round(((((la - this.facing) / TAU) * dirs) % dirs + dirs) % dirs) % dirs;
-      this.shadowMap.offset.set(col / cols, 1 - (ld + 1) / dirs);
+      this.shadowMap.repeat.set(du, 1 / rows);
+      this.shadowMap.offset.set(u, 1 - (baris + ld + 1) / rows);
     }
     this.shadow.rotation.y = la;
-    this.shadow.scale.set(sx, sy, 1);
+    this.shadow.scale.set(sx * rasio, sy, 1);
     // Putar di pusat tubuh. Dari depan kemiringan tidak terlihat, dari samping terlihat penuh.
     const belok = -this.sudutTerbang * Math.sin(az);
     const bayang = -this.sudutTerbang * Math.sin(la - this.facing);
@@ -332,6 +343,21 @@ export class Actor {
       this.mesh.translateY(-r);
       this.shadow.position.y = r;
       this.shadow.translateY(-r);
+    }
+    if (this.guling) {
+      const r = this.height * sy * 0.5, turun = r * (1 - Math.abs(Math.cos(this.guling))) - this.height * this.tebal * Math.abs(Math.sin(this.guling));
+      this.mesh.position.y -= turun; this.mesh.translateY(r); this.mesh.rotateZ(-this.guling); this.mesh.translateY(-r);
+      this.shadow.position.y = r - turun; this.shadow.rotation.z = -this.guling; this.shadow.translateY(-r);
+    }
+    if (lebar) {
+      // Kunci titik pijak saat ukuran sel berubah, termasuk dari arah cahaya.
+      const pasang = (bidang: THREE.Mesh, arah: number) => {
+        const [ox, oy] = lebar.asal[arah];
+        bidang.translateX((meta.ox * rasio - ox) * sx / meta.ppu);
+        bidang.translateY((oy - meta.oy) * sy / meta.ppu);
+      };
+      pasang(this.mesh, this.dir);
+      pasang(this.shadow, ld);
     }
     this.shadow.visible = this.mat.u.uDissolve.value < 0.5;
     const alt = Math.max(0, this.pos.y - this.lantai);

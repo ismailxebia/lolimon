@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { finish, hx, type RGB } from "../textures";
 import { blobTexture } from "../sprite";
-import { tinggi, type Halangan } from "./denah";
+import { ARAH, kini, tinggi, type Halangan } from "./denah";
 
 const V = THREE.Vector3, R = (a: number, b: number) => a + Math.random() * (b - a);
 /** gambar huruf -> tekstur; tiap bingkai berjajar ke kanan. */
@@ -30,26 +30,29 @@ export class Satwa {
     const buat = (tex: THREE.Texture, n: number, w: number, h: number, x: number, z: number, blob: number): Hewan => {
       const map = tex.clone(); map.repeat.set(1 / n, 1); map.needsUpdate = true;
       const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), mat), g = new THREE.Group(), b = new THREE.Mesh(new THREE.PlaneGeometry(blob, blob * 0.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: 0, opacity: 0.5 }));
-      b.position.y = 0.02; m.rotation.x = -0.35; m.castShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ map, alphaTest: 0.5 }); g.add(m, b); this.grup.add(g);
+      b.position.y = 0.02; m.rotation.set(-0.35, ARAH, 0, "YXZ"); m.castShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ map, alphaTest: 0.5 }); g.add(m, b); this.grup.add(g);
       const p = new V(x, tinggi(x, z), z); return { g, m, mat, p, ke: p.clone(), t: R(0.5, 3), mode: "diam", f: 0, hadap: Math.random() < 0.5 ? 1 : -1, y0: 0, v: new V(), pulang: p.clone() };
     };
     const w1 = huruf(AYAM, { k: "#3a1c14", b: "#d8a05a", w: "#f2d8a0", r: "#d8322a", y: "#f0a83a", t: "#4a2a20", e: "#1a0c0a" }), w2 = huruf(AYAM, { k: "#2a1a1a", b: "#f0e6d0", w: "#fffaf0", r: "#e03a30", y: "#f0a83a", t: "#c8b898", e: "#1a0c0a" });
     for (const [x, z, w] of [[-3.2, -1.3, w1], [-0.2, -0.9, w2], [12.2, -0.9, w1], [7.3, -1.4, w2]] as const) this.ayam.push(buat(w, 4, 18 / 32, 16 / 32, x, z, 0.62));
     const bt = huruf(BURUNG, { k: "#3a2418", b: "#8a5a34", w: "#e0c498", y: "#f0b040" }); for (const [x, z] of [[0.6, 7.2], [1.1, 7.6], [0.2, 7.8], [1.5, 7.1], [6.8, -9.2], [8.3, -9.6], [8.9, -8.9]]) this.burung.push(buat(bt, 3, 10 / 32, 6 / 32, x, z, 0.3));
     const kg = new THREE.PlaneGeometry(9 / 40, 7 / 40), warna = [["#e8a02a", "#ffe07a"], ["#b8401c", "#ff9a4a"], ["#c8b48a", "#fff6e0"], ["#2a6a9a", "#8ad8ff"]].map(([b, w]) => huruf(KUPU, { b, w, k: "#2a1812" }));
-    for (const [i, [x, y, z]] of ([[-11.6, 0.9, 9.4], [0.5, 0.8, 8.4], [7.8, 1.0, 9.0], [14.4, 0.9, 5.0], [-4.4, 2.8, -2.6], [5.5, 5.0, -7.6]] as const).entries()) { const m = new THREE.Mesh(kg, new THREE.MeshLambertMaterial({ map: warna[i % 4], alphaTest: 0.5, side: THREE.DoubleSide })); this.grup.add(m); this.kupu.push({ m, c: new V(x, y, z), s: i * 7.3 }); }
+    for (const [i, [x, y, z]] of ([[-11.6, 0.9, 9.4], [0.5, 0.8, 8.4], [7.8, 1.0, 9.0], [14.4, 0.9, 5.0], [-4.4, 2.8, -2.6], [5.5, 5.0, -7.6]] as const).entries()) { const m = new THREE.Mesh(kg, new THREE.MeshLambertMaterial({ map: warna[i % 4], alphaTest: 0.5, side: THREE.DoubleSide })); m.rotation.order = "YXZ"; m.rotation.y = ARAH; this.grup.add(m); this.kupu.push({ m, c: new V(x, y, z), s: i * 7.3 }); }
   }
   /** semua burung dan ayam kaget (hentakan Ki Arga). */
   kaget(dari: THREE.Vector3, r = 30) { for (const b of this.burung) if (b.mode !== "terbang" && b.p.distanceTo(dari) < r) this.terbang(b, dari); for (const a of this.ayam) if (a.p.distanceTo(dari) < r) this.kabur(a, dari); }
-  private terbang(b: Hewan, dari: THREE.Vector3) { b.mode = "terbang"; b.t = 0; const s = Math.sign(b.p.x - dari.x) || 1; b.v.set(s * R(2.2, 3.6), R(2.4, 3.4), R(-2.2, -0.6)); b.hadap = s; this.hub.bunyi("kepak", Math.random()); }
+  private terbang(b: Hewan, dari: THREE.Vector3) { b.mode = "terbang"; b.t = 0; const s = Math.sign((b.p.x - dari.x) * kini.kanan.x + (b.p.z - dari.z) * kini.kanan.z) || 1, u = s * R(2.2, 3.6), w = R(-2.2, -0.6); b.v.set(kini.kanan.x * u + kini.depan.x * w, R(2.4, 3.4), kini.kanan.z * u + kini.depan.z * w); b.hadap = s; this.hub.bunyi("kepak", Math.random()); }
   private kabur(a: Hewan, dari: THREE.Vector3) { if (a.mode === "kabur") return; const d = a.p.clone().sub(dari).setY(0).normalize(); for (let i = 0; i < 8; i++) { const s = Math.atan2(d.x, d.z) + R(-0.9, 0.9), x = a.p.x + Math.sin(s) * R(1.6, 2.8), z = a.p.z + Math.cos(s) * R(1.2, 2.2); if (this.rintang.bisa(x, z, a.p.y, 0.15)) { a.ke.set(x, a.p.y, z); break; } } a.mode = "kabur"; a.t = 1.2; this.hub.bunyi("ayam"); this.hub.bulu(a.p); }
-  update(dt: number, T: number, pemain: THREE.Vector3, laju: number) {
+  /** kupu-kupu terdekat, untuk dikejar monster imut. */
+  kupuDekat(p: THREE.Vector3, r: number) { let m = r, h: THREE.Vector3 | undefined; for (const k of this.kupu) { const d = k.m.position.distanceTo(p); if (d < m) { m = d; h = k.m.position; } } return h; }
+  update(dt: number, T: number, pemain: THREE.Vector3, laju: number, pet?: { pos: THREE.Vector3; kecepatan: number }) {
+    for (const h of [this.ayam, this.burung, this.kupu]) for (const q of h) q.m.rotation.y = kini.az;
     for (const a of this.ayam) {
       a.t -= dt; const jauh = a.p.distanceTo(pemain);
-      if (jauh < 1.15 && laju > 0.4 && a.mode !== "kabur") this.kabur(a, pemain);
+      if (jauh < 1.15 && laju > 0.4 && a.mode !== "kabur") this.kabur(a, pemain); if (pet && pet.kecepatan > 0.8 && a.mode !== "kabur" && a.p.distanceTo(pet.pos) < 0.85) this.kabur(a, pet.pos);
       if (a.t < 0) { const q = Math.random(); if (q < 0.45) { a.mode = "patuk"; a.t = R(0.8, 2); } else if (q < 0.7) { a.mode = "diam"; a.t = R(0.6, 2.2); } else { a.mode = "jalan"; a.t = R(1, 2.4); a.ke.copy(a.pulang).add(new V(R(-1.6, 1.6), 0, R(-0.9, 0.9))); } }
       let f = 0;
-      if (a.mode === "jalan" || a.mode === "kabur") { const d = a.ke.clone().sub(a.p).setY(0), L = d.length(), s = a.mode === "kabur" ? 3.4 : 0.6; if (L < 0.08) { a.mode = "diam"; a.t = Math.min(a.t, 0.8); } else { d.multiplyScalar(Math.min(1, (s * dt) / L)); if (this.rintang.bisa(a.p.x + d.x, a.p.z + d.z, a.p.y, 0.13)) a.p.add(d); else a.t = 0; a.hadap = d.x > 0.0005 ? 1 : d.x < -0.0005 ? -1 : a.hadap; a.f += dt * (a.mode === "kabur" ? 16 : 6); f = 1 + (Math.floor(a.f) % 2); } } else if (a.mode === "patuk") f = Math.sin(T * 9 + a.pulang.x) > -0.1 ? 3 : 0;
+      if (a.mode === "jalan" || a.mode === "kabur") { const d = a.ke.clone().sub(a.p).setY(0), L = d.length(), s = a.mode === "kabur" ? 3.4 : 0.6; if (L < 0.08) { a.mode = "diam"; a.t = Math.min(a.t, 0.8); } else { d.multiplyScalar(Math.min(1, (s * dt) / L)); if (this.rintang.bisa(a.p.x + d.x, a.p.z + d.z, a.p.y, 0.13)) a.p.add(d); else a.t = 0; { const k = d.x * kini.kanan.x + d.z * kini.kanan.z; a.hadap = k > 0.0005 ? 1 : k < -0.0005 ? -1 : a.hadap; } a.f += dt * (a.mode === "kabur" ? 16 : 6); f = 1 + (Math.floor(a.f) % 2); } } else if (a.mode === "patuk") f = Math.sin(T * 9 + a.pulang.x) > -0.1 ? 3 : 0;
       a.mat.map!.offset.x = f / 4; a.m.scale.x += (a.hadap - a.m.scale.x) * Math.min(1, dt * 14); a.g.position.copy(a.p); a.m.position.y = a.mode === "kabur" ? Math.abs(Math.sin(a.f * 1.57)) * 0.12 : 0;
     }
     for (const b of this.burung) {

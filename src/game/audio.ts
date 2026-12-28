@@ -108,6 +108,26 @@ export class Sound {
       case "roarLion": this.roar(t, 105, 1.35, 0.5, 7); this.noise(t, 1.1, "bandpass", 900, 380, 0.2, 1, 0.1); break;
       case "roarRhino": this.roar(t, 52, 1.6, 0.62, 9); this.tone(t, 1.5, "sine", 58, 30, 0.6, 0.1); break;
       // Layangga: dua ciutan cepat dan lonceng tas kurir.
+      case "derik":
+        for (let i=0; i<8; i++) {
+          const mulai = t + i * 0.038;
+          this.noise(mulai, 0.037, "bandpass", 4100 + i*83, 2350, 0.51, 1.8);
+          this.tone(mulai, 0.026, "triangle", 1630, 770, 0.053);
+        }
+        break;
+      case "sarpana":
+        // Desis pendek, lalu siulan turun mengikuti gerak rahang.
+        this.noise(t, 0.68, "bandpass", 7200, 2500, 0.46, 2.4, 0.09);
+        this.tone(t, 0.18, "triangle", 480, 930, 0.12, 0.075);
+        this.tone(t + 0.14, 0.47, "triangle", 930, 280, 0.16);
+        for (let i = 0; i < 6; i++) this.noise(t + i * 0.054, 0.063, "highpass", 5100, 7500, 0.12);
+        break;
+      case "kaldera":
+        this.gong(t, 0.57);
+        this.tone(t, 2.1, "sine", 56, 119, 0.52, 1.55);
+        [392, 466, 587, 784].forEach((f, i) => this.bilah(t + 0.31 * i, f, 0.14, 1.8, 2.5, this.sfx));
+        this.noise(t, 2.1, "bandpass", 130, 3900, 0.38, 2.6, 1.62);
+        break;
       case "layangga":
         for (const d of [0, 0.19]) {
           this.tone(t + d, 0.14, "triangle", 640 + 720 * d, 1440, 0.19, 0.035);
@@ -160,6 +180,10 @@ export class Sound {
       case "langkah-kayu": this.tone(t, 0.1, "triangle", 165 + Math.random() * 45, 82, 0.3 * p, 0.002); this.noise(t, 0.045, "bandpass", 760, 420, 0.2 * p, 2, 0.002); break;
       case "huruf": this.tone(t, 0.028, "triangle", 340 + Math.random() * 90, 260, 0.045, 0.002); break;
       case "seru": this.bilah(t, 988, 0.2, 0.35, 2, this.sfx); this.bilah(t + 0.06, 1480, 0.18, 0.5, 2, this.sfx); break;
+      // monster imut: mengeong kecil, berkicau, mencicit
+      case "imut-singabara": this.tone(t, 0.13, "triangle", 470, 820, 0.15 * p, 0.03); this.tone(t + 0.11, 0.2, "triangle", 820, 520, 0.13 * p, 0.02); this.tone(t + 0.02, 0.24, "sine", 940, 1120, 0.05 * p, 0.04); break;
+      case "imut-merakara": for (const d of [0, 0.13, 0.22]) this.tone(t + d, 0.09, "sine", 1500 + d * 1400, 2100 + d * 900, 0.11 * p, 0.012); break;
+      case "imut-layangga": for (const d of [0, 0.12]) { this.tone(t + d, 0.1, "triangle", 980 + d * 1600, 1620, 0.12 * p, 0.015); } break;
       case "kepak": for (let i = 0; i < 7; i++) this.noise(t + p * 0.12 + i * 0.055, 0.045, "bandpass", 1500 - i * 80, 700, 0.12 * (1 - i / 9), 0.9, 0.008); break;
       case "ayam": for (let i = 0; i < 4; i++) { const f = 620 + Math.random() * 260; this.tone(t + i * 0.09, 0.07, "sawtooth", f, f * 1.5, 0.045, 0.008); } this.noise(t, 0.3, "bandpass", 1300, 700, 0.1, 1, 0.02); break;
       case "cipratan": this.noise(t, 0.22, "bandpass", 1500, 600, 0.24 * p, 0.8, 0.01); this.tone(t + 0.02, 0.1, "sine", 420, 880, 0.08 * p); this.tone(t + 0.13, 0.08, "sine", 620, 1240, 0.05 * p); break;
@@ -167,7 +191,29 @@ export class Sound {
         this.noise(t, 0.06, "highpass", 5200, 3000, 0.95, 0.7, 0.002); this.noise(t, 0.9, "lowpass", 1800, 60, 0.8); this.tone(t, 0.7, "sine", 120, 26, 0.9);
         for (let i = 0; i < 26; i++) { const q = t + Math.pow(Math.random(), 1.6) * 1.1, f = 1800 + Math.random() * 4600; this.bilah(q, f, 0.05 * (1 - (q - t) * 0.6), 0.18 + Math.random() * 0.3, 1.2, this.sfx); }
         break;
+      case "kacaRetak": // satu pukulan pada kaca: benturan tumpul, lalu retakan merambat berderak
+        this.noise(t, 0.045, "highpass", 3600, 2200, 0.55 + p * 0.4, 0.8, 0.001); this.tone(t, 0.22, "sine", 190, 48, 0.4 + p * 0.45, 0.002); this.noise(t, 0.16, "lowpass", 900, 120, 0.5 * p, 0.8, 0.002);
+        for (let i = 0; i < 7 + p * 17; i++) { const q = t + 0.015 + Math.pow(Math.random(), 1.5) * (0.1 + p * 0.3); this.noise(q, 0.007 + Math.random() * 0.012, "bandpass", 3200 + Math.random() * 5200, 2600, 0.34 * (0.5 + p * 0.5), 3, 0.001); if (i % 3 === 0) this.bilah(q, 2300 + Math.random() * 3600, 0.022 * (0.5 + p), 0.09 + Math.random() * 0.1, 2.2, this.sfx); } break;
+      case "kacaPecah": // meledak: dentum, semburan pecahan, lalu denting serpih yang jatuh lama
+        this.tone(t, 0.95, "sine", 135, 24, 1, 0.002); this.noise(t, 0.5, "lowpass", 2600, 70, 0.95, 0.8, 0.002); this.noise(t, 0.1, "highpass", 4200, 2600, 1, 0.7, 0.001); this.noise(t + 0.03, 0.55, "highpass", 6400, 3400, 0.5, 0.7, 0.01); this.noise(t + 0.18, 1.1, "bandpass", 5200, 7400, 0.12, 1.4, 0.3);
+        for (let i = 0; i < 58; i++) { const q = t + 0.02 + Math.pow(Math.random(), 1.7) * 2.3, u = q - t, f = 1700 + Math.random() * 5600; this.bilah(q, f, 0.05 * Math.max(0.16, 1 - u * 0.42), 0.12 + Math.random() * 0.34, 1.1 + Math.random(), this.sfx); if (i % 2) this.noise(q, 0.012, "highpass", 6000, 4200, 0.2 * Math.max(0.12, 1 - u * 0.45), 0.9, 0.001); } break;
+      /* adegan gerbang */
+      case "raungKala": // raungan bertumpuk: dada batu, tenggorokan, dan gema yang turun
+        this.roar(t, 36, 2.5 * Math.max(0.6, p), 0.7 * p, 11); this.roar(t + 0.05, 55, 2.1 * Math.max(0.6, p), 0.42 * p, 8); this.roar(t + 0.16, 27, 2.8 * Math.max(0.6, p), 0.5 * p, 14); this.tone(t, 2.4, "sine", 62, 21, 0.9 * p, 0.12); this.noise(t + 0.1, 2.2, "bandpass", 420, 130, 0.5 * p, 1.1, 0.2); this.gong(t, 0.5 * p); break;
+      case "rantai": for (let i = 0; i < 11; i++) { const q = t + Math.pow(i / 11, 1.5) * 0.55 + Math.random() * 0.02; this.bilah(q, 780 + Math.random() * 1500, 0.085 * (1 - i / 14), 0.1 + Math.random() * 0.14, 4.6, this.sfx); this.noise(q, 0.03, "highpass", 4200, 2600, 0.16); } break;
+      case "batu": this.noise(t, 0.05 + p * 0.05, "bandpass", 1500 - p * 900, 300, 0.42 * p, 1.1, 0.002); this.noise(t, 0.12 + p * 0.3, "lowpass", 900 - p * 420, 70, 0.6 * p, 0.8, 0.003); this.tone(t, 0.1 + p * 0.2, "sine", 170 - p * 90, 34, 0.55 * p, 0.003); break;
+      case "detak": for (const [d, k] of [[0, 1], [0.21, 0.7]]) { this.tone(t + d, 0.26, "sine", 66, 31, 1.15 * k, 0.012); this.noise(t + d, 0.12, "lowpass", 220, 60, 0.4 * k, 0.8, 0.01); } break;
+      case "gumam": this.tone(t, p, "sine", 41, 36, 0.42, p * 0.3); this.tone(t, p, "sawtooth", 55, 49, 0.045, p * 0.4); this.tone(t, p, "sine", 58.5, 51, 0.24, p * 0.35); this.noise(t, p, "bandpass", 190, 120, 0.22, 3, p * 0.4); break;
+      case "petir": this.noise(t, 0.05, "highpass", 6200, 2600, 0.8 * p, 0.7, 0.001); this.noise(t + 0.02, 0.3, "bandpass", 2600, 500, 0.5 * p, 0.8, 0.002); this.noise(t + 0.08, 1.7, "lowpass", 520, 50, 0.75 * p, 0.8, 0.03); break;
+      case "retakBatu": this.noise(t, 0.05, "highpass", 3800, 1500, 0.7, 0.8, 0.001); this.noise(t + 0.03, 0.22, "bandpass", 1300, 380, 0.6, 1.4, 0.002); this.bilah(t, 523 * Math.pow(2, PELOG[Math.min(6, Math.round(p * 6))] / 1200), 0.2, 1.1, 2.4, this.sfx); break;
+      case "runtuh": this.noise(t, p, "lowpass", 480, 60, 1, 0.8, 0.05); for (let i = 0; i < p * 14; i++) { const q = t + 0.15 + Math.pow(Math.random(), 1.4) * p, k = Math.random(); this.noise(q, 0.06 + k * 0.2, "lowpass", 1100 - k * 700, 90, 0.4, 0.8, 0.003); this.tone(q, 0.12 + k * 0.1, "sine", 150 - k * 70, 38, 0.3, 0.003); } break;
       case "rumble": this.noise(t, p, "lowpass", 170, 70, 0.9, 0.7, 0.35); break;
+      // segel langit menghantam bumi: gong besar di atas dentum yang turun panjang
+      case "segelJatuh": this.tone(t, 1.9, "sine", 118, 19, 1.2, 0.002); this.noise(t, 1.5, "lowpass", 2400, 45, 1, 0.8, 0.002); this.noise(t, 0.09, "highpass", 4600, 2200, 0.7, 0.7, 0.001); this.gong(t, 0.95); this.gong(t + 0.09, 0.5); [0, 3, 6].forEach((n, i) => this.bilah(t + i * 0.03, 196 * Math.pow(2, PELOG[n] / 1200), 0.22, 2.4, 3.6, this.sfx)); break;
+      // tersedot: angin dan nada yang naik lalu putus mendadak; p = lamanya
+      case "sedot": this.noise(t, p, "bandpass", 180, 6200, 0.62, 1.8, p * 0.92); this.tone(t, p, "sawtooth", 42, 420, 0.11, p * 0.9); this.tone(t, p, "sine", 70, 1180, 0.2, p * 0.92); for (let i = 0; i < 18; i++) { const u = Math.sqrt((i + 1) / 18); this.noise(t + u * p * 0.97, 0.03, "bandpass", 1200 + u * 5200, 2600, 0.26 * u, 2.2, 0.002); } break;
+      // celah terbuka: sapuan naik, dengung rendah, lalu denting; p = seberapa besar
+      case "portal": this.noise(t, 0.9, "bandpass", 260, 4200, 0.4 * p, 1.6, 0.5); this.tone(t, 1.1, "sine", 58, 132, 0.4 * p, 0.3); this.tone(t, 0.9, "triangle", 196, 784, 0.12 * p, 0.6); [0, 3, 6, 4].forEach((n, i) => this.bilah(t + 0.5 + i * 0.07, 784 * Math.pow(2, PELOG[n] / 1200), 0.09 * p, 1.2, 2.4, this.sfx)); break;
       case "charge": this.tone(t, p, "sawtooth", 80, 640, 0.09, p * 0.7); this.tone(t, p, "sine", 220, 1760, 0.12, p * 0.8); this.noise(t, p, "bandpass", 300, 5200, 0.26, 2.2, p * 0.8); break;
       case "buff": [0, 3, 4, 6].forEach((n, i) => this.bilah(t + i * 0.08, 523 * Math.pow(2, PELOG[n] / 1200), 0.14, 0.7, 2, this.sfx)); break;
       case "spike": this.noise(t, 0.2, "bandpass", 700 * (0.7 + p), 260, 0.8, 1.4); this.tone(t, 0.16, "triangle", 130 * (0.7 + p), 46, 0.6); break;
@@ -239,7 +285,7 @@ export class Sound {
     this.next = t + 0.5; this.nadaP = 0;
     this.petaTimer = setInterval(() => { while (this.c && this.next < this.c.currentTime + 0.3) { this.seqPeta(this.nadaP++, this.next); this.next += 60 / 76 / 2; } this.kicau(); }, 90);
   }
-  /** musik kampung berhenti, angin mereda: sesaat sebelum tongkat menghentak. */
+  /** musik kampung berhenti, angin mereda: sesaat sebelum Ki Arga menghentak. */
   petaRedam() { if (!this.c) return; const t = this.c.currentTime; clearInterval(this.petaTimer); this.petaTimer = undefined; this.mus.gain.setTargetAtTime(0.0001, t, 0.35); this.alam?.bus.gain.setTargetAtTime(0.25, t, 0.5); }
   /** 0..1 kedekatan pemain ke air terjun, air, dan api unggun. */
   jarak(terjun: number, air: number, api: number) {

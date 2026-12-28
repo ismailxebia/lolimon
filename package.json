@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "sprites": "tsx tools/sprites/bake.ts"
+    "sprites": "tsx tools/sprites/bake.ts",
+    "kartu": "tsx tools/kartu/pahat.ts"
   },
   "dependencies": {
     "next": "16.5.3",

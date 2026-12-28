@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Game } from "@/game/game";
 import { daya, MAKS_CAP, MOODS, MONSTERS, LAWAN, PICK, Store, TRAINERS, monsterOf, type Mood, type Prompt, type Side, type UiState } from "@/game/data";
+import { AksiLiar, KantongMap, LapisLiar } from "./Hutan";
 import Peta from "./Peta";
 import Tangkas from "./Tangkas";
 import css from "./Battle.module.css";
@@ -33,18 +34,11 @@ export default function Battle() {
   return (
     <main className={css.root}>
       <canvas ref={canvas} className={css.canvas} />
-      <div className={css.bar} data-on={s.bars} /><div className={css.bar} data-on={s.bars} data-b />
-      <Bars s={s} />
-      <div className={css.popups}>
-        {s.popups.map((p) => <span key={p.id} className={css.pop} data-k={p.kind} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}>{p.text}</span>)}
-      </div>
-      {s.card && <div key={s.card.name} className={css.card} data-big={s.card.big} data-el={s.card.el}><b>{s.card.name}</b></div>}
-      {s.cutin && <div className={css.cut} data-side={s.cutin.side} data-el={monsterOf(s.cutin.side, s.trainer).el}><Face id={s.cutin.face} mood="teriak" /></div>}
-      {s.line && <Talk key={s.line.face + s.line.text} line={s.line} small={s.phase === "menu"} />}
-      {s.prompt && game && (tangkas(s.prompt) ? <Tangkas key={s.prompt.id} p={s.prompt} game={game} /> : <Ask key={s.prompt.id} p={s.prompt} game={game} streak={s.streak} />)}
+      {game && <AdeganDuel s={s} game={game} />}
       {s.phase === "menu" && game && <Menu s={s} game={game} />}
       {(s.phase === "loading" || s.phase === "title") && <Title s={s} game={game} onStart={() => game?.masukPeta()} onDuel={() => void game?.start()} />}
-      {s.phase === "peta" && game && <Peta s={s} game={game} />}
+      {s.phase === "peta" && game && <><Peta s={s} game={game} /><KantongMap s={s} game={game} /></>}
+      {s.liar && game && s.phase !== "peta" && <LapisLiar s={s} game={game} />}
       {(s.phase === "win" || s.phase === "lose") && (
         <div className={css.end}>
           <h2 data-r={s.phase}>{s.phase === "win" ? "Menang!" : "Kalah..."}</h2>
@@ -60,6 +54,23 @@ export default function Battle() {
         </div>
       )}
     </main>
+  );
+}
+
+/** Lapisan adegan yang sama untuk pertandingan dan pemutaran satu jurus di studio. */
+export function AdeganDuel({ s, game }: { s: UiState; game: Game }) {
+  return (
+    <>
+      <div className={css.bar} data-on={s.bars} /><div className={css.bar} data-on={s.bars} data-b />
+      <Bars s={s} game={game} />
+      <div className={css.popups}>
+        {s.popups.map((p) => <span key={p.id} className={css.pop} data-k={p.kind} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}>{p.text}</span>)}
+      </div>
+      {s.card && <div key={s.card.name} className={css.card} data-big={s.card.big} data-el={s.card.el}><b>{s.card.name}</b></div>}
+      {s.cutin && <div className={css.cut} data-side={s.cutin.side} data-el={game.monster(s.cutin.side).el}><Face id={s.cutin.face} mood="teriak" /></div>}
+      {s.line && <Talk key={s.line.face + s.line.text} line={s.line} small={s.phase === "menu"} />}
+      {s.prompt && (tangkas(s.prompt) ? <Tangkas key={s.prompt.id} p={s.prompt} game={game} /> : <Ask key={s.prompt.id} p={s.prompt} game={game} streak={s.streak} />)}
+    </>
   );
 }
 
@@ -155,7 +166,7 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
           <Face key={s.trainer} id={s.trainer} mood={face} className={css.hero} />
           <div className={css.who} key={"w" + s.trainer}><h2>{who.name}</h2><p>{who.role}. {who.bio}</p><p className={css.mon} data-el={mon.el}>Monster: <b>{mon.name}</b>, {mon.title.toLowerCase()}</p></div>
           <div className={css.pick} role="radiogroup" aria-label="Pilih trainer">
-            {PICK.map((id) => <button key={id} role="radio" aria-checked={id === s.trainer} aria-label={TRAINERS[id].name} onClick={() => pick(id)}><Face id={id} mood={id === s.trainer ? "serius" : "biasa"} /></button>)}
+            {PICK.map((id) => <button key={id} role="radio" data-tokoh={id} aria-checked={id === s.trainer} aria-label={TRAINERS[id].name} onClick={() => pick(id)}><Face id={id} mood={id === s.trainer ? "serius" : "biasa"} /></button>)}
           </div>
           <div className={css.mulai}><button className={css.go} onClick={onStart}>Mulai</button><button className={css.alt} onClick={onDuel}>Langsung duel</button></div>
         </>
@@ -164,14 +175,14 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
   );
 }
 
-function Bars({ s }: { s: UiState }) {
+function Bars({ s, game }: { s: UiState; game: Game }) {
   return (
     <>
       {(["enemy", "player"] as Side[]).map((side) => {
-        const f = s[side], i = monsterOf(side, s.trainer), k = f.hp / f.max;
+        const f = s[side], i = game.monster(side), k = f.hp / f.max;
         return (
-          <section key={side} className={css.plate} data-side={side} data-el={i.el} data-on={s.hud} aria-label={i.name}>
-            <header><b>{i.name}</b><small>Lv{i.lv}</small></header>
+          <section key={side} className={css.plate} data-side={side} data-liar={!!s.liar} data-el={i.el} data-on={s.hud} aria-label={i.name}>
+            <header><b>{i.name}</b><small>Lv{(side === "enemy" ? s.liar?.lv : s.kantong.isi[s.kantong.aktif]?.lv) ?? i.lv}</small></header>
             <div className={css.hp} data-low={k < 0.25 ? 2 : k < 0.5 ? 1 : 0}><em style={{ width: `${k * 100}%` }} /><i style={{ width: `${k * 100}%` }} /></div>
             <div className={css.en} data-full={f.energy >= 100}><i style={{ width: `${f.energy}%` }} /></div>
             <footer>
@@ -209,7 +220,8 @@ function Menu({ s, game }: { s: UiState; game: Game }) {
   const m = list[at];
   return (
     <nav className={css.menu} aria-label="Pilih jurus">
-      <p><b>{ok(at) ? m.desc : `Tenaga kurang. Butuh ${-m.energy}, baru ada ${s.player.energy}.`}</b></p>
+      {s.liar && <AksiLiar s={s} game={game} />}
+      <p><b>{ok(at) ? m.desc || (m.power ? "Tekan tepat saat cincinnya menyatu." : m.tag) : `Tenaga kurang. Butuh ${-m.energy}, baru ada ${s.player.energy}.`}</b></p>
       <div>
         {list.map((q, i) => (
           <button key={q.id} data-el={q.el} data-at={i === at} data-ult={q.tag === "Pamungkas"} aria-disabled={!ok(i)} onPointerEnter={() => hover(i)} onFocus={() => setAt(i)} onClick={() => go(i)}>

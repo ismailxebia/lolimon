@@ -19,7 +19,7 @@ export default function Tangkas({ p, game }: { p: Prompt; game: Game }) {
   const m = game.tangkas.kini;
   if (!m) return null;
   const kurir = game.gaya("player").pal === "angin";
-  return m.kind === "tulis" ? <Tulis m={m} game={game} /> : m.kind === "bidik" ? <Bidik m={m} game={game} kurir={kurir} /> : m.kind === "ingat" ? <Ingat m={m} game={game} /> : <Tahan m={m} kurir={kurir} />;
+  return m.kind === "tulis" ? <Tulis m={m} game={game} /> : m.kind === "bidik" ? <Bidik m={m} game={game} kurir={kurir} /> : m.kind === "ingat" ? <Ingat m={m} game={game} /> : <Tahan m={m} kurir={kurir} sisik={game.gaya("player").pal === "magma"} />;
 }
 
 const Waktu = ({ sisa }: { sisa: number }) => <u className={css.waktu} data-sedikit={sisa < 0.3}><i style={{ transform: `scaleX(${sisa})` }} /></u>;
@@ -96,11 +96,11 @@ function Ingat({ m, game }: { m: MainIngat; game: Game }) {
 }
 
 /* ---------- menahan ---------- */
-function Tahan({ m, kurir }: { m: MainTahan; kurir: boolean }) {
+function Tahan({ m, kurir, sisik }: { m: MainTahan; kurir: boolean; sisik: boolean }) {
   const emas = m.k >= EMAS[0] && m.k <= EMAS[1];
   return (
     <div className={css.tahan} data-kurir={kurir} data-emas={emas} data-pegang={m.pegang}>
-      <b className={css.ajak}>{emas ? "Lepas!" : m.pegang ? "Tahan sampai emas" : kurir ? "Tahan untuk mengisi bekal" : "Tahan untuk membuka matanya"}</b>
+      <b className={css.ajak}>{emas ? "Lepas!" : m.pegang ? "Tahan sampai emas" : sisik ? "Tahan untuk merapatkan sisik" : kurir ? "Tahan untuk mengisi bekal" : "Tahan untuk membuka matanya"}</b>
       <div className={css.botol}><i style={{ transform: `scaleX(${Math.min(1, m.k)})` }} /><em style={{ left: `${EMAS[0] * 100}%`, width: `${(EMAS[1] - EMAS[0]) * 100}%` }} /></div>
       <kbd />
       {!m.pegang && <Waktu sisa={m.sisa} />}

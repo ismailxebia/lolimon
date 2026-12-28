@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "@/game/game";
-import type { UiState } from "@/game/data";
+import { SUDUT, type UiState } from "@/game/data";
 import css from "./Peta.module.css";
 
 /** Lapisan antarmuka di atas map: balon bicara, ajakan bicara, papan nama tempat, dan tujuan. */
@@ -14,9 +14,53 @@ export default function Peta({ s, game }: { s: UiState; game: Game }) {
       {s.tempat && !s.balon && !s.bars && <div className={css.tempat}><h2>{s.tempat.nama}</h2><p>{s.tempat.sub}</p></div>}
       {s.tugas && <p className={css.tugas} data-on={bebas} key={s.tugas}><i />{s.tugas}</p>}
       {s.ajak && bebas && <button className={css.ajak} key={s.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajak === "Ki Arga" ? "Tantang Ki Arga" : `Bicara dengan ${s.ajak}`}</button>}
-      <p className={css.cara} data-on={bebas && !s.ajak}><span>WASD atau klik tanah untuk jalan, Shift untuk lari</span><span>Ketuk tanah untuk jalan, tahan dan geser untuk mengarahkan</span></p>
+      {!s.bars && <Kamera s={s} game={game} />}
+      {s.lod && <PapanLod a={s.lod} />}
+      {s.narasi && <p className={css.narasi} key={s.narasi} role="status">{s.narasi}</p>}
+      {s.lewati && <button className={css.lewati} onClick={(e) => { e.currentTarget.blur(); game.peta.lewati(); }}>Lewati <kbd>Esc</kbd></button>}
+      <p className={css.cara} data-on={bebas && !s.ajak}><span>WASD atau klik tanah untuk lari, klik monstermu untuk mengelusnya</span><span>Ketuk tanah untuk lari, tahan dan geser untuk mengarahkan</span></p>
     </>
   );
+}
+
+/** arah dan sudut turun kamera; keduanya disimpan di browser. */
+function Kamera({ s, game }: { s: UiState; game: Game }) {
+  const [buka, setBuka] = useState(false);
+  return (
+    <div className={css.kamera}>
+      <nav aria-label="Kamera">
+        <button aria-label={s.lurus ? "Putar kamera ke isometrik" : "Putar kamera ke lurus"} title="Ganti arah (Q)" onClick={(e) => { e.currentTarget.blur(); game.peta.aturArah(!s.lurus); }}><Putar kanan={s.lurus} /></button>
+        <button aria-expanded={buka} onClick={(e) => { e.currentTarget.blur(); setBuka(!buka); }}>Kamera {s.kamera}°</button>
+      </nav>
+      {buka && (
+        <div>
+          <label htmlFor="sudut-kamera">Sudut turun kamera</label>
+          <input id="sudut-kamera" type="range" min={SUDUT.min} max={SUDUT.max} step={1} value={s.kamera} aria-valuetext={`${s.kamera} derajat`} onChange={(e) => game.peta.aturKamera(+e.target.value)} onPointerUp={(e) => e.currentTarget.blur()} />
+          <p><span>{SUDUT.min}° rendah</span><span>{SUDUT.max}° dari atas</span></p>
+          <ul>{[SUDUT.min, SUDUT.awal, 33].map((d) => <li key={d}><button aria-pressed={s.kamera === d} onClick={(e) => { e.currentTarget.blur(); game.peta.aturKamera(d); }}>{d === SUDUT.awal ? `${d}° bawaan` : `${d}°`}</button></li>)}</ul>
+          <label id="arah-kamera">Arah kamera</label>
+          <ul aria-labelledby="arah-kamera">{([[false, "Isometrik"], [true, "Lurus"]] as const).map(([l, t]) => <li key={t}><button aria-pressed={s.lurus === l} onClick={(e) => { e.currentTarget.blur(); game.peta.aturArah(l); }}>{t}</button></li>)}</ul>
+          <small>Q ganti arah, tahan R atau F untuk naik turun</small>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** panah melingkar berpiksel. */
+function Putar({ kanan }: { kanan?: boolean }) {
+  const g = ["...####..", ".##....#.", ".#......#", "........#", "#.......#", "##......#", "####...#.", "##.####.."];
+  return <svg viewBox="0 0 9 8" aria-hidden="true" shapeRendering="crispEdges" style={kanan ? { transform: "scaleX(-1)" } : undefined}>{g.flatMap((b, y) => [...b].map((c, x) => c === "#" && <rect key={`${x},${y}`} x={x} y={y} width={1} height={1} />))}</svg>;
+}
+
+/** papan angka LOD (tombol L): bukti apa yang sedang digambar. */
+function PapanLod({ a }: { a: NonNullable<UiState["lod"]> }) {
+  const baris: [string, string][] = [
+    ["Daun dan rumput", `${a.kartu.toLocaleString("id")} dari ${a.semua.toLocaleString("id")}`], ["Petak di layar", `${a.petak} dari ${a.petakSemua}`],
+    ["Batu halus, sedang, kasar", a.batu.join(", ")], ["Atap halus, sedang, kasar", a.atap.join(", ")], ["Tokoh penuh, 1/2, 1/3, diam", a.tokoh.join(", ")],
+    ["Pantulan air", a.pantul ? "digambar" : "dilewati"], ["Segitiga per frame", a.segitiga.toLocaleString("id")], ["Perintah gambar", String(a.gambar)],
+  ];
+  return <dl className={css.lod}><dt>LOD</dt><dd>hijau dekat, kuning sedang, merah jauh</dd>{baris.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
 
 /** huruf keluar satu-satu; tekan sekali untuk menuntaskan, sekali lagi untuk lanjut. */

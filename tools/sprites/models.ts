@@ -2,6 +2,7 @@ import { Sculpt, euler, ramp, hex, noise3, lerp, clamp, mix3, rng, type Mat, typ
 import { TRAINERS } from "./trainers";
 import { merakara } from "./merakara";
 import { layangga } from "./layangga";
+import { sarpana } from "./sarpana";
 
 export interface Model {
   name: string;
@@ -17,6 +18,7 @@ export interface Model {
   pitch?: number;
   edge?: number; // peka garis antar bagian
   besar?: number; // perbesaran tubuh; rapat pikselnya tetap sama
+  lebar?: Record<string, { w: number; z: number }>; // baris tambahan untuk klip yang menjangkau jauh ke depan
 }
 const TAU = Math.PI * 2;
 const sides = [-1, 1] as const;
@@ -539,7 +541,7 @@ const still = [{ name: "idle", fps: 1, loop: true, frames: [0] }];
 export const kala: Model = { name: "kala", w: 200, h: 152, ox: 100, oy: 142, mats: propMats, anims: still, build: buildKala, dirs: 1, pitch: 8 };
 export const arca: Model = { name: "arca", w: 80, h: 112, ox: 40, oy: 92, mats: propMats, anims: still, build: buildArca };
 
-export const MODELS: Record<string, Model> = { singabara, badawatu, merakara, layangga, ...TRAINERS, kala, arca };
+export const MODELS: Record<string, Model> = { singabara, badawatu, merakara, layangga, sarpana, ...TRAINERS, kala, arca };
 export const PPU = 32;
 export const PITCH = 22;
 export const DIRS = 8;

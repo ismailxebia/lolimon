@@ -56,6 +56,8 @@ export interface Arena {
   /** 0 = siang tenang, 1 = gelap mencekam. */
   gloom: number;
   setMood: (color: THREE.ColorRepresentation) => void;
+  /** warna suasana gelap yang terakhir dipasang. */
+  mood: THREE.Color;
   update: (t: number, look: THREE.Vector3, cam: THREE.Camera, adegan?: boolean) => void;
 }
 
@@ -415,7 +417,7 @@ export function buildArena(scene: THREE.Scene, sheets: Record<string, Sheet>): A
   const v = new THREE.Vector3(), w = new THREE.Vector3(), mtx = new THREE.Matrix4();
   const self: Arena = {
     key, hemi, fill, braziers, gate, rockMat, runes, runeColor, gloom: 0,
-    setMood: (c) => void mood.set(c),
+    setMood: (c) => void mood.set(c), mood,
     update(t, look, cam, adegan) {
       const g = self.gloom;
       key.intensity = 6600 * (1 - g * 0.9);

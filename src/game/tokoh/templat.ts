@@ -46,6 +46,8 @@ export type GrupWarna = (typeof GRUP)[number];
 /** cat untuk sisi yang tidak terlihat di konsep. `x` = piksel dari garis tengah belakang ke samping, sama kiri dan kanan. */
 export interface Belakang {
   dasar: string;
+  /** kain yang dililitkan (jarik, sarung): mulai baris ini `pita` tidak berhenti di punggung, tetapi terus ke samping menurut jarak nyata keliling badan sampai bertemu bagian gambar yang terlihat jelas. Hanya untuk `punggung`. */
+  lilit?: number;
   /** baris -> corak yang diulang mulai dari garis tengah. */
   pita?: Record<number, string>;
   /** tempelan: [baris awal, baris akhir, x awal, x akhir, huruf]. Menang atas pita. */
@@ -70,7 +72,7 @@ export interface Kulit {
 }
 
 /** tulang tempat benda menempel. R = kanan tokoh. */
-export const TULANG = { panggul: 0, dada: 1, kepala: 2, atasR: 3, bawahR: 4, tanganR: 5, atasL: 6, bawahL: 7, tanganL: 8, pahaR: 9, betisR: 10, telapakR: 11, pahaL: 12, betisL: 13, telapakL: 14 } as const;
+export const TULANG = { panggul: 0, dada: 1, kepala: 2, atasR: 3, bawahR: 4, tanganR: 5, atasL: 6, bawahL: 7, tanganL: 8, pahaR: 9, betisR: 10, telapakR: 11, pahaL: 12, betisL: 13, telapakL: 14, alat: 15 } as const;
 /**
  * Potongan 3D yang menempel di rangka: gumpal rambut, kacamata, tas, sabuk. Teduhnya dihitung dari arah cahaya, jadi tidak perlu dicat.
  * Letak: x = piksel dari garis tengah (+ = kiri tokoh), baris = baris gambar yang sama, z = piksel ke depan dari sumbu badan.
@@ -93,6 +95,8 @@ export interface Tempelan {
   ayun?: number;
   /** false = tanpa garis tepi terhadap badan (tali tipis). */
   garis?: boolean;
+  /** Bagian keris yang ikut ditarik sepanjang sumbu genggam.cabut. */
+  cabut?: "gagang" | "bilah";
   /** diputar sekian derajat pada sumbu tegak di titik pertamanya (0 = tetap, + = ke kiri tokoh). */
   putar?: number;
   /**
@@ -101,6 +105,14 @@ export interface Tempelan {
    * `baris` = seluruh potongan ikut kain di satu baris itu (tas yang digantung).
    */
   lekat?: { jarak?: number; baris?: number };
+}
+
+/** Satu selendang. Panjang seluruh kain dalam piksel, satu huruf per lipatan. */
+export interface Sampiran {
+  panjang: number;
+  lebar: number;
+  warna: string;
+  kelim: string;
 }
 
 export interface Karakter {
@@ -154,10 +166,25 @@ export interface Karakter {
   sepatu: Belakang & { panjang: number[]; lebar: number[]; buka: number };
   /** baris terakhir kain lengan; di bawahnya kulit. */
   ujungLengan: number;
+  /**
+   * tangan kanan mengepal dan terkunci di badan saat diam (klip `idle`), untuk memegang benda di pinggang. `geser` = geseran pergelangan [x, y, z] dari posisi menggantung.
+   * `pola` = kepalan digambar piksel demi piksel, 5 baris x 10 kolom: 2 kolom sisi luar, 6 kolom yang terlihat di pose konsep, 2 kolom sisi jari.
+   */
+  genggam?: { geser: [number, number, number]; pola: string[]; cabut?: [number, number, number] };
+  /** Titik genggam alat di sabuk, dalam [x, baris, z] seperti ruas tempelan. */
+  pangkalAlat?: [number, number, number];
+  /** klip yang diganti khusus tokoh ini: nama klip biasa -> nama klip di `gerak.ts`. Contoh `{ win: "wibawa" }`: menang dengan tenang, tidak melompat. */
+  gerak?: Partial<Record<string, string>>;
+  /** Gerakan singkat di sela empat napas (10 detik) pada tab Idle Studio. */
+  idleKhas?: import("./gerak").KunciIdle[];
   /** ayunan kain dan rambut bila berbeda dari biasanya. */
   ayun?: Partial<Record<"baju" | "rambut" | "celana", Ayunan>>;
   /** potongan 3D: gumpal rambut dan aksesoris. */
   tempel?: Tempelan[];
+  /** Selendang tersampir di kedua lengan bawah, masuk ke kedua telapak. */
+  sampur?: Sampiran;
+  /** Jarik tertutup yang mengikuti kedua lutut hingga mata kaki. */
+  jarik?: boolean;
   /**
    * rambut sebagai lapisan 3D sendiri di luar kepala: kepala tokoh ini dicetak tanpa kulitnya, lalu dipasang sebagai selubung.
    * Muka tetap milik `gambar.kepala` di atas, jadi bentuknya tidak bergantung pada rambut.
@@ -221,6 +248,13 @@ export function periksa(k: Karakter): string[] {
   for (const [n, b] of [["punggung", k.punggung], ["celana", k.celana], ["sepatu", k.sepatu]] as const) huruf(n, b.dasar + Object.values(b.pita ?? {}).join("") + (b.tempel ?? []).map((t) => t[4]).join(""));
   for (const [n, a] of [...Object.entries(k.wajah.rautMata), ...Object.entries(k.wajah.sempit), ...k.wajah.rautMulut.map((a, i) => [`mulut ${i}`, a] as const), ["mata sepasang", k.wajah.mataSepasang ?? []] as const, ["mulut samping", k.wajah.mulutSamping ?? []] as const, ...Object.entries(k.telinga ?? {})]) for (const b of a) huruf(`raut ${n}`, b[2]);
   (k.tempel ?? []).forEach((t, i) => { huruf(`tempel ${i}`, t.huruf); if (!t.ruas.length || t.ruas.some((q) => q.some((v) => !Number.isFinite(v)) || q[3] <= 0)) salah.push(`tempel ${i}: ruas butuh minimal satu titik [x, baris, z, jari-jari] dengan jari-jari di atas 0`); });
+  if (k.sampur) {
+    const { panjang, lebar, warna, kelim } = k.sampur;
+    if (!(panjang > 0 && lebar > 0 && Number.isFinite(panjang + lebar))) salah.push("sampur: ukuran harus positif");
+    huruf("sampur", warna + kelim);
+    if (warna.length !== 13 || kelim.length !== 13) salah.push("sampur: isi 13 bidang lipatan pada kain dan kelim");
+  }
+  if (k.genggam) { huruf("genggam", k.genggam.pola.join("")); if (k.genggam.pola.length !== 5 || k.genggam.pola.some((b) => b.length !== 10)) salah.push("genggam: pola harus 5 baris x 10 huruf"); }
   if (k.sepatu.panjang.length !== 6 || k.sepatu.lebar.length !== 6) salah.push("sepatu: panjang dan lebar harus 6 angka");
   for (const [n, t] of Object.entries(k.tebal)) if (t.length < 2 || t.some((b, i) => i > 0 && b[0] <= t[i - 1][0])) salah.push(`tebal ${n}: butuh minimal dua baris, urut dari atas`);
   return salah;

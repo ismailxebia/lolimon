@@ -11,11 +11,23 @@ import { MODELS, PPU, PITCH, DIRS } from "./models";
 import { render, type Frame } from "./sdf";
 import { BUSTS, FACES, SIZE, drawBust } from "./portraits";
 import { impor, sumber } from "./impor";
+import { TRAINERS } from "../../src/game/data";
 
 type Job = { m: string; a: number; f: number; dir: number };
+// Proyeksi titik pijak di dalam bingkai. Geser jendela, pertahankan skala dan asal di arena.
+function bingkai(M: typeof MODELS[string], klip: string, dir: number) {
+  const ppu = (M.ppu ?? PPU) * (M.besar ?? 1), pitch = M.pitch ?? PITCH, yaw = dir * 360 / (M.dirs ?? DIRS);
+  const umum = { h: M.h, ppu, pitch, yaw, edge: M.edge };
+  const luas = M.lebar?.[klip];
+  if (!luas) return { ...umum, w: M.w, ox: M.ox, oy: M.oy };
+  const { w, z } = luas, rad = Math.PI / 180;
+  const ox = Math.round(w / 2 + Math.sin(yaw * rad) * z * ppu);
+  const oy = M.oy - Math.round(Math.min(0, Math.cos(yaw * rad)) * Math.sin(pitch * rad) * z * ppu);
+  return { ...umum, w, ox, oy };
+}
 const one = (j: Job): Frame => {
-  const M = MODELS[j.m];
-  return render(M.build(M.anims[j.a].frames[j.f]), M.mats, { w: M.w, h: M.h, ox: M.ox, oy: M.oy, ppu: (M.ppu ?? PPU) * (M.besar ?? 1), pitch: M.pitch ?? PITCH, yaw: (j.dir * 360) / (M.dirs ?? DIRS), edge: M.edge });
+  const M = MODELS[j.m], a = M.anims[j.a];
+  return render(M.build(a.frames[j.f]), M.mats, bingkai(M, a.name, j.dir));
 };
 
 if (!isMainThread) {
@@ -29,7 +41,10 @@ if (!isMainThread) {
   const oi = args.indexOf("--only");
   const only = (pv >= 0 ? args[pv + 1] : oi >= 0 ? args[oi + 1] : undefined)?.split(",");
   // tokoh 3D (misalnya damar) tidak punya lembar sprite, hanya potret
-  const names = (only ?? Object.keys(MODELS)).filter((n) => MODELS[n]), faceOnly = (only ?? Object.keys(BUSTS)).filter((n) => (BUSTS[n] || sumber(n)) && !MODELS[n]);
+  const names = (only ?? Object.keys(MODELS)).filter((n) => MODELS[n]);
+  // Potret tokoh baru seperti Wira hanya punya gambar sumber, tanpa gambar kode di BUSTS.
+  const portraits = only ?? [...new Set([...Object.keys(BUSTS), ...Object.keys(TRAINERS)])];
+  const faceOnly = portraits.filter((n) => (BUSTS[n] || sumber(n)) && !MODELS[n]);
   const out = fileURLToPath(new URL(pv >= 0 ? "../../.preview/" : "../../public/sprites/", import.meta.url));
   mkdirSync(out, { recursive: true });
 
@@ -77,16 +92,27 @@ if (!isMainThread) {
       const cols = pv >= 0 ? list.filter((l) => l.f === 0 || l.f === M.anims[l.a].frames.length - 1 && M.anims[l.a].name !== "idle") : list;
       const nd = M.dirs ?? DIRS;
       const dirs = pv >= 0 && nd > 1 ? [0, 1, 2, 3, 4, 7].map(i => i * nd / 8) : Array.from({ length: nd }, (_, i) => i);
-      const color = new PNG({ width: cols.length * M.w, height: dirs.length * M.h });
+      // Pisahkan sel lebar di bawah lembar biasa agar dimensinya tetap muat di GPU.
+      let biasa = 0, lebar = 0;
+      const slots = cols.map(c => {
+        const luas = M.lebar?.[M.anims[c.a].name];
+        if (!luas) return { ...c, w: M.w, x: biasa++ * M.w, row: 0 };
+        const x = lebar;
+        lebar += luas.w;
+        return { ...c, w: luas.w, x, row: dirs.length };
+      });
+      const width = Math.max(biasa, Math.ceil(lebar / M.w)) * M.w;
+      const color = new PNG({ width, height: dirs.length * (lebar ? 2 : 1) * M.h });
       const aux = new PNG({ width: color.width, height: color.height });
-      await Promise.all(dirs.flatMap((d, y) => cols.map(async (c, x) => {
+      await Promise.all(dirs.flatMap((d, y) => slots.map(async (c) => {
+        const { w, x, row } = c;
         const fr = await run({ m: n, a: c.a, f: c.f, dir: d });
         let edge = 0;
-        for (let i = 0; i < M.w; i++) edge += +(fr.color[i * 4 + 3] > 0) + +(fr.color[((M.h - 1) * M.w + i) * 4 + 3] > 0);
-        for (let i = 0; i < M.h; i++) edge += +(fr.color[i * M.w * 4 + 3] > 0) + +(fr.color[(i * M.w + M.w - 1) * 4 + 3] > 0);
+        for (let i = 0; i < w; i++) edge += +(fr.color[i * 4 + 3] > 0) + +(fr.color[((M.h - 1) * w + i) * 4 + 3] > 0);
+        for (let i = 0; i < M.h; i++) edge += +(fr.color[i * w * 4 + 3] > 0) + +(fr.color[(i * w + w - 1) * 4 + 3] > 0);
         if (edge) console.warn(`terpotong: ${n} ${M.anims[c.a].name}#${c.f} dir${d} (${edge}px)`);
-        blit(color, fr.color, M.w, M.h, x * M.w, y * M.h);
-        blit(aux, fr.aux, M.w, M.h, x * M.w, y * M.h);
+        blit(color, fr.color, w, M.h, x, (row + y) * M.h);
+        blit(aux, fr.aux, w, M.h, x, (row + y) * M.h);
       })));
       writeFileSync(out + n + ".png", PNG.sync.write(color));
       // alpha penuh supaya normal tidak rusak oleh premultiply browser
@@ -98,13 +124,24 @@ if (!isMainThread) {
       }
       writeFileSync(out + n + ".aux.png", PNG.sync.write(aux));
       if (pv < 0 && (BUSTS[n] || sumber(n))) await potret(n);
-      let start = 0;
+      let start = 0, x = 0;
       const anims: Record<string, unknown> = {};
       for (const a of M.anims) {
-        anims[a.name] = { start, count: a.frames.length, fps: a.fps, loop: a.loop };
-        start += a.frames.length;
+        const klip = { start, count: a.frames.length, fps: a.fps, loop: a.loop };
+        const luas = M.lebar?.[a.name];
+        if (luas) {
+          const asal = dirs.map(d => {
+            const { ox, oy } = bingkai(M, a.name, d);
+            return [ox, oy];
+          });
+          anims[a.name] = { ...klip, start: 0, lebar: { x, w: luas.w, asal } };
+          x += luas.w * a.frames.length;
+        } else {
+          anims[a.name] = klip;
+          start += a.frames.length;
+        }
       }
-      meta[n] = { w: M.w, h: M.h, ox: M.ox, oy: M.oy, cols: list.length, dirs: nd, ppu: M.ppu ?? PPU, anims };
+      meta[n] = { w: M.w, h: M.h, ox: M.ox, oy: M.oy, cols: width / M.w, dirs: nd, ...(lebar && { rows: nd * 2 }), ppu: M.ppu ?? PPU, anims };
       console.log(`${n}: ${cols.length}x${dirs.length} frame, ${color.width}x${color.height}`);
     }),
   );

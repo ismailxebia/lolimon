@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Game } from "./game";
 import type { Gaya, Move, Side } from "./data";
 import type { Actor } from "./sprite";
+import { SARPANA } from "./sarpana";
 import { LAYANGGA } from "./layangga";
 import { MERAKARA } from "./merakara";
 import { pusaran } from "./tinta";
@@ -59,6 +60,7 @@ export async function playMove(g: Game, side: Side, m: Move, hit: Hit) {
 const SCENES: Record<string, Adegan> = {
   ...MERAKARA,
   ...LAYANGGA,
+  ...SARPANA,
   /* ============ CAKAR BARA: tiga terkaman dari tiga arah, masing-masing ditentukan tekanan pemain ============ */
   async cakar(g, a, d, hit) {
     g.cam.cut((t) => shot(P(a, 4.1 - t * 0.5, 1.9, 0.5), a.at(0.5, 0.98), 36, { range: 3.5, roll: -4, focus: a.at(0.6, 1) }));
@@ -660,7 +662,7 @@ const SCENES: Record<string, Adegan> = {
 };
 
 /* ------------------------------------------------------------------ */
-async function summon(g: Game, a: Actor, w: Gaya) {
+export async function summon(g: Game, a: Actor, w: Gaya) {
   const col = w.inti, hot = w.panas;
   g.fx.sigil(a.pos, col, 6, 2.6, 2.4);
   g.sound.play("charge", 0.9);
@@ -776,6 +778,14 @@ export async function react(g: Game, a: Actor) {
   if (menu()) a.play("idle");
 }
 
+/** Ki Arga menang: tangannya terangkat sekali dan monsternya berhenti mengamuk. Waktunya mengikuti klip `wibawa` di `tokoh/gerak.ts`. */
+async function ditenangkan(g: Game, m: Game["rhino"]) {
+  await g.wait(1.6);
+  m.play("idle"); g.sound.play("land"); g.fx.dustRing(m.pos, 1.1, 16);
+  await g.tween(0.2, (k) => (m.squash = 0.07 * k));
+  await g.tween(0.8, (k) => (m.squash = 0.07 * (1 - k)), ease.out);
+}
+
 export async function finale(g: Game, r: "win" | "lose") {
   const loser = r === "win" ? g.rhino : g.lion, winner = r === "win" ? g.lion : g.rhino;
   const kalah = g.gaya(r === "win" ? "enemy" : "player"), menang = g.gaya(r === "win" ? "player" : "enemy");
@@ -807,6 +817,7 @@ export async function finale(g: Game, r: "win" | "lose") {
   g.store.set({ line: null });
   wm.play("win");
   winner.play("roar");
+  if (r === "lose") void ditenangkan(g, winner);
   g.sound.play(r);
   g.sound.play(menang.suara);
   g.fx.sparks(winner.center, 40, 8, menang.pal === "tinta" || menang.pal === "angin" ? ["#ffffff", menang.panas, menang.inti] : undefined);
@@ -816,7 +827,7 @@ export async function finale(g: Game, r: "win" | "lose") {
   g.cam.cut((t) => shot(v(mid.x + 1.4 + t * 0.1, 1.0 + Math.min(t, 8) * 0.08, mid.z - s * (6.4 - Math.min(t, 8) * 0.12 + low * (r === "win" ? 0.9 : 2.6))), v(mid.x, 1.45 - low * (r === "win" ? 1.05 : 0.95), mid.z), 38, { range: 5 }));
   void g.tween(6, () => { if (r === "win" && Math.random() < 0.5) g.fx.emit({ n: 2, pos: v(0, 5, 2), spread: [4, 1, 4], dir: v(0, -1, 0), cone: 0.5, speed: [0.4, 1.4], life: [2, 4], size: [0.11, 0.08], colors: [["#ffd24a", "#f0a030"], ["#e8483a", "#c0262c"], ["#fff3c0", "#f0dcb8"]][Math.floor(Math.random() * 3)], kind: "leaf", gain: 1.4 }); });
   g.say(r === "win" ? "player" : "enemy", g.info(r === "win" ? "player" : "enemy").win, r === "win" ? "senang" : "serius");
-  await g.wait(2.8);
+  await g.wait(r === "win" ? 2.8 : 3.4); // lawan: tunggu tangannya turun ke belakang punggung
   g.store.set({ line: null });
   void g.tween(1.1, (k) => (low = k * k * (3 - 2 * k)));
 }

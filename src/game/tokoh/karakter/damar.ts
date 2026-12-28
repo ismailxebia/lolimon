@@ -7,6 +7,22 @@ import type { Karakter } from "../templat";
 
 export const damar: Karakter = {
   nama: "Damar",
+  idleKhas: [
+    // Cari jalur di atas lereng. Mata mendahului tangan, lalu siku turun
+    // lebih dulu saat ia sudah menemukan arah.
+    { t:2.45 },
+    { t:2.74, toleh:-7, angguk:-5, teleng:2, geser:-.55, hr:[-.7,1,1.3] },
+    { t:3, toleh:-8, angguk:-8, putar:-4, geser:-1, hr:[-4.8,7,8.1], hl:[1,.6,-1.8], wr:-8 },
+    { t:3.3, toleh:-5, angguk:-9, putar:-6, miring:2, hr:[-6,21,11.9], bahuR:1.1, bentang:.48, hl:[1.4,.9,-2.7], wr:-2, zr:16 },
+    { t:3.59, toleh:-3, angguk:-6, putar:-8, miring:2, hr:[.65,30.3,8.5], bahuR:4.3, bentang:1, hl:[1,.8,-2.2], wr:13, zr:34, mata:"tajam" },
+    { t:3.81, toleh:-3, angguk:-6, putar:-8, pp:-3, miring:2, hr:[.75,30.3,8.3], bahuR:4.3, bentang:1, hl:[1,.8,-2], wr:16, zr:32, mata:"tajam" },
+    { t:4.33, toleh:5, angguk:-5, putar:4, pp:2, geser:1, hr:[1.5,30.5,8.7], bahuR:4.3, bentang:1, hl:[1.1,.8,-2.1], wr:8, zr:46, mata:"tajam" },
+    { t:4.55, toleh:6, angguk:-5, putar:4, pp:2, geser:.95, hr:[1.6,30.3,8.9], bahuR:4.3, bentang:1, hl:[1,.7,-1.6], wr:4, zr:49 },
+    { t:4.83, toleh:4, angguk:-4, putar:2, pp:1, geser:.6, hr:[-5.8,20,11.8], bahuR:1.35, bentang:.46, hl:[.4,.5,-1], zr:14 },
+    { t:5.14, angguk:4, condong:1.8, y:-.8, hr:[-3.3,5.4,6.4], hl:[0,.5,1], wr:6, mata:"tutup" },
+    { t:5.38, angguk:-1, hr:[-.6,.5,-.8], hl:[0,.2,.6] },
+    { t:5.64 },
+  ],
   warna: {
     k: "#1b1928", h: "#30303c", j: "#4f4f56", // rambut
     N: "#39435f", n: "#2f344b", m: "#202033", z: "#6c6f7f", // jaket

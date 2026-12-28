@@ -228,6 +228,13 @@ function warnai(K: Karakter, BAGIAN: Bagian[], { kode, garis: GARIS }: Tinta, G:
     return h === "." ? rambut(r, m, sisi) : h;
   };
   const tepiGaris = (l: number, r: number, kanan: boolean) => { const e = tepi(G[l], r), g = e ? P[l].garis[r][kanan ? e[1] - 1 : e[0]] : ""; return GARIS.has(g) || g === "m" || g === "*" ? g : ""; };
+  // kain lilit: jarak keliling badan dari garis tengah belakang, dalam piksel. Satu ukuran untuk semua baris, jadi kolom motifnya tegak
+  const { lilit } = K.punggung, keliling: number[] = [];
+  if (lilit !== undefined) {
+    const S = I[L.badan].slice(lilit - BAGIAN[L.badan].r0), R = Array.from({ length: N }, (_, j) => S.reduce((s, q) => s + q.R[j], 0) / S.length), cz = S.reduce((s, q) => s + q.cz, 0) / S.length, titik = (j: number) => [R[j % N] * Math.sin(az(j)), cz + R[j % N] * Math.cos(az(j))];
+    keliling[N / 2] = 0; for (let j = N / 2 - 1; j >= 0; j--) { const [x, z] = titik(j), [u, v] = titik(j + 1); keliling[j] = keliling[j + 1] + Math.hypot(x - u, z - v); }
+  }
+  const jarakLilit = (t: number) => { const f = (Math.min(t, Math.PI * 2 - t) / (Math.PI * 2)) * N, i = Math.min(N / 2 - 1, Math.floor(f)); return keliling[i] + (keliling[i + 1] - keliling[i]) * (f - i); };
   for (const B of BAGIAN) for (let r = B.r0; r <= B.r1; r++) for (let j = 0; j < PUTAR; j++) {
     const l = B.l, t = ((j + 0.5) / PUTAR) * Math.PI * 2, a = (l === L.kepala ? K.sudut.kepala : K.sudut.badan) * rad, ps = PASANGAN[l], anggota = l !== ps;
     const sisi = t > Math.PI ? -1 : 1, T0 = (sisi < 0 ? Math.PI * 2 - t : t) / rad; // sisi -1 = kanan tokoh (dekat di gambar)
@@ -248,11 +255,12 @@ function warnai(K: Karakter, BAGIAN: Bagian[], { kode, garis: GARIS }: Tinta, G:
       }
     } else {
       w = konsepDi(l, r, t);
-      if (!w) { const m = konsepDi(ps, r, Math.PI * 2 - t); if (m && m.hadap > 0.12) w = m; }
+      if (l === L.badan && lilit !== undefined && r >= lilit && (w?.hadap ?? 0) < 0.66) w = null; // di sini kolom gambar mulai melar: lanjutkan dengan lilitan
+      else if (!w) { const m = konsepDi(ps, r, Math.PI * 2 - t); if (m && m.hadap > 0.12) w = m; }
     }
     if (w) h = w.h;
     else if (l === L.kepala) h = rambut(r, bentang(r, T0), sisi);
-    else if (!anggota) h = cat(l === L.badan ? K.punggung : K.celana, r, Math.abs(Math.PI - t) * (l === L.badan ? 9.4 : 6.5));
+    else if (!anggota) h = cat(l === L.badan ? K.punggung : K.celana, r, l === L.badan && lilit !== undefined && r >= lilit ? Math.floor(jarakLilit(t)) : Math.abs(Math.PI - t) * (l === L.badan ? 9.4 : 6.5));
     // garis tepi: sisi luar dan sisi dalam masing-masing memakai garis gambar di tepi itu
     const kanan = Math.sin(t + a) > 0;
     g = w?.g || (w && l === L.kepala ? "" : tepiGaris(l, r, kanan));
@@ -303,7 +311,7 @@ function bungkus(q: Irisan, m: Irisan, celah: number) {
 
 /* ---------- potongan 3D yang menempel ---------- */
 /** satu tempelan jadi titik, arah, dan segitiga: penampang bulat (atau kotak) disapu sepanjang lintasan, ujungnya ditutup kubah. */
-function sapu({ ruas, skala = [1, 1, 1], siku = 1, putar = 0 }: Tempelan, balik: boolean) {
+function sapu({ ruas, skala = [1, 1, 1], siku = 1, putar = 0 }: Tempelan, balik: boolean, sumbu?: THREE.Vector3) {
   const P = ruas.map(([x, r, z, j]) => ({ p: new THREE.Vector3(balik ? -x : x, ALAS - r, z), j })), n = P.length, gelang = n > 2 && P[0].p.distanceTo(P[n - 1].p) < 0.01, M = 14;
   const arah = P.map((_, i) => { const a = gelang ? P[(i - 1 + n - 1) % (n - 1)].p : P[Math.max(0, i - 1)].p, b = gelang ? P[(i + 1) % (n - 1)].p : P[Math.min(n - 1, i + 1)].p, d = new THREE.Vector3().subVectors(b, a); return d.lengthSq() < 1e-6 ? new THREE.Vector3(0, 1, 0) : d.normalize(); });
   const cincin: { c: THREE.Vector3; d: THREE.Vector3; j: number; naik: number }[] = [], K = 4; // naik = kemiringan kubah di ujung, -1..1
@@ -312,7 +320,7 @@ function sapu({ ruas, skala = [1, 1, 1], siku = 1, putar = 0 }: Tempelan, balik:
   if (!gelang) for (let k = 1; k <= K; k++) { const a = (k / K) * (Math.PI / 2); cincin.push({ c: P[n - 1].p.clone().addScaledVector(arah[n - 1], Math.sin(a) * P[n - 1].j), d: arah[n - 1], j: Math.max(0.01, Math.cos(a)) * P[n - 1].j, naik: Math.sin(a) }); }
   const pos: number[] = [], nor: number[] = [], idx: number[] = [], S = new THREE.Vector3(...skala), kotak = (v: number) => Math.sign(v) * Math.abs(v) ** siku;
   for (const { c, d, j, naik } of cincin) {
-    const acuan = Math.abs(d.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0), u = new THREE.Vector3().crossVectors(acuan, d).normalize(), v = new THREE.Vector3().crossVectors(d, u);
+    const acuan = sumbu ?? (Math.abs(d.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)), u = new THREE.Vector3().crossVectors(acuan, d).normalize(), v = new THREE.Vector3().crossVectors(d, u);
     const pusat = P.reduce((a, b) => (b.p.distanceToSquared(c) < a.p.distanceToSquared(c) ? b : a)).p;
     for (let k = 0; k <= M; k++) {
       const a = (k / M) * Math.PI * 2, o = u.clone().multiplyScalar(kotak(Math.cos(a))).addScaledVector(v, kotak(Math.sin(a))), q = c.clone().addScaledVector(o, j).sub(pusat).multiply(S).add(pusat);
@@ -322,8 +330,20 @@ function sapu({ ruas, skala = [1, 1, 1], siku = 1, putar = 0 }: Tempelan, balik:
   }
   for (let i = 0; i < cincin.length - 1; i++) for (let k = 0; k < M; k++) { const a = i * (M + 1) + k, b = a + M + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   if (putar) { const a = putar * rad * (balik ? -1 : 1), c = Math.cos(a), s = Math.sin(a), o = P[0].p; for (const [v, ox, oz] of [[pos, o.x, o.z], [nor, 0, 0]] as const) for (let i = 0; i < v.length; i += 3) { const x = v[i] - ox, z = v[i + 2] - oz; v[i] = ox + x * c + z * s; v[i + 2] = oz - x * s + z * c; } }
-  return { pos, nor, idx };
+  return { pos, nor, idx, lebarCincin: M+1, kubah: K };
 }
+
+// Bentuk tarian pada koordinat lokal gelang. Jempol dan telunjuk bertemu,
+// tiga jari lain melengkung bertingkat. Jari yang berdekatan berbagi bidang
+// terang supaya tetap terbaca saat satu ruas hanya selebar satu piksel.
+const telapakTari: Tempelan["ruas"][] = [
+  [[0,.2,0,1.85],[.15,2.7,0,2.15],[.05,4.3,0,1.7]],
+  [[-1,2.4,.2,1.1],[-2.75,3.65,.4,.88],[-3.25,5.75,.2,.78]],
+  [[-.65,3.5,0,1],[-.35,6.7,0,.82],[-1.88,7.3,.1,.82],[-3.15,5.86,.2,.76]],
+  [[.5,4,-.2,1.05],[.95,7.5,-.15,.85],[.15,9.5,-.05,.67]],
+  [[1.1,3.8,.1,.93],[1.85,6.8,.05,.79],[1.3,8.15,0,.62]],
+  [[1.6,3.45,0,.76],[2.52,5.8,.08,.66],[2.4,7,0,.56]],
+];
 
 /** titik (x, baris) di permukaan badan, sisi depan bila `depan`, dinaikkan sejauh `jarak` tegak lurus kain. */
 function permukaan(S: Irisan[], r0: number, x: number, r: number, depan: boolean, jarak: number): V3 {
@@ -353,8 +373,10 @@ export interface Cetakan {
   tepiKepala: (r: number, h: number) => number;
   /** titik-titik permukaan kepala di baris r (ruang tokoh, sebelum rangka bergerak). */
   irisKepala: (r: number) => V3[];
-  sendi: Record<"bahuR" | "sikuR" | "gelangR" | "bahuL" | "sikuL" | "gelangL" | "pangkalR" | "lututR" | "mataR" | "pangkalL" | "lututL" | "mataL", V3>;
+  sendi: Record<"bahuR" | "sikuR" | "gelangR" | "bahuL" | "sikuL" | "gelangL" | "pangkalR" | "lututR" | "mataR" | "pangkalL" | "lututL" | "mataL", V3> & { alat?: V3 };
 }
+/** setengah ukuran kepalan tangan, piksel. */
+export const KEPALAN: V3 = [2.9, 3.3, 3.2];
 const simpan = new WeakMap<Karakter, Cetakan>();
 /** cetak sekali per karakter; pemanggilan berikutnya memakai hasil yang sama. */
 export function cetak(K: Karakter): Cetakan {
@@ -402,6 +424,10 @@ export function cetak(K: Karakter): Cetakan {
     sendi[`bahu${n}`] = di(a, 30.5); sendi[`siku${n}`] = di(a, 39.5); sendi[`gelang${n}`] = di(a, 48);
     sendi[`pangkal${n}`] = di(k, 50.5); sendi[`lutut${n}`] = di(k, 62.5); sendi[`mata${n}`] = di(k, 74.5);
   }
+  if (K.pangkalAlat) {
+    const [x, baris, z] = K.pangkalAlat;
+    sendi.alat = [x, ALAS - baris, z];
+  }
   /* tangan mengepal & menunjuk */
   const tambah = (c: V3, r: V3, tulang: number, l: number, jenis: number) => {
     const awal = pos.length / 3, a = 10, b = 12, kotak = (x: number) => Math.sign(x) * Math.abs(x) ** 0.75;
@@ -414,8 +440,21 @@ export function cetak(K: Karakter): Cetakan {
   };
   for (const n of ["R", "L"] as const) {
     const g = sendi[`gelang${n}`], l = n === "R" ? L.lenganR : L.lenganL, t = n === "R" ? T.tanganR : T.tanganL;
-    tambah([g[0], g[1] - 3.9, g[2]], [2.9, 3.3, 3.2], t, l, 1); // kepalan (jenis 1 = tampil saat mengepal atau menunjuk)
+    tambah([g[0], g[1] - 3.9, g[2]], KEPALAN, t, l, 1); // kepalan (jenis 1 = tampil saat mengepal atau menunjuk)
     tambah([g[0], g[1] - 8.4, g[2] + 0.4], [1.25, 4.2, 1.25], t, l, 2); // telunjuk
+    if (K.idleKhas?.some(k => k.lentik)) for (const ruas of telapakTari) {
+      // Sumbu yang sama sepanjang jari supaya penampang tidak terpuntir di buku jari.
+      const tangan = sapu({ tulang: n === "R" ? "tanganR" : "tanganL", huruf: "s", ruas, skala: [1,1,.78] }, false, new THREE.Vector3(0,0,1));
+      const awal = pos.length / 3;
+      for (let i=0; i<tangan.pos.length; i+=3) {
+        const jauh = ALAS-tangan.pos[i+1];
+        pos.push(g[0]+tangan.pos[i], g[1]-jauh, g[2]+tangan.pos[i+2]);
+        nor.push(tangan.nor[i],tangan.nor[i+1],tangan.nor[i+2]);
+        uv.push(huruf.kode("s"), 0);
+        info.push(l,3); kulit.push(t,t,1,60);
+      }
+      idx.push(...tangan.idx.map(i=>i+awal));
+    }
   }
   const benda = new Array<number>((pos.length / 3) * 3).fill(0); // [nomor potongan, ayunan, tanpa garis]; 0 = badan
   for (const i of selubung) benda[i * 3] = 1;
@@ -426,9 +465,13 @@ export function cetak(K: Karakter): Cetakan {
       const [px, py, pz] = permukaan(S, badan.r0, x, r, z >= 0, jarak); // tanda z memilih sisi: + dada, - punggung
       return Math.abs(z) > 1 && Math.abs(z) > Math.abs(pz) ? [x, r, z, j] : [px, ALAS - py, pz, j];
     });
-    const { pos: p, nor: q, idx: s } = sapu({ ...t, ruas }, balik), awal = pos.length / 3, lain = (b: number) => (b === 0 || b > 14 ? b : b >= T.pahaL ? b - 3 : b >= T.pahaR ? b + 3 : b >= T.atasL ? b - 3 : b >= T.atasR ? b + 3 : b), tulang = balik ? lain(T[t.tulang]) : T[t.tulang];
+    const { pos: p, nor: q, idx: s, lebarCincin, kubah } = sapu({ ...t, ruas }, balik), awal = pos.length / 3, lain = (b: number) => (b === 0 || b > T.telapakL ? b : b >= T.pahaL ? b - 3 : b >= T.pahaR ? b + 3 : b >= T.atasL ? b - 3 : b >= T.atasR ? b + 3 : b), tulang = balik ? lain(T[t.tulang]) : T[t.tulang];
     nomor++;
-    for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); nor.push(q[i], q[i + 1], q[i + 2]); uv.push(huruf.kode(t.huruf), 0); info.push(t.rambut ? L.kepala : L.benda, 3);
+    for (let i = 0; i < p.length; i += 3) {
+      // Mulut warangka tetap di sabuk, ujung bilah selalu bertemu gagang.
+      const tarik = t.cabut === "gagang" ? 1 : t.cabut === "bilah"
+        ? Math.min(1,Math.max(0,(Math.floor(i/(3*lebarCincin))-kubah)/Math.max(1,ruas.length-1))) : 0;
+      pos.push(p[i], p[i + 1], p[i + 2]); nor.push(q[i], q[i + 1], q[i + 2]); uv.push(huruf.kode(t.huruf), tarik); info.push(t.rambut ? L.kepala : L.benda, 3);
       let ayun = t.ayun ?? 0;
       if (t.lekat) { // tulang dan ayunan sama dengan kain di baris itu (rumus ayunan = shader badan); `ayun` menambah goyangan bagian bawahnya
         const r = ALAS - p[i + 1], di = Math.min(badan.r1, Math.max(badan.r0, rata ?? r)), [b0, b1, w] = badan.bobot(di), k = mulus(31, badan.r1, di), hadap = Math.abs(Math.atan2(p[i], p[i + 2])) * (180 / Math.PI);

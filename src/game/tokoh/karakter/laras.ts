@@ -9,6 +9,21 @@ import { damar } from "./damar";
 export const laras: Karakter = {
   ...damar,
   nama: "Laras v1",
+  idleKhas: [
+    // Sambil membaca pahatan, lengan kiri menopang siku kanan. Dagu
+    // turun menemui jemari. Ia mendongak sesaat ketika menemukan arti.
+    { t:3.25 },
+    { t:3.75, teleng:4, toleh:7, condong:2, geser:.5, hl:[.4,2,4] },
+    { t:4.23, teleng:6, toleh:8, angguk:4, condong:3, geser:1, hl:[-5.5,7,8.9], hr:[-.6,4,6.9], zl:-9 },
+    { t:4.72, toleh:3, teleng:4, angguk:7, condong:3, putar:5, geser:1.25, hl:[-11,10,9], hr:[4,14.3,12.6], zl:-15, wr:-10, mata:"tajam" },
+    { t:5.18, toleh:-3, teleng:-2, angguk:8, condong:2, putar:8, geser:.8, hl:[-13.3,10.85,7.8], hr:[6.55,19,9.65], zl:-18, wr:-30, zr:16, mata:"tajam" },
+    { t:5.71, toleh:-4, teleng:-5, angguk:9, condong:2, putar:8, geser:.55, hl:[-13.5,10.85,7.85], hr:[6.65,19.2,9.4], zl:-18, wr:-29, zr:16, mata:"tutup" },
+    { t:6.04, toleh:-3, teleng:-4, angguk:9, condong:2.3, putar:7, geser:.5, hl:[-13.4,10.8,7.9], hr:[6.65,19.25,9.35], zl:-18, wr:-30, zr:16 },
+    { t:6.44, toleh:5, teleng:1, angguk:-6, condong:-1, putar:4, hl:[-12,9.3,9.4], hr:[6.5,18.5,11.4], zl:-15, wr:-10, zr:6, mulut:1 },
+    { t:6.93, toleh:7, teleng:2, angguk:-3, hl:[-7,6.7,8.8], hr:[2.3,9,11.5], wr:2, zl:-8 },
+    { t:7.46, toleh:2, angguk:1, hl:[-.6,1.7,3.6], hr:[-.7,1.4,3.5] },
+    { t:7.92 },
+  ],
   warna: {
     k: "#482d2c", h: "#a67d5a", j: "#cba077", // rambut
     N: "#d3ba9a", n: "#b1967a", m: "#806254", z: "#dfc9ab", // mantel

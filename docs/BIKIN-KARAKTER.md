@@ -115,6 +115,16 @@ Gambarnya cukup diteruskan ke bawah:
 - **Rambut panjang**: `gambar.kepala` diteruskan melewati baris 23 (paling jauh 44). Bagian itu melayang di luar bahu, makin ke ujung makin ikut bahu dan makin tertinggal saat bergerak. Belakangnya memakai `rambutGelombang({ teduh, gelap, ujung })`, `ujung` = baris terakhir. `telinga` dikosongkan.
 - **Mantel dan rok**: `gambar.badan` diteruskan melewati baris 56 (paling jauh 74). Ujungnya ikut terdorong paha saat melangkah. Rok digambar di lapis yang sama, di bukaan mantelnya.
 - **Lubang**: huruf `_` = terbuka. Dipakai di leher di antara rambut, dan di bawah rok di antara kedua sisi mantel. Bagian dalamnya otomatis lebih gelap. Di baris 24 ke bawah, rambut di depan jangan lebih ke tengah dari kolom 9 dan 25; dari samping nanti terbaca seperti jenggot. Helai yang turun di dekat leher dibuat lewat `tempel`.
+- **Kain panjang yang menutup kedua kaki** (jarik, sarung; contoh `karakter/kiarga.ts`): `gambar.badan` sampai baris 74 tanpa lubang. Tepinya tetap huruf garis (`D`); kalau diisi huruf motif, garis tepinya hilang. Belakangnya lewat `punggung.pita` per baris, dan `gambar.kaki` baris 47 sampai 74 dicat motif yang sama supaya betis yang menekan kain saat kuda-kuda tetap terbaca sebagai kain.
+- **Motif kain di sisi samping**: isi `punggung.lilit` dengan baris awal kain (contoh Ki Arga: 53). Mulai baris itu `punggung.pita` dililitkan terus ke samping menurut jarak keliling badan, jadi motifnya tetap berpetak dan tidak melar menjadi garis mendatar. Tanpa `lilit`, sisi samping memakai cara lama.
+- **Tangan kanan memegang benda di pinggang saat diam**: isi `genggam` (contoh Ki Arga memegang keris). `geser` memindahkan pergelangan dari posisi menggantung, `pola` menggambar kepalan piksel demi piksel, 5 baris x 10 huruf: 2 kolom sisi luar, 6 kolom yang terlihat di pose konsep, 2 kolom sisi jari. Berlaku di klip `idle`, `idleKhas`, dan `wibawa`.
+- **Idle di Studio** muncul bila tokoh memiliki `idleKhas` seperti [Nyi Kenanga](../src/game/tokoh/karakter/kenanga.ts). Isi pose tambahan dengan `t` dalam detik, berurutan dalam siklus 10 detik. Awali dan akhiri dengan entri berisi `t` saja agar gerakan menyatu dengan **Diam**. Geseran tangan dihitung dari posisi istirahat termasuk `genggam`. Kaki tetap menapak.
+  - Lihat [lima contoh gerakan khas](idle-tokoh.gif). Damar dan Wira meluruskan jari dengan `bentang` dari 0 ke 1. `zr` dan `zl` menekuk pergelangan ke samping dalam derajat. Laras menggunakannya untuk menopang dagu. Jingga memakai `sandang` untuk mengangkat tas dan ujung sweter bersamaan.
+  - Untuk [kunci pas Gani](../src/game/tokoh/karakter/gani.ts), semua bagian alat memakai `tulang: "alat"`. Isi `pangkalAlat` dengan posisi gagang saat tersimpan dalam koordinat `[x, baris, z]`. Dekatkan telapak kanan, lalu naikkan `ambil` dari 0 ke 1 untuk merapatkan jari dan mengunci gagang melintang di telapak. Angkat tegak sampai rahang keluar dari kantong. `pilin` memutar lengan bawah dalam derajat di sepanjang sumbu siku–pergelangan. Turunkan `ambil` setelah gagang kembali ke sabuk.
+  - Pada [Idle Kenanga](kenanga-idle.gif), naikkan `lentik` dari 0 ke 1 untuk memutar pergelangan dan membuka jari, lalu turunkan perlahan saat tangan kembali ke pinggang.
+  - Pada [Idle Ki Arga](kiarga-idle.gif), tangan kanan meraih gagang sebelum `tarik` naik dari 0 ke 1. Vektor `genggam.cabut` menentukan arah dan jarak tarikan dalam piksel. Di `tempel`, tandai bagian yang bergerak dengan `cabut: "gagang"`. Susun ruas `cabut: "bilah"` dari mulut sarung ke gagang. Warangka tetap terikat ke sabuk.
+- **Gerakan menang yang tenang**: isi `gerak: { win: "wibawa" }` (contoh Ki Arga). Tokohnya diam terpejam, mengangkat satu tangan, melipatnya ke belakang punggung, mengangguk, lalu menatap tegak. Cocok untuk tokoh tua atau berwibawa. Tanpa `gerak`, tokoh memakai selebrasi melompat bersama. `gerak` hanya menukar ke klip yang sudah ada di `gerak.ts`.
+- **Blangkon, topi**: samping dan belakang kepala hanya memakai huruf `h j k`. Huruf lain bergaris tepi warna kulit.
 - **Kaki terbuka**: isi baris 47 sampai 56 dengan huruf celana pendek gelap (`d`), kulit mulai di bawah ujung rok. `D` di `warna` disamakan dengan garis kulit, garis kaus kaki memakai `P`.
 - `tebal.kepala` dan `tebal.badan` harus punya angka sampai baris terakhirnya, dan `profil` diberi 0 di angka ketiga supaya belakang kepalanya rata.
 - **Jidat terbuka** (tanpa poni): `profil` baris 10 sampai 16 jangan menyalin Damar, tonjolan poninya jadi jidat menonjol. Tapi dari samping mukanya tetap tidak boleh rata: rambut belahan menaungi baris jidat teratas (`sisi` baris 10 huruf rambut, `tebal.kepala` baris 8 sampai 10 dinaikkan), dan `garisMuka` ditulis mulai baris 10: `{ 10: 1, 11: 0, 12: 0, 13: 0, 14: -1, 15: -1, 16: 0, 17: 0, 18: 1, 19: 0, 20: -1, 21: -1, 22: -1 }`. Urutannya: rambut, jidat, lekuk mata, hidung, bibir, dagu.
@@ -222,8 +232,9 @@ export const nama: Karakter = {
 
 ## Belum bisa
 
-- Rok dan jubah: mesinnya harus ditambah dulu.
-- Kuncir, rambut melewati dagu, dan benda di tangan: bentuknya bisa dibuat lewat `tempel`, tapi belum pernah dicoba.
+- Keris bisa ditarik sebagian sepanjang sumbu sarung. Klip Ki Arga masih menahan ujung bilah di sarung. Untuk benda yang lepas dari sabuk, lihat contoh ikatan kunci pas Gani.
+- Motif di sisi samping tanpa `punggung.lilit`: gambar serong tidak melihat sisi itu, jadi kolom di dalam garis tepi melar selebar kira-kira 6 piksel. Beri kolom itu warna yang kontrasnya rendah, atau pakai `lilit`.
+- Kuncir bisa dibuat lewat `tempel`, tapi belum pernah dicoba.
 
 ## Tokoh di lembar konsep
 

@@ -1,13 +1,9 @@
 import * as THREE from "three";
-import { BlendFunction, BloomEffect, DepthOfFieldEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, CopyPass } from "postprocessing";
+import { BlendFunction, BloomEffect, DepthOfFieldEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, CopyPass, type Pass } from "postprocessing";
+import { KacaPass } from "./kaca";
 
 const lens = /* glsl */ `
 uniform float uBlur, uCA; uniform vec2 uCenter; uniform vec4 uShock; uniform float uAspect; uniform sampler2D uWarp; uniform float uWarpOn;
-uniform float uPecah; uniform sampler2D uLama; uniform vec2 uTitik;
-// serpihan kaca: kisi yang simpulnya digeser acak, tiap petak dibelah dua segitiga bersisi lurus
-float hS(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-const float SK = 0.2;
-vec2 simpul(vec2 g){ return (g + (vec2(hS(vec3(g, 1.0)), hS(vec3(g, 2.0))) - 0.5) * 0.86) * SK; }
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   vec2 q = uv;
   if (uShock.w > 0.0) {
@@ -27,30 +23,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     }
     c /= 12.0;
   } else c = vec3(texture2D(inputBuffer, q + dir * uCA).r, texture2D(inputBuffer, q).g, texture2D(inputBuffer, q - dir * uCA).b);
-  if (uPecah > 0.0) {
-    // gambar lama pecah dari titik benturan: tiap serpih retak, terlepas, berputar, mengecil
-    vec2 as = vec2(uAspect, 1.0), P = uv * as, T = uTitik * as, g0 = floor(P / SK); bool kena = false;
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      if (kena) break;
-      vec2 g = g0 + vec2(float(i), float(j)), v0 = simpul(g), v1 = simpul(g + vec2(1, 0)), v2 = simpul(g + vec2(0, 1)), v3 = simpul(g + vec2(1, 1));
-      for (int s = 0; s < 2; s++) {
-        if (kena) break;
-        vec2 A = s == 0 ? v0 : v3, B = v1, D = v2, C = (A + B + D) / 3.0; float rn = hS(vec3(g, float(s) + 3.0)), d = length(C - T), t = clamp((uPecah * 1.75 - d * 0.62 - rn * 0.2) / 0.72, 0.0, 1.0); if (t >= 1.0) continue;
-        float e = t * t, a = (rn - 0.5) * 4.2 * e, z = max(0.001, 1.0 - e * 0.94), lipat = mix(1.0, abs(cos(e * 5.0 * (rn + 0.4))), 0.75) + 1e-3;
-        vec2 q = P - (C + normalize(C - T + 1e-4) * e * 0.08 - vec2(0.0, e * e * 0.12)); q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q; vec2 Q = C + q / vec2(z * lipat, z);
-        vec2 e0 = B - A, e1 = D - A, e2 = Q - A; float dt = e0.x * e1.y - e1.x * e0.y, u = (e2.x * e1.y - e1.x * e2.y) / dt, w = (e0.x * e2.y - e2.x * e0.y) / dt; if (u < 0.0 || w < 0.0 || u + w > 1.0) continue;
-        float tepi = min(min(u, w), 1.0 - u - w), retak = smoothstep(0.0, 0.1, uPecah * 1.75 - d * 0.42), kilap = pow(max(0.0, sin(rn * 6.28 + e * 9.0)), 6.0);
-        c = texture2D(uLama, Q / as).rgb * (1.0 + (rn - 0.45) * 0.55 * retak) + vec3(0.6, 1.25, 1.15) * (smoothstep(0.022, 0.0, tepi) * 1.5 * retak * (1.0 - e * 0.6) + kilap * e * 0.35); kena = true;
-      }
-    }
-  }
   outputColor = vec4(c, inputColor.a);
 }`;
 class LensEffect extends Effect {
   constructor() {
     super("LensEffect", lens, {
       attributes: EffectAttribute.CONVOLUTION,
-      uniforms: new Map<string, THREE.Uniform>([["uBlur", new THREE.Uniform(0)], ["uCA", new THREE.Uniform(0.0012)], ["uCenter", new THREE.Uniform(new THREE.Vector2(0.5, 0.5))], ["uShock", new THREE.Uniform(new THREE.Vector4(0.5, 0.5, 0, 0))], ["uPecah", new THREE.Uniform(0)], ["uLama", new THREE.Uniform(null)], ["uTitik", new THREE.Uniform(new THREE.Vector2(0.5, 0.5))], ["uAspect", new THREE.Uniform(1)], ["uWarp", new THREE.Uniform(null)], ["uWarpOn", new THREE.Uniform(0)]]),
+      uniforms: new Map<string, THREE.Uniform>([["uBlur", new THREE.Uniform(0)], ["uCA", new THREE.Uniform(0.0012)], ["uCenter", new THREE.Uniform(new THREE.Vector2(0.5, 0.5))], ["uShock", new THREE.Uniform(new THREE.Vector4(0.5, 0.5, 0, 0))], ["uAspect", new THREE.Uniform(1)], ["uWarp", new THREE.Uniform(null)], ["uWarpOn", new THREE.Uniform(0)]]),
     });
   }
 }
@@ -133,9 +112,9 @@ export class Post {
   tilt = { kuat: 0, pusat: 0.5, tajam: 0.13, luas: 0.34, jari: 0.021 };
   /** rona map: bayangan, sorotan, dan cahaya sudut. Kosong = rona duel. */
   rona?: { gelap: THREE.Color; terang: THREE.Color; sinar: THREE.Vector4; bloom: number; kontras: number };
-  /** transisi pecah: 0 = mati, lalu 0..1 dari retak sampai semua serpih hilang. */
-  pecah = { k: 0, x: 0.5, y: 0.5 };
-  private miring = [new MiringEffect(), new MiringEffect()]; private lintasMiring: EffectPass[] = []; private simpan = new CopyPass(); private asp = 1;
+  private miring = [new MiringEffect(), new MiringEffect()]; private lintasMiring: EffectPass[] = []; private simpan = new CopyPass();
+  /** transisi map ke duel: gambar terakhir map jadi kaca yang dihantam sampai pecah. */
+  kaca = new KacaPass(() => this.simpan.texture); private asp = 1;
   private bawaan = { gelap: new THREE.Color(0.012, 0.008, 0.035), terang: new THREE.Color(0.03, 0.014, -0.015), sinar: new THREE.Vector4(1, 0.8, 0.5, 0), bloom: 0.7, kontras: 0.35 };
   private rt = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType, depthBuffer: false });
 
@@ -145,15 +124,23 @@ export class Post {
     this.dof = new DepthOfFieldEffect(camera, { focusDistance: 15, focusRange: 9, bokehScale: 3.2, resolutionScale: 0.6 });
     this.composer.addPass(new EffectPass(camera, this.dof));
     this.bloom = new BloomEffect({ intensity: 0.7, luminanceThreshold: 1.0, luminanceSmoothing: 0.3, mipmapBlur: true, radius: 0.72 });
+    // satu titik rusak (NaN atau tak hingga) tidak boleh menyebar lewat bloom dan menghitamkan layar: dibuang sebelum dikaburkan
+    const terang = this.bloom.luminancePass.fullscreenMaterial as THREE.ShaderMaterial, asal = "vec4 texel=texture2D(inputBuffer,vUv);"; if (terang.fragmentShader.includes(asal)) { terang.fragmentShader = terang.fragmentShader.replace(asal, `${asal}if(any(equal(floatBitsToUint(texel)&uvec4(0x7f800000u),uvec4(0x7f800000u))))texel=vec4(0.0);`); terang.needsUpdate = true; }
     for (const m of this.miring) { const p = new EffectPass(camera, m); p.enabled = false; this.lintasMiring.push(p); this.composer.addPass(p); }
     this.simpan.enabled = false; this.composer.addPass(this.simpan);
-    this.composer.addPass(new EffectPass(camera, this.lens));
+    this.composer.addPass(new EffectPass(camera, this.lens)); this.composer.addPass(this.kaca);
     this.composer.addPass(new EffectPass(camera, this.bloom, this.grade));
   }
   /** pindah panggung: duel atau map. */
   panggung(s: THREE.Scene) { this.composer.setMainScene(s); }
+  /** lintasan khusus map (godray): disisipkan tepat setelah gambar utama, mati selama duel. */
+  private khusus?: Pass;
+  sisip(p: Pass) { this.khusus = p; p.enabled = false; this.composer.addPass(p, 1); }
   /** simpan gambar frame berikutnya sebagai kaca yang akan pecah. */
   potret() { this.simpan.enabled = true; }
+  /** susun shader kaca sejak masuk map supaya pukulan pertamanya tidak tersendat. */
+  private hangat = false;
+  hangatkan() { if (this.hangat) return; this.hangat = true; this.kaca.siapkan(this.renderer, this.rt); }
   size(w: number, h: number) {
     // Biarkan CSS mengikuti layar saat diputar. Ukuran tetap membuat posisi bidikan meleset.
     this.composer.setSize(w, h, false);
@@ -177,7 +164,8 @@ export class Post {
       const U = this.miring[i].uniforms; U.get("uKuat")!.value = T.kuat; U.get("uPusat")!.value = T.pusat; U.get("uTajam")!.value = T.tajam; U.get("uLuas")!.value = T.luas;
       U.get("uArah")!.value.set(i ? 0 : T.jari / this.asp, i ? T.jari : 0);
     });
-    L.get("uPecah")!.value = this.pecah.k; L.get("uLama")!.value = this.simpan.texture; L.get("uTitik")!.value.set(this.pecah.x, this.pecah.y);
+    this.kaca.enabled = this.kaca.hidup;
+    if (this.khusus) this.khusus.enabled = !!this.rona && on2;
     const N = this.rona ?? this.bawaan; G.get("uShadow")!.value.copy(N.gelap); G.get("uHigh")!.value.copy(N.terang); G.get("uSinar")!.value.copy(N.sinar); this.bloom.intensity = N.bloom; G.get("uKontras")!.value = N.kontras;
     G.get("uFlash")!.value.copy(this.flash);
     G.get("uImpact")!.value = this.impact;

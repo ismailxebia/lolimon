@@ -3,9 +3,21 @@
  * jadi bentuk yang terlihat dan yang bisa diinjak selalu sama. x = kanan, z = ke arah kamera, y = atas.
  *   L0 perkemahan dan tepi kolam | L1 teras kampung | L2 pelataran gerbang candi
  */
+import * as H from "./denahHutan";
+
 export const X0 = -19, X1 = 19, Z0 = -17, Z1 = 18;
-/** tanah, tembok, dan air berlanjut sejauh ini di luar map supaya tepinya tidak pernah terlihat. */
-export const LUAR = 9;
+/** tembok dan air berlanjut sejauh ini di luar map supaya tepinya tidak pernah terlihat; hamparan tanah sejauh JAUH. */
+export const LUAR = 13, JAUH = 24;
+/** kamera isometrik: diputar 45 derajat, jadi atas layar = barat laut. */
+export const PUTAR = 45, ARAH = (PUTAR * Math.PI) / 180;
+/** arah kanan layar dan arah mendekat ke kamera, di atas tanah. */
+export const KANAN = { x: Math.cos(ARAH), z: -Math.sin(ARAH) }, DEPAN = { x: Math.sin(ARAH), z: Math.cos(ARAH) };
+/** geseran di dunia untuk `r` satuan ke kanan layar dan `d` satuan mendekat ke kamera. */
+export const layar = (r: number, d: number): P2 => [KANAN.x * r + DEPAN.x * d, KANAN.z * r + DEPAN.z * d];
+/** arah kamera SAAT INI: berubah saat pemain memutar kamera. Tata letak dunia dan adegan memakai yang tetap di atas; semua yang menghadap layar memakai yang ini. */
+export const kini = { az: ARAH, kanan: { ...KANAN }, depan: { ...DEPAN } };
+export function arahkan(az: number) { kini.az = az; kini.kanan.x = kini.depan.z = Math.cos(az); kini.depan.x = Math.sin(az); kini.kanan.z = -kini.depan.x; }
+export const layarKini = (r: number, d: number): P2 => [kini.kanan.x * r + kini.depan.x * d, kini.kanan.z * r + kini.depan.z * d];
 export const L1 = 2, L2 = 4.2, AIR = -0.5;
 export type P2 = [number, number];
 export interface Kotak { x0: number; x1: number; z0: number; z1: number }
@@ -14,7 +26,7 @@ export interface Kotak { x0: number; x1: number; z0: number; z1: number }
 export const TEPI1: P2[] = [[X1 + LUAR, 0.6], [-2.2, 0.6], [-3.5, 0.4], [-4.7, -0.35], [-5.55, -1.7], [-5.95, -3.4], [-5.9, -5.4], [-6.2, -7.4], [-6.9, -9.2]];
 /** kaki L2, dari kanan ke kiri. */
 export const TEPI2: P2[] = [[X1 + LUAR, -6.8], [2.7, -6.8], [2.0, -7.7], [0.6, -8.6], [-2, -9.2], [-5, -9.5], [-6.9, -9.8], [-9, -10.3], [-12, -10.6], [-14.6, -10], [-16.8, -8.2], [X0 - 2, -6.4], [X0 - LUAR, -6.0]];
-const KOLAM: P2[] = [[-5.2, 2.9], [-7.4, 2.5], [-9.8, 3.0], [-12.4, 2.6], [-14.4, 1.0], [-15.5, -1.6], [-15.4, -5], [-14.6, -8], [-14.2, -12], [-5, -12], [-4, -6], [-3, 0], [-1, 0]];
+const KOLAM: P2[] = [[-5.2, 2.9], [-7.4, 2.5], [-9.8, 3.0], [-12.4, 2.6], [-14.3, 1.3], [-15.1, 0.2], [-14.6, -1.1], [-15.4, -2.5], [-14.9, -3.8], [-15.6, -5.3], [-14.8, -6.7], [-15.1, -8.4], [-14.2, -9.6], [-14.2, -12], [-5, -12], [-4, -6], [-3, 0], [-1, 0]];
 const wil1: P2[] = [...TEPI1, ...[...TEPI2].filter(([x]) => x > -7).reverse()], wil2: P2[] = [...TEPI2, [X0 - LUAR, -40], [X1 + LUAR, -40]];
 export const WILAYAH1 = wil1, WILAYAH2 = wil2;
 
@@ -39,7 +51,8 @@ export function jarakGaris(p: P2[], x: number, z: number, tutup = false) {
 }
 /** jarak ke tepi air: negatif di dalam air. Tepi selatan kanal berkelok sedikit. */
 export function tepiAir(x: number, z: number) {
-  const kolam = jarakGaris(KOLAM, x, z, true) * (dalam(KOLAM, x, z) ? -1 : 1);
+  if (x < H.BATAS) return H.tepiAir(x - H.HX, z);
+  const kolam = jarakGaris(KOLAM, x, z, true) * (dalam(KOLAM, x, z) ? -1 : 1) + (x < -5 ? 0.09 * Math.sin(x * 2.3 + z * 1.1) + 0.07 * Math.sin(z * 3.1 - x * 1.7) : 0);
   const s = 3.0 + 0.22 * Math.sin(x * 0.9) + 0.12 * Math.sin(x * 2.3 + 1), kanal = x > -6 ? Math.max(z - s, -0.5 - z) : 9;
   return Math.min(kolam, kanal);
 }
@@ -50,6 +63,7 @@ export const lengkung = (z: number) => { const k = (JEMBATAN.z1 - z) / (JEMBATAN
 export type Alas = "tanah" | "rumput" | "batu" | "kayu";
 /** tinggi pijakan di satu titik. */
 export function tinggi(x: number, z: number) {
+  if (x < H.BATAS) return x < H.BATAS_G ? H.GELANGGANG.dasar(x - H.GELANGGANG.HX, z) : H.tinggi(x - H.HX, z);
   if (di(TANGGA2, x, z)) return L1 + ((TANGGA2.z1 - z) / (TANGGA2.z1 - TANGGA2.z0)) * (L2 - L1);
   if (di(TANGGA1, x, z)) return 0.14 + ((TANGGA1.z1 - z) / (TANGGA1.z1 - TANGGA1.z0)) * (L1 - 0.14);
   if (di(JEMBATAN, x, z)) return lengkung(z);
@@ -71,27 +85,38 @@ export const JALAN: [P2[], number][] = [
 export const PASIR: [number, number, number, number][] = [[-7.6, 7.4, 5.0, 3.0], [0, 6, 4.6, 1.3], [-1.4, -1.8, 5.2, 2.7], [4.6, -2.0, 4.6, 2.2], [9.5, -2, 5.6, 1.9], [14, -1.6, 4.4, 1.5], [7.6, -9, 3.4, 3.6], [9.6, 4.4, 1.6, 1.0]];
 /** 0..1 seberapa berpasir (1) atau berumput (0). */
 export function pasir(x: number, z: number) {
+  if (x < H.BATAS) return H.pasir(x - H.HX, z);
   let m = 9;
   for (const [a, b, r, s] of PASIR) m = Math.min(m, Math.hypot((x - a) / r, (z - b) / s));
   return 1 - halus(0.82, 1.12, m);
 }
-export function dekatJalan(x: number, z: number) { let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
+/** jalan setapak dari perkemahan ke gapura hutan di barat: 0..1. Terpisah dari PASIR supaya susunan rumput dan batu kampung tidak bergeser. */
+export const LORONG: P2[] = [[-9.4, 7.3], [-11.6, 7.45], [-13.6, 7.25], [-16, 7.1], [-19.5, 6.9], [-26, 7.4]];
+export function lorong(x: number, z: number) { return x > -9 || x < -30 || z < 4 || z > 11 ? 0 : 1 - halus(0.42, 0.95, jarakGaris(LORONG, x, z) + 0.12 * Math.sin(x * 2.1 + z)); }
+/** pintu ke hutan di kampung. */
+export const GAPURA = { x: -14.05, z: 7.2 };
+export function dekatJalan(x: number, z: number) { if (x < H.BATAS) return H.dekatJalan(x - H.HX, z); let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
 export function alas(x: number, z: number): Alas {
+  if (x < H.BATAS) return H.alas(x - H.HX, z);
   if (di(JEMBATAN, x, z)) return "kayu";
   if (di(TANGGA1, x, z) || di(TANGGA2, x, z) || dekatJalan(x, z) < 0) return "batu";
-  return pasir(x, z) > 0.5 ? "tanah" : "rumput";
+  return pasir(x, z) > 0.5 || lorong(x, z) > 0.5 ? "tanah" : "rumput";
 }
 
 /* ---------- penghalang ---------- */
 export interface Bulat { x: number; z: number; r: number; hidup?: boolean }
+/** batas satu tempat: kisi jalan otomatis (x0..z1) dan daerah yang boleh dilewati (kiri..depan). */
+export interface Tempat extends Kotak { kiri: number; kanan: number; belakang: number; depan: number }
+export const KAMPUNG: Tempat = { x0: X0, x1: X1, z0: Z0, z1: Z1, kiri: X0 + 4.5, kanan: X1 - 1.6, belakang: -11.4, depan: 11.2 };
 export class Halangan {
+  constructor(readonly t: Tempat = KAMPUNG) {}
   kotak: Kotak[] = [];
   bulat: Bulat[] = [];
   tambahKotak(x: number, z: number, w: number, d: number) { this.kotak.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
   tambahBulat(x: number, z: number, r: number, hidup = false) { const b: Bulat = { x, z, r, hidup }; this.bulat.push(b); return b; }
   /** boleh berdiri di sini dari ketinggian y? */
   bisa(x: number, z: number, y: number, r = 0.26) {
-    if (x < X0 + 4.5 || x > X1 - 1.6 || z > 11.2 || z < -11.4) return false;
+    const t = this.t; if (x < t.kiri || x > t.kanan || z > t.depan || z < t.belakang) return false;
     for (const k of this.kotak) if (di(k, x, z, r)) return false;
     for (const b of this.bulat) if (Math.hypot(b.x - x, b.z - z) < b.r + r) return false;
     for (let i = 0; i < 8; i++) {
@@ -103,14 +128,14 @@ export class Halangan {
   /** petak yang tidak pernah berubah (medan dan benda diam) dihitung sekali; warga yang berjalan diuji tiap kali. */
   private kisi?: { bebas: Uint8Array; y: Float32Array };
   siapkan(S = 0.3, R = 0.275) {
-    if (this.kisi) return this.kisi;
+    if (this.kisi) return this.kisi; const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = this.t;
     const W = Math.ceil((X1 - X0) / S), H = Math.ceil((Z1 - Z0) / S), k = { bebas: new Uint8Array(W * H), y: new Float32Array(W * H) }, semua = this.bulat; this.bulat = semua.filter((b) => !b.hidup);
     for (let i = 0; i < W * H; i++) { const x = X0 + (i % W) * S, z = Z0 + Math.floor(i / W) * S; k.y[i] = tinggi(x, z); k.bebas[i] = this.bisa(x, z, k.y[i], R) ? 1 : 0; }
     this.bulat = semua; return (this.kisi = k);
   }
   /** jalan terpendek di petak 0,3 satuan (A*), untuk ketuk-untuk-jalan. Tujuan yang tertutup diganti titik terdekat yang bisa dicapai. */
   jalur(ax: number, az: number, bx: number, bz: number): P2[] {
-    const S = 0.3, R = 0.275, W = Math.ceil((X1 - X0) / S), H = Math.ceil((Z1 - Z0) / S), kx = (x: number) => Math.round((x - X0) / S), kz = (z: number) => Math.round((z - Z0) / S);
+    const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = this.t, S = 0.3, R = 0.275, W = Math.ceil((X1 - X0) / S), H = Math.ceil((Z1 - Z0) / S), kx = (x: number) => Math.round((x - X0) / S), kz = (z: number) => Math.round((z - Z0) / S);
     const px = (i: number) => X0 + (i % W) * S, pz = (i: number) => Z0 + Math.floor(i / W) * S, akhir = kz(bz) * W + kx(bx), h = (i: number) => Math.hypot(px(i) - bx, pz(i) - bz);
     const { bebas: diam, y: Y } = this.siapkan(), hidup = this.bulat.filter((b) => b.hidup), boleh = new Int8Array(W * H).fill(-1), ok = (i: number) => (boleh[i] < 0 ? (boleh[i] = diam[i] && !hidup.some((b) => Math.hypot(b.x - px(i), b.z - pz(i)) < b.r + R) ? 1 : 0) : boleh[i]) === 1;
     const g = new Float32Array(W * H).fill(1e9), dari = new Int32Array(W * H).fill(-1), buka: [number, number][] = [];
@@ -146,5 +171,5 @@ export class Halangan {
   }
 }
 
-/** latar depan (dekat kamera) meredup: seperti bingkai gelap di bawah gambar. */
-export const gelapDepan = (z: number) => { const t = Math.max(0, Math.min(1, (z - 10.4) / 4.2)); return 1 - 0.68 * t * t * (3 - 2 * t); };
+/** pinggir map di sisi kamera sedikit meredup: bingkai teduh di bawah gambar, tetap terbaca hijaunya. */
+export const gelapDepan = (z: number) => { const t = Math.max(0, Math.min(1, (z - 11.6) / 5)); return 1 - 0.24 * t * t * (3 - 2 * t); };

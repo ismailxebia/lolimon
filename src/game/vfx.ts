@@ -12,11 +12,12 @@ type At = V3 | (() => V3);
 const at = (p: At) => (typeof p === "function" ? p() : p);
 
 /** lima warna: inti, panas, sedang, dingin, asap. */
-export type Pal = "api" | "surya" | "batu" | "emas" | "tinta" | "hitam" | "angin";
+export type Pal = "api" | "surya" | "batu" | "emas" | "tinta" | "hitam" | "angin" | "magma";
 const PAL: Record<Pal, [string[], number]> = {
   api: [["#fff7d0", "#ffc83c", "#ff7a1c", "#c22a16", "#3a2228"], 2.1],
   surya: [["#fffbe8", "#ffe07a", "#ffa02c", "#e0481a", "#4a2a2c"], 2.6],
   batu: [["#f2fffb", "#8affea", "#2fd8bd", "#14786f", "#2a3038"], 1.9],
+  magma: [["#fff2b8", "#ffb141", "#ff5519", "#a72b12", "#34232b"], 1.85],
   angin: [["#ffffd9", "#afffbb", "#43e69b", "#0c937e", "#143648"], 1.7],
   /** cahaya aksara, dan tinta pekat bertepi menyala. */
   tinta: [["#efdcff", "#c084ff", "#8a44f0", "#4a22b0", "#1c1034"], 1.5],

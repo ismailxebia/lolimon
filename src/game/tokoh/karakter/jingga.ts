@@ -10,6 +10,22 @@ import { damar } from "./damar";
 export const jingga: Karakter = {
   ...damar,
   nama: "Jingga",
+  idleKhas: [
+    // Raba tutup tas dengan tangan kanan sambil mengencangkan selempang
+    // di dada. Sekilas melihat arah tujuan sebelum kedua tangan turun.
+    { t:2.8 },
+    { t:3.16, toleh:-5, angguk:5, teleng:2, hl:[.6,2,4], hr:[-1,.5,-.3] },
+    { t:3.52, toleh:-9, angguk:12, putar:-5, condong:4, geser:-1, hl:[-2.4,9,11], hr:[-5,3.7,6], wl:7 },
+    { t:3.86, toleh:-10, angguk:14, putar:-7, condong:5, miring:3, geser:-1.1, y:-1.5, hl:[-5.5,13.6,9.2], hr:[-2.8,6.3,10.1], zr:24, wr:18, wl:9, zl:-18 },
+    { t:4.08, toleh:-7, angguk:11, putar:-5, condong:3.5, geser:-.8, y:-.9, hl:[-5.3,14.2,9.5], hr:[-.8,5.55,9.2], zr:32, wr:12, wl:9, zl:-18, sandang:.45 },
+    { t:4.39, toleh:-2, angguk:4, putar:-2, condong:-1, miring:2, hl:[-4.5,17.2,9.3], hr:[-1.3,7.1,10.6], zr:33, wr:16, wl:8, zl:-14, sandang:1.8, mata:"tutup" },
+    { t:4.68, toleh:14, angguk:-4, putar:6, pp:2, hl:[-4.9,15,9.6], hr:[-1.7,6.3,10.2], zr:33, wr:17, wl:8, zl:-14, sandang:.7 },
+    { t:5.04, toleh:17, angguk:-3, putar:9, pp:4, geser:1, hl:[-5.5,13.7,9.4], hr:[-.7,5.55,9.6], zr:32, wr:13, wl:7, zl:-17 },
+    { t:5.31, toleh:10, angguk:4, putar:6, pp:2, geser:.9, y:-1.3, condong:3, hl:[-4,11.8,11], hr:[-3.6,5,9.7], zr:15, wr:8, wl:3, zl:-12, mata:"senang", mulut:1 },
+    { t:5.72, toleh:3, angguk:-3, putar:2, geser:.5, hl:[.6,5.5,8], hr:[-3,1.2,3.1] },
+    { t:6.13, angguk:1, hl:[1.1,.6,-.6], hr:[0,.4,-1.7] },
+    { t:6.55 },
+  ],
   warna: {
     k: "#7a332c", h: "#cd7345", j: "#eb955c", // rambut
     N: "#d69e4a", n: "#b6763b", m: "#94562f", z: "#e2b260", // sweter

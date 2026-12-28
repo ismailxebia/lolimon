@@ -32,12 +32,17 @@ export const kacamataKerja = ({ baris, lebar, depan, belakang, tali, bingkai, ka
   { tulang: "kepala", huruf: bingkai, ruas: [[-1.4, baris, depan - 0.2, 0.8], [1.4, baris, depan - 0.2, 0.8]] },
 ];
 
-/** sabuk alat: sabuk, gesper, dua kantong, dan gagang alat. */
-export const sabukAlat = ({ baris, lebar, depan, belakang, kulit, logam, gagang }: { baris: number; lebar: number; depan: number; belakang: number; kulit: string; logam: string; gagang: string }): Tempelan[] => [
+/** Sabuk, gesper, dua kantong dan gagang opsional untuk alat yang tetap di sabuk. */
+export const sabukAlat = ({ baris, lebar, depan, belakang, kulit, logam, gagang }: { baris: number; lebar: number; depan: number; belakang: number; kulit: string; logam: string; gagang?: string }): Tempelan[] => [
   gelang("panggul", kulit, { baris, lebar, depan, belakang, tebal: 1, tinggi: 1.5, garis: false }),
   { tulang: "panggul", huruf: logam, ruas: [[0, baris, depan + 0.6, 1.5]], skala: [1, 0.9, 0.5], siku: 0.5, garis: false },
-  { tulang: "panggul", huruf: gagang, ruas: [[-6.4, baris - 2.6, depan - 1.2, 0.85], [-6, baris + 1, depan - 1.2, 0.85]] },
-  { tulang: "panggul", huruf: kulit, ruas: [[-5.8, baris + 3.2, depan - 1, 2.7]], skala: [0.95, 1.05, 0.7], siku: 0.45 },
+  ...(gagang ? [
+    { tulang: "panggul", huruf: gagang, ruas: [[-6.4, baris - 2.6, depan - 1.2, 0.85], [-6, baris + 1, depan - 1.2, 0.85]] },
+    { tulang: "panggul", huruf: kulit, ruas: [[-5.8, baris + 3.2, depan - 1, 2.7]], skala: [0.95, 1.05, 0.7], siku: 0.45 },
+  ] satisfies Tempelan[] : [
+    // Dinding lurus sampai ujung rahang agar baja tidak menembus sudut kantong.
+    { tulang: "panggul", huruf: kulit, ruas: [[-6.1, baris + 2.35, depan - 0.75, 3.55], [-6.1, baris + 6.65, depan - 0.75, 3.55]], skala: [1.12, 0.48, 0.68], siku: 0.38 },
+  ] satisfies Tempelan[]),
   { tulang: "panggul", huruf: kulit, ruas: [[4.6, baris + 2.8, -belakang + 0.6, 2.6]], skala: [1.1, 0.95, 0.7], siku: 0.45 },
 ];
 

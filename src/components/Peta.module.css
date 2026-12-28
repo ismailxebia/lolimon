@@ -38,17 +38,47 @@
 .ajak kbd::before { content: "Enter"; }
 @keyframes naik { from { transform: translate(-50%, 12px); opacity: 0; } }
 
+/* setelan kamera: tepat di bawah tombol kanan atas */
+.kamera { position: absolute; right: calc(2.4vw); top: calc(3vh + 2.05em); display: grid; justify-items: end; gap: 6px; }
+.kamera button { padding: .2em .6em .24em; background: rgba(26,16,24,.8); color: #e6d3ad; font-size: .92em; }
+.kamera button:hover { background: #4a1f24; }
+.kamera nav { display: flex; gap: 6px; align-items: stretch; }
+.kamera nav svg { display: block; width: 1.13em; height: 1em; fill: currentColor; }
+.kamera button:focus-visible, .kamera input:focus-visible, .lewati:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.kamera > div { width: 16.5em; padding: .6em .8em .7em; background: rgba(26,14,10,.92); color: #ffeec4; line-height: 1.1; box-shadow: 0 0 0 2px #1a0e0a, 0 0 0 4px #a5742c, 0 0 0 6px #1a0e0a; margin: 6px 6px 0 0; }
+.kamera label { display: block; }
+.kamera input { display: block; width: 100%; height: 26px; margin: .2em 0 0; accent-color: #f0c257; cursor: pointer; }
+.kamera p { display: flex; justify-content: space-between; font-size: .86em; color: #d9c08e; }
+.kamera ul { list-style: none; display: flex; gap: 6px; margin: .5em 0 .45em; }
+.kamera li button { background: #4a2c1c; color: #ffeec4; }
+.kamera li button[aria-pressed="true"] { background: #a8361c; color: #fff0cc; }
+.kamera small { font-size: .86em; color: #d9c08e; }
+
+/* papan LOD */
+.lod { position: absolute; left: 2.4vw; top: calc(3vh + 2.8em); padding: .5em .8em .6em; background: rgba(12,16,18,.86); color: #e8efe4; font-size: .94em; line-height: 1.2; pointer-events: none; }
+.lod > dt, .lod > dd { display: inline; margin-right: .6em; } .lod > dd { color: #a9c3b4; }
+.lod div { display: flex; justify-content: space-between; gap: 1.6em; } .lod div dd { color: #ffe2a0; font-variant-numeric: tabular-nums; }
+
+/* keterangan cerita dan tombol lewati di adegan pembuka */
+.narasi { position: absolute; left: 0; right: 0; bottom: 0; height: 9.5vh; display: grid; place-items: center; padding: 0 1em; text-align: center; text-wrap: balance; color: #fff0cc; font-size: clamp(18px, 1.55em, 34px); line-height: 1.05; pointer-events: none; animation: cerita .5s ease-out both; }
+.lewati { position: absolute; right: 2.4vw; bottom: calc(9.5vh + 14px + env(safe-area-inset-bottom)); padding: .22em .7em .3em; background: rgba(26,16,24,.8); color: #e6d3ad; font-size: 1em; }
+.lewati:hover { background: #4a1f24; } .lewati kbd { font: inherit; font-size: .82em; padding: 0 .4em .06em; margin-left: .35em; background: #fff0cc; color: #2a1812; }
+@keyframes cerita { from { opacity: 0; transform: translateY(8px); } }
+@media (max-aspect-ratio: 1/1) { .narasi { bottom: 6vh; height: auto; padding-bottom: 1em; text-shadow: 2px 2px 0 #1a0e0a, 0 0 12px #1a0e0a; } .lewati { bottom: calc(6vh + 5.4em); } }
+
 /* petunjuk cara jalan: muncul setelah pembuka, lalu hilang sendiri */
 .cara { position: absolute; left: 50%; bottom: 5vh; transform: translateX(-50%); width: max-content; max-width: 92vw; text-align: center; font-size: 1.08em; line-height: 1.1; color: #ffeec4; text-shadow: 2px 2px 0 #1a0e0a, -1px 0 0 #1a0e0a, 0 -1px 0 #1a0e0a, 1px 0 0 #1a0e0a, 0 1px 0 #1a0e0a; pointer-events: none; transition: opacity .25s; animation: cara 9s 5s both; }
 .cara[data-on="false"] { opacity: 0 !important; animation: none; }
 .cara span + span { display: none; }
 @keyframes cara { 0%, 100% { opacity: 0; } 6%, 90% { opacity: 1; } }
 
-@media (pointer: coarse) { .ajak kbd::before { content: "Ketuk"; } .cara span { display: none; } .cara span + span { display: inline; } }
+@media (pointer: coarse) { .kamera small, .lewati kbd { display: none; } .kamera nav button { padding: .4em .75em; } .ajak kbd::before { content: "Ketuk"; } .cara span { display: none; } .cara span + span { display: inline; } }
 @media (max-width: 820px) {
   .tugas { left: 0; top: 56px; padding-left: 14px; max-width: 86vw; }
   .ajak { bottom: calc(9vh + env(safe-area-inset-bottom)); font-size: 1.35em; }
   .balon { font-size: 1.16em; min-width: 11em; }
   .tempat { top: 20vh; }
+  .kamera { right: 12px; top: calc(12px + 2.6em); }
+  .lod { left: 0; top: 104px; }
 }
-@media (prefers-reduced-motion: reduce) { .balon, .balon > i, .tempat { animation-duration: .01s; } .tempat { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .balon, .balon > i, .tempat { animation-duration: .01s; } .tempat, .narasi { animation: none; } }

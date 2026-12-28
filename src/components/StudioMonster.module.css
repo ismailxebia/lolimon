@@ -1,0 +1,98 @@
+.akar { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(344px, 31vw, 460px); color: #f5efe8; background: #1b212c; font-size: 22px; --lava: #ff9d55; --baja: #414c5c; }
+.panggung { position: relative; min-height: 0; overflow: hidden; }
+.panggung canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: grab; touch-action: none; }
+.panggung canvas:active { cursor: grabbing; }
+.tab { position: absolute; top: 22px; left: 26px; display: flex; align-items: center; gap: 18px; padding: 7px 15px; background: #151b24e6; box-shadow: 0 0 0 2px #4b5564, 0 0 0 4px #121621; }
+.tab b { padding-right: 18px; border-right: 2px solid #48515f; font: 400 30px/1 var(--font-name); }
+.tab a { color: #b2bbca; text-decoration: none; }
+.tab a[aria-current], .tab a:hover { color: var(--lava); }
+.panggung p { position: absolute; top: 35%; width: 100%; text-align: center; }
+.kontrol { position: absolute; left: 0; bottom: 22px; width: 100%; display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.putar, .pose, .pilih div, .alat, .akhir { display: flex; align-items: center; gap: 2px; background: #141924; padding: 3px; box-shadow: 0 0 0 2px #445161, 0 0 0 4px #101520; }
+.kontrol button, .pilih button, .alat button, .akhir button { padding: 6px 12px; min-height: 36px; line-height: 1; background: #283241; color: #d9deea; }
+.putar button[aria-label] { min-width: 38px; font: bold 25px/20px sans-serif; }
+.kontrol button:hover, .pilih button:hover, .alat button:hover, .akhir button:hover { background: #465367; color: white; }
+.akar button[aria-pressed=true], .akhir button:last-child { background: #ffa15d; color: #221721; }
+.panel { position: relative; padding: clamp(20px, 3vw, 46px) clamp(23px, 2.4vw, 38px); background: #171c25; border-left: 3px solid #3d4655; box-shadow: -3px 0 #10141c; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(15px, 2.65vh, 32px); }
+.panel header { border-bottom: 2px solid #353d4b; padding-bottom: clamp(16px, 3vh, 30px); }
+.panel header div, .pilih { display: flex; align-items: center; justify-content: space-between; }
+.panel h1 { font: 400 clamp(57px, 5vw, 84px)/.9 var(--font-name); text-shadow: 3px 4px #0c0f17; }
+.panel header span { color: #d9dee7; background: #292f3c; padding: 3px 9px; }
+.panel h2 { font: 400 29px/1.2 var(--font-name); color: var(--lava); }
+.panel p, .panel footer { color: #b1bbc9; font-size: 21px; line-height: 1.1; }
+.panel p { margin-top: 14px; }
+.pilih h3 { font: 400 28px/1 var(--font-name); }
+.pilih div { box-shadow: 0 0 0 2px var(--baja); }
+.pilih button { padding: 5px 9px; min-height: 29px; font-size: 19px; }
+.jurus { display: grid; gap: 13px; }
+.jurus button { display: flex; align-items: center; gap: 13px; text-align: left; min-height: clamp(66px, 9vh, 84px); background: #272f3c; padding: 7px 14px; border: 2px solid var(--baja); box-shadow: 0 3px #0b0f16; }
+.jurus button[data-ult=true] { background: #422720; border-color: #b35127; }
+.jurus button:disabled { opacity: 0.62; cursor: wait; }
+.jurus button:enabled:hover, .jurus button:focus-visible { border-color: var(--lava); background: #403338; }
+.jurus button:active { transform: translateY(2px); }
+.jurus svg { flex-shrink: 0; color: #ffdc9e; filter: drop-shadow(2px 3px 0 #140f18); }
+.jurus b { display: block; font: 400 clamp(25px, 2.1vw, 35px)/1.05 var(--font-name); }
+.jurus small { display: block; font-size: 18px; color: #c3cddd; }
+.jurus em { font-style: normal; color: #ffbc86; padding-left: 7px; }
+.jurus [data-ult=true] b { color: #ffcd79; }
+.jurus i { margin-left: auto; border: 7px solid transparent; border-right: 0; border-left: 9px solid #ffb77b; }
+.alat { position: absolute; right: 15px; top: 12px; z-index: 50; }
+.akhir { position: absolute; top: 74%; left: 50%; transform: translateX(-50%); z-index: 50; width: max-content; max-width: 96%; }
+.akhir button { padding: 10px 18px; }
+@media (max-width: 1100px) {
+  .kontrol { bottom: 16px; gap: 10px; }
+  .kontrol button { font-size: 18px; padding: 5px 8px; min-height: 32px; }
+  .tab { top: 16px; left: 16px; }
+}
+@media (max-width: 820px) {
+  .akar { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .panel { padding: 14px 17px 16px; min-height: 0; max-height: 47dvh; gap: 12px; border: 0; border-top: 3px solid #3d4655; }
+  .panel header { padding: 0; border: 0; display: flex; gap: 13px; align-items: center; }
+  .panel h1 { font-size: 40px; }
+  .panel h2, .pilih h3 { font-size: 24px; }
+  .panel p, .panel header span { display: none; }
+  .panel footer { font-size: 18px; }
+  .jurus { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .jurus button { gap: 5px; padding: 6px; min-height: 58px; }
+  .jurus svg { width: 30px; height: 30px; }
+  .jurus b { font-size: clamp(18px, 5.1vw, 25px); }
+  .jurus small { font-size: 15px; }
+  .jurus em, .jurus i { display: none; }
+  .kontrol { bottom: 11px; }
+  .tab { top: 12px; left: 12px; font-size: 18px; padding: 4px 10px; }
+  .tab b { font-size: 23px; }
+  .alat { right: 6px; top: 5px; }
+  .alat button { padding: 4px 7px; font-size: 16px; min-height: 28px; }
+}
+@media (max-width: 580px), (max-width: 940px) and (min-width: 821px) {
+  .putar { position: absolute; bottom: calc(100% + 9px); }
+  .kontrol button { min-height: 28px; padding: 3px 8px; }
+}
+@media (max-height: 690px) and (max-width: 820px) {
+  .panel { gap: 8px; padding: 10px; }
+  .panel footer, .pose { display: none; }
+  .putar { position: relative; bottom: 0; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .akar { grid-template-columns: 1fr 310px; grid-template-rows: 100%; }
+  .panel { max-height: none; }
+  .pose { display: none; }
+  .putar { position: relative; bottom: 0; }
+}
+/* Sisakan ruang di luar keempat bingkai agar tanduk dan alas tidak tertutup tombol. */
+.panggung[data-empat=true] canvas { position: absolute; top: 78px; height: calc(100% - 156px); }
+.panel footer { min-height: 3.3em; }
+@media (max-width: 1100px) {
+  .panggung[data-empat=true] canvas { top: 68px; height: calc(100% - 138px); }
+}
+@media (max-width: 820px) {
+  .panel footer { min-height: 2.2em; }
+  .panggung[data-empat=true] canvas { top: 55px; height: calc(100% - 117px); }
+  .akhir { top: auto; bottom: calc(32px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 580px), (max-width: 940px) and (min-width: 821px) {
+  .panggung[data-empat=true] canvas { height: calc(100% - 156px); }
+}
+@media (max-height: 690px) and (max-width: 820px) {
+  .panggung[data-empat=true] canvas { height: calc(100% - 114px); }
+}

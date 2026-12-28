@@ -9,8 +9,10 @@
  *  4. Mata, mulut, dan telinga dicap pada piksel utuh, jadi tetap tajam di sudut mana pun.
  */
 import * as THREE from "three";
-import { ALAS, cetak, CX, kisi, L, PUTAR, T, type Cetakan, MUKA } from "./cetak";
-import { HIDUP, hidup, KLIP, pindah, rangka, siapkan, tekukan, type Sendi, type Sikap } from "./gerak";
+import { Jarik } from "./jarik";
+import { Sampur } from "./sampur";
+import { ALAS, cetak, CX, KEPALAN, kisi, L, PUTAR, T, type Cetakan, MUKA } from "./cetak";
+import { HIDUP, hidup, KLIP, pindah, rangka, siapkan, siapkanSikap, tekukan, type Sendi, type Sikap } from "./gerak";
 import { DAGU, GRUP, kode, TABEL, type Art, type Ayunan, type Karakter, type Kotak } from "./templat";
 import type { SheetMeta } from "../sprite";
 
@@ -24,29 +26,78 @@ const lin = (c: number) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0
 const K = (c: string) => `${kode(c)}.0`;
 
 const layarV = /* glsl */ `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const mBentuk = ({ atlas, tinta, baris, ujungRambut, berongga, selubung }: Cetakan, polos: boolean) => new THREE.ShaderMaterial({
+const mBentuk = ({ atlas, tinta, sendi, baris, ujungRambut, berongga, selubung }: Cetakan, polos: boolean, lebar: number) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, side: THREE.DoubleSide,
   uniforms: {
-    uB: { value: Array.from({ length: 15 }, () => new THREE.Matrix4()) }, uYaw: { value: new THREE.Vector2(1, 0) }, uPitch: { value: 0 },
+    uB: { value: Array.from({ length: Object.keys(T).length }, () => new THREE.Matrix4()) }, uYaw: { value: new THREE.Vector2(1, 0) }, uPitch: { value: 0 },
     uAtlas: { value: atlas }, uBaris: { value: new THREE.Vector4(...baris) }, uTangan: { value: new THREE.Vector2() }, uNaik: { value: new THREE.Vector2() }, uGeser: { value: 0 }, uSisi: { value: 0 },
     uKain: { value: new THREE.Vector3() }, uRambut: { value: new THREE.Vector3() }, uManset: { value: [new THREE.Vector3(), new THREE.Vector3()] },
     uSiku: { value: new THREE.Vector4() }, uLutut: { value: new THREE.Vector4() }, uTeduh: { value: tinta.teduh }, uTerang: { value: tinta.terang }, uPolos: { value: polos ? 1 : 0 }, uRona: { value: new THREE.Vector2() }, uMuka: { value: new Float32Array(13) }, uBatas: { value: new Float32Array(13).fill(99) },
-    uToleh: { value: new THREE.Vector2() },
+    uToleh: { value: new THREE.Vector2() }, uPegang: { value: new THREE.Vector3() }, uPola: { value: new Float32Array(50) },
+    uCabut: { value: new THREE.Vector3() }, uLentik: { value: 0 }, uBentang: { value: 0 },
+    uPilin: { value: new THREE.Vector4(0,0,0,0) }, uAmbil: { value: 0 },
+    uGelang: { value: [new THREE.Vector3(...sendi.gelangR), new THREE.Vector3(...sendi.gelangL)] },
     uPanjang: { value: new THREE.Vector2(ujungRambut > DAGU ? ujungRambut : 0, berongga ? 1 : 0) }, uSelubung: { value: new THREE.Vector3(selubung ? 1 : 0, selubung?.dahi ?? 0, 0) },
   },
   vertexShader: /* glsl */ `
     in vec2 aUv, aInfo; in vec4 aKulit; in vec3 aBenda; flat out vec3 vBenda;
-    uniform mat4 uB[15]; uniform vec2 uYaw, uTangan, uNaik; uniform float uPitch, uPolos; uniform vec3 uKain, uRambut, uManset[2]; uniform vec2 uToleh; // [arah toleh kepala di layar (+ kanan), besarnya dalam derajat], hanya untuk rambut panjang
+    uniform mat4 uB[${Object.keys(T).length}]; uniform vec2 uYaw, uTangan, uNaik; uniform float uPitch, uPolos; uniform vec3 uKain, uRambut, uManset[2]; uniform vec2 uToleh; // [arah toleh kepala di layar (+ kanan), besarnya dalam derajat], hanya untuk rambut panjang
     uniform vec2 uPanjang; // [baris ujung rambut panjang atau 0, bagian dalam terlihat]
     uniform float uMuka[13]; // geseran garis muka di layar untuk baris 10 sampai 22
     uniform float uBatas[13]; // rambut panjang: batas depan muka per baris; permukaan rambut di sisi jauh tidak boleh melewatinya
     uniform vec4 uBaris; // baris [ubun-ubun, dahi, ujung baju, ujung lengan]
     uniform vec3 uSelubung; // rambut lapisan sendiri: [ada, baris dahi, geseran samping]
+    uniform vec3 uPegang; out vec3 vKepal; // [tangan kanan memegang benda, arah gambar konsep]; letak di kepalan dari pusatnya
+    uniform vec3 uCabut, uGelang[2]; uniform float uLentik, uBentang;
+    uniform vec4 uPilin; // [sumbu siku ke pergelangan, sudut di pergelangan]
+    uniform float uAmbil;
     out float vCahaya;
     out vec2 vUv2; out vec3 vN; out float vD; flat out float vJauh; flat out float vL, vJenis;
+    vec3 selisihPutar(vec3 v, vec3 sumbu, float sudut) {
+      vec3 silang = cross(sumbu, v);
+      return sin(sudut) * silang + (1.0 - cos(sudut)) * cross(sumbu, silang);
+    }
     void main(){
       mat4 m = uB[int(aKulit.x)] * aKulit.z + uB[int(aKulit.y)] * (1.0 - aKulit.z);
       vec3 p = (m * vec4(position, 1.0)).xyz, n = normalize(mat3(m) * normal); int l = int(aInfo.x);
+      if (uAmbil > 0.0 && l == ${L.lenganR} && aInfo.y == 0.0) {
+        vec3 lokal = position - uGelang[0];
+        // Sebar putaran di sepanjang lengan bawah. Hanya bagian kulit
+        // milik lengan yang dipilin, bagian telapak sudah ikut tulangnya.
+        if (aKulit.w > 41.5 && aKulit.w < 49.5) {
+          float sudut = uPilin.w * smoothstep(41.5, 48.0, aKulit.w);
+          float bobot = int(aKulit.x) == ${T.bawahR} ? aKulit.z : 1.0;
+          mat3 bawah = mat3(uB[${T.bawahR}]) * bobot;
+          p += bawah * selisihPutar(lokal, uPilin.xyz, sudut);
+          n = normalize(mat3(m) * normal + bawah * selisihPutar(normal, uPilin.xyz, sudut));
+        }
+        // Jari merapat ke gagang tanpa menukar bentuk tangan di tengah gerak.
+        if (aKulit.w > 49.0) {
+          float genggam = uAmbil * smoothstep(49.0, 53.0, aKulit.w);
+          p += mat3(m) * vec3(-.6, -.23 * (lokal.y + 3.0), -.16 * lokal.z) * genggam;
+        }
+      }
+      bool jari = aInfo.y == 3.0 && (l == ${L.lenganR} || l == ${L.lenganL});
+      // Pangkal jari mengikuti gelang sepanjang gerakan. Buku jari lama
+      // masuk ke telapak saat jari yang melengkung mulai terbuka.
+      bool telapak = l == ${L.lenganL} && aInfo.y == 0.0 && aKulit.w > 49.0;
+      if (jari || (uLentik > 0.0 && (aInfo.y == 1.0 || telapak))) {
+        vec3 pusat = uGelang[l - ${L.lenganR}] - vec3(0.0, 3.0, 0.0);
+        vec3 lokal = position - pusat;
+        float buka = smoothstep(0.0, 1.0, uLentik);
+        vec3 skala = jari ? vec3(mix(0.32, 1.0, buka), mix(0.18, 1.0, uLentik), buka)
+                         : mix(vec3(1.0), vec3(0.4, 0.3, 0.25), buka);
+        if (telapak) skala = mix(vec3(1.0), skala, smoothstep(49.0, 51.5, aKulit.w));
+        p += mat3(m) * (lokal * (skala - 1.0));
+      }
+      // Luruskan jari dari telapak asli supaya garis kulit dan pangkal
+      // pergelangan tetap bersambung saat tangan dibuka lalu dilemaskan.
+      if (uBentang > 0.0 && l == ${L.lenganR} && aInfo.y == 0.0 && aKulit.w > 49.0) {
+        vec3 jariR = position - uGelang[0];
+        float ruas = smoothstep(49.0, 52.0, aKulit.w);
+        p += mat3(m) * vec3(-.08 * jariR.x * ruas, .48 * (jariR.y + 1.0), -.51 * jariR.z * ruas) * uBentang;
+      }
+      if (l == ${L.benda}) p += mat3(m) * (uCabut * aUv.y);
       vCahaya = dot(n - normal, vec3(-0.22, 0.9, 0.3)); // seberapa jauh bidang ini berputar ke arah cahaya dibanding pose konsep
       float baris = aKulit.w, sudut = abs(mod(aUv.x * ${(360 / PUTAR).toFixed(4)} + 180.0, 360.0) - 180.0); // 0 = depan, 180 = belakang
       bool luar = aInfo.y > 3.5, muka = uSelubung.x > 0.5 && l == ${L.kepala} && aInfo.y < 0.5, rambutP = uPanjang.x > 0.5 && l == ${L.kepala} && !muka; // muka = kepala di balik selubung: diam, tanpa aturan rambut
@@ -64,7 +115,8 @@ const mBentuk = ({ atlas, tinta, baris, ujungRambut, berongga, selubung }: Cetak
       if (rambutP && !helai && baris > 9.5 && baris < 23.5) { float lewat = (p.x * uYaw.x + p.z * uYaw.y) * uToleh.x - uBatas[min(int(floor(baris)) - 10, 12)]; p -= vec3(uYaw.x, 0.0, uYaw.y) * uToleh.x * max(0.0, lewat); }
       // belahan rambut di sisi jauh punya tebal: tetap membingkai jidat sampai kepala hampir menyamping
       if (rambutP && (luar || aInfo.y < 0.5) && position.x * uToleh.x > 0.0) p += vec3(uYaw.x, 0.0, uYaw.y) * uToleh.x * 0.9 * smoothstep(26.0, 34.0, uToleh.y) * smoothstep(50.0, 38.0, uToleh.y) * smoothstep(16.0, 12.0, baris) * smoothstep(4.0, 8.0, baris) * smoothstep(26.0, 42.0, sudut) * smoothstep(115.0, 85.0, sudut);
-      vJauh = 0.0;
+      vJauh = 0.0; vKepal = vec3(0.0);
+      if (uPegang.x > 0.0 && l == ${L.lenganR} && aInfo.y == 1.0) { vKepal = mat3(m) * (sign(normal) * pow(abs(normal), vec3(0.75)) * vec3(${KEPALAN.join(", ")})); p.y -= vKepal.y * 0.2 * uPegang.x * (1.0 - uLentik); vKepal.y *= 1.0 - 0.2 * uPegang.x; }
       if (rambutP && (helai || baris > ${DAGU}.5)) { // rambut di bawah dagu saat menoleh: garis dagu dan leher tetap bersih
         float sisi = position.x * uToleh.x, tolehan = smoothstep(28.0, 44.0, uToleh.y) * smoothstep(112.0, 88.0, uToleh.y), geser = 0.0;
         if (sisi > 0.0) { // sisi jauh teduh dan tertahan di belakang leher, tidak menjorok ke depan dagu
@@ -78,17 +130,18 @@ const mBentuk = ({ atlas, tinta, baris, ujungRambut, berongga, selubung }: Cetak
       vec2 s = vec2(p.x * uYaw.x + p.z * uYaw.y, p.y); float d = -p.x * uYaw.y + p.z * uYaw.x;
       s.y -= d * uPitch;
       if (l >= ${L.kakiR} && l < ${L.benda}) s.y += (l == ${L.kakiR} ? uNaik.x : uNaik.y) * smoothstep(55.0, 63.0, aKulit.w); // telapak yang lebih jauh sedikit lebih tinggi di layar
-      if (l == ${L.benda}) { int b = int(aKulit.x); l = b == ${T.kepala} ? ${L.kepala} : b >= ${T.pahaR} ? ${L.kakiR} : ${L.badan}; } // kedalaman mengikuti bagian tempatnya menempel
+      if (l == ${L.benda}) { int b = int(aKulit.x); l = b == ${T.kepala} ? ${L.kepala} : b >= ${T.pahaR} && b <= ${T.telapakL} ? ${L.kakiR} : ${L.badan}; } // kedalaman mengikuti bagian tempatnya menempel
       d += muka ? 4.0 : luar ? mix(4.0, 1.0, smoothstep(${DAGU}.0, 28.0, baris)) : l == ${L.kepala} ? (uPanjang.x > 0.5 && int(aInfo.x) == ${L.kepala} ? mix(4.0, 1.0, max(smoothstep(${DAGU}.0, 28.0, baris), smoothstep(60.0, 90.0, sudut))) : 4.0) : l == ${L.pinggul} ? -1.6 : l > ${L.pinggul} ? -1.0 : 0.0;
       vUv2 = aUv; vL = aInfo.x; vJenis = aInfo.y; vD = d;
       vN = vec3(n.x * uYaw.x + n.z * uYaw.y, n.y, -n.x * uYaw.y + n.z * uYaw.x);
-      gl_Position = vec4(vec2(s.x + ${OX}, s.y + ${H - OY}.0) / vec2(${W}.0, ${H}.0) * 2.0 - 1.0, -d / 80.0, 1.0);
+      gl_Position = vec4(vec2(s.x + ${lebar/2}, s.y + ${H - OY}.0) / vec2(${lebar}.0, ${H}.0) * 2.0 - 1.0, -d / 80.0, 1.0);
       float tg = int(aInfo.x) == ${L.lenganR} ? uTangan.x : uTangan.y;
       if (vJenis > 0.5 && vJenis < 2.5 && tg < vJenis - 0.5) gl_Position = vec4(3.0, 3.0, 3.0, 1.0);
+      if (jari && uLentik <= 0.0) gl_Position = vec4(3.0, 3.0, 3.0, 1.0);
     }`,
   fragmentShader: /* glsl */ `
     precision highp float;
-    uniform sampler2D uAtlas; uniform vec2 uTangan; uniform vec2 uRona; uniform float uPolos, uGeser, uSisi, uTeduh[${TABEL}], uTerang[${TABEL}]; uniform vec4 uSiku, uLutut, uBaris; uniform vec2 uPanjang, uToleh; uniform vec3 uSelubung; in float vCahaya;
+    uniform sampler2D uAtlas; uniform vec2 uTangan; uniform vec2 uRona; uniform float uPolos, uGeser, uSisi, uPola[50], uTeduh[${TABEL}], uTerang[${TABEL}]; uniform vec4 uSiku, uLutut, uBaris; uniform vec2 uPanjang, uToleh; uniform vec3 uSelubung, uPegang; in float vCahaya; in vec3 vKepal;
     in vec2 vUv2; in vec3 vN; in float vD; flat in float vJauh; flat in float vL, vJenis; flat in vec3 vBenda;
     layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
     void main(){
@@ -161,16 +214,22 @@ const mBentuk = ({ atlas, tinta, baris, ujungRambut, berongga, selubung }: Cetak
         float t = dot(n, normalize(vec3(-0.5, 0.62, 0.6))); int b = int(vUv2.x + 0.5);
         h = float(b); if (t > 0.9) h = uTerang[b]; else if (t < -0.25) h = uTeduh[int(uTeduh[b])]; else if (t < 0.28) h = uTeduh[b];
         if (vJauh > 0.5) h = uTeduh[int(h)];
-        sambung = vBenda.z;
+        // Garis kulit memisahkan jari yang terangkat dari leher dan dada.
+        sambung = vL == ${L.lenganR}.0 || vL == ${L.lenganL}.0 ? ${K("g")} / 255.0 : vBenda.z;
       } else {
         float t = dot(n, normalize(vec3(-0.5 , 0.62, 0.6)));
         h = t > 0.12 ? ${K("s")} : t > -0.35 ? ${K("S")} : ${K("r")};
+        if (uPegang.x > 0.5 && vL == ${L.lenganR}.0) { // kepalan yang memegang benda: polanya digambar di data dan menempel di kepalan, termasuk garis tepinya
+          float x = vKepal.x * uPegang.y + vKepal.z * uPegang.z, z = vKepal.z * uPegang.y - vKepal.x * uPegang.z;
+          int kol = z > 1.0 ? 2 + int(clamp(floor(x + 3.0), 0.0, 5.0)) : x > 0.0 ? (z > -1.0 ? 8 : 9) : (z > -1.0 ? 1 : 0);
+          h = uPola[int(clamp(floor(2.5 - vKepal.y), 0.0, 4.0)) * 10 + kol]; sambung = h / 255.0;
+        }
       }
       o0 = vec4(h / 255.0, (vL + 1.0) / 255.0, sambung, 1.0);
       o1 = vec4(n.x, n.y, vD, 1.0 + vBenda.x);
     }`,
 });
-const mPilih = () => new THREE.ShaderMaterial({
+export const mPilih = () => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { a: { value: null }, b: { value: null } }, vertexShader: layarV,
   fragmentShader: /* glsl */ `
     precision highp float; uniform sampler2D a, b; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
@@ -187,9 +246,9 @@ const mPilih = () => new THREE.ShaderMaterial({
 });
 const mTinta = ({ tinta, ujungRambut, selubung }: Cetakan, polos: boolean, terusan: boolean) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
-  uniforms: { a: { value: null }, b: { value: null }, cap: { value: null }, pal: { value: tinta.warna.map((w) => new THREE.Vector3(...w.map(lin))) }, tepi: { value: tinta.tepi }, uTeduh: { value: tinta.teduh }, uPolos: { value: polos ? 1 : 0 }, uTerusan: { value: polos || terusan ? 1 : 0 }, uHelai: { value: ujungRambut > DAGU ? 1 : 0 }, uMukaUtuh: { value: selubung ? 1 : 0 } }, vertexShader: layarV,
+  uniforms: { a: { value: null }, b: { value: null }, cap: { value: null }, pal: { value: tinta.warna.map((w) => new THREE.Vector3(...w.map(lin))) }, tepi: { value: tinta.tepi }, uTeduh: { value: tinta.teduh }, uPolos: { value: polos ? 1 : 0 }, uTerusan: { value: polos || terusan ? 1 : 0 }, uHelai: { value: ujungRambut > DAGU ? 1 : 0 }, uMukaUtuh: { value: selubung ? 1 : 0 }, uPegang: { value: 0 } }, vertexShader: layarV,
   fragmentShader: /* glsl */ `
-    precision highp float; uniform sampler2D a, b, cap; uniform vec3 pal[${TABEL * GRUP.length}]; uniform float tepi[${TABEL}], uTeduh[${TABEL}], uPolos, uTerusan, uHelai, uMukaUtuh;
+    precision highp float; uniform sampler2D a, b, cap; uniform vec3 pal[${TABEL * GRUP.length}]; uniform float tepi[${TABEL}], uTeduh[${TABEL}], uPolos, uTerusan, uHelai, uMukaUtuh, uPegang;
     layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
     float id(vec4 c){ return floor(c.r * 255.0 + 0.5); } float bg(vec4 c){ return floor(c.g * 255.0 + 0.5) - 1.0; }
     // urutan bila kedalaman sama: lengan, kepala, badan, kaki
@@ -236,6 +295,7 @@ const mTinta = ({ tinta, ujungRambut, selubung }: Cetakan, polos: boolean, terus
       if (garis) {
         float d = A.b < 0.99 ? floor(A.b * 255.0 + 0.5) : 0.0; // warna garis yang memang digambar di titik ini
         h = d > 0.5 ? d : tepi[int(id(A))];
+        if (uPegang > 0.5 && kosong && l == ${L.lenganR}.0 && h > ${kode("s") - 0.5} && h < ${kode("R") - 0.5}) h = ${K("R")}; // kepalan berpola tetap bergaris kulit terhadap latar
         if (d < 0.5 && h == ${K("u")} && (kaki || kosong)) h = kaki ? ${K("P")} : ${K("k")};
       }
       else if (dalam) h = uTeduh[int(h)];
@@ -288,53 +348,86 @@ export class Tokoh {
   private bentuk: THREE.ShaderMaterial; private pilih = mPilih(); private tinta: THREE.ShaderMaterial;
   private adegan = new THREE.Scene(); private penuh = new THREE.Scene(); private bidang: THREE.Mesh;
   private kam = new THREE.Camera();
-  private cap = new Uint8Array(W * H); private capT: THREE.DataTexture;
+  private cap: Uint8Array; private capT: THREE.DataTexture;
   private lama?: Sikap; private kini?: Sikap; private klip = ""; private pudar = 1; private umur = 0; private bobot = 0;
+  private jarik?: Jarik;
+  private sampur?: Sampur;
+  private sikap: ReturnType<typeof siapkanSikap>;
   private pegas: Record<"kain" | "rambut" | "mansetR" | "mansetL", Pegas>;
   constructor(private r: THREE.WebGLRenderer, private karakter: Karakter) {
     this.cetakan = cetak(karakter); this.sendi = siapkan(this.cetakan.sendi); this.capWajah = siapkanCap(karakter);
-    this.bentuk = mBentuk(this.cetakan, !!karakter.kulit); this.tinta = mTinta(this.cetakan, !!karakter.kulit, !!karakter.terusan);
+    // Sisakan ruang untuk kelim yang terlempar ke samping. Titik pijak,
+    // ukuran piksel, dan luas tekstur tokoh lain tetap sama.
+    const lebar = karakter.sampur ? W + 44 : W;
+    this.cap = new Uint8Array(lebar * H);
+    this.bentuk = mBentuk(this.cetakan, !!karakter.kulit, lebar); this.tinta = mTinta(this.cetakan, !!karakter.kulit, !!karakter.terusan);
+    if (this.sendi.alat) {
+      const sumbu = this.sendi.gelangR.clone().sub(this.sendi.sikuR).normalize();
+      this.bentuk.uniforms.uPilin.value.set(sumbu.x, sumbu.y, sumbu.z, 0);
+      this.bentuk.uniforms.uGelang.value[0].copy(this.sendi.gelangR);
+    }
     const ay = { ...AYUN, ...karakter.ayun };
+    const g = karakter.genggam; if (g) { this.bentuk.uniforms.uPegang.value.set(0, Math.cos(karakter.sudut.badan * rad), Math.sin(karakter.sudut.badan * rad)); [...g.pola.join("")].forEach((h, i) => { this.bentuk.uniforms.uPola.value[i] = this.cetakan.tinta.kode(h); }); }
     this.pegas = { kain: new Pegas(...ay.baju), rambut: new Pegas(...ay.rambut), mansetR: new Pegas(...ay.celana), mansetL: new Pegas(...ay.celana) };
     const buat = (w: number, h: number, depth: boolean) => {
       const t = new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: depth, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false });
       t.textures[1].type = THREE.HalfFloatType; return t;
     };
-    this.g = buat(W * S, H * S, true); this.p = buat(W, H, false);
-    const akhir = () => { const t = new THREE.WebGLRenderTarget(W, H, { count: 2, depthBuffer: false, generateMipmaps: false }); t.textures[0].colorSpace = THREE.SRGBColorSpace; t.textures[0].magFilter = t.textures[0].minFilter = THREE.LinearFilter; t.textures[1].magFilter = t.textures[1].minFilter = THREE.NearestFilter; return t; };
+    this.g = buat(lebar * S, H * S, true); this.p = buat(lebar, H, false);
+    const akhir = () => { const t = new THREE.WebGLRenderTarget(lebar, H, { count: 2, depthBuffer: false, generateMipmaps: false }); t.textures[0].colorSpace = THREE.SRGBColorSpace; t.textures[0].magFilter = t.textures[0].minFilter = THREE.LinearFilter; t.textures[1].magFilter = t.textures[1].minFilter = THREE.NearestFilter; return t; };
     this.out = akhir(); this.bay = akhir();
-    const m = new THREE.Mesh(this.cetakan.geo, this.bentuk);
+    this.sikap = siapkanSikap(karakter);
+    if (karakter.jarik) this.jarik = new Jarik(this.cetakan.geo);
+    const m = new THREE.Mesh(this.jarik?.geo ?? this.cetakan.geo, this.bentuk);
     m.frustumCulled = false; this.adegan.add(m);
+    if (karakter.sampur) {
+      this.sampur = new Sampur(karakter.sampur, this.cetakan.tinta);
+      const kain = new THREE.Mesh(this.sampur.geo, this.bentuk);
+      kain.frustumCulled = false; this.adegan.add(kain);
+    }
     this.bidang = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), this.pilih);
     this.bidang.frustumCulled = false; this.penuh.add(this.bidang);
-    this.capT = new THREE.DataTexture(this.cap, W, H, THREE.RedFormat); this.capT.magFilter = this.capT.minFilter = THREE.NearestFilter; this.capT.unpackAlignment = 1; this.capT.needsUpdate = true;
+    this.capT = new THREE.DataTexture(this.cap, lebar, H, THREE.RedFormat); this.capT.magFilter = this.capT.minFilter = THREE.NearestFilter; this.capT.unpackAlignment = 1; this.capT.needsUpdate = true;
     this.pilih.uniforms.a.value = this.g.textures[0]; this.pilih.uniforms.b.value = this.g.textures[1];
     this.tinta.uniforms.a.value = this.p.textures[0]; this.tinta.uniforms.b.value = this.p.textures[1]; this.tinta.uniforms.cap.value = this.capT;
-    this.meta = { w: W, h: H, ox: OX, oy: OY, cols: 1, dirs: 1, ppu: PPU, anims: Object.fromEntries(Object.entries(KLIP).map(([n, k]) => [n, { start: 0, count: k.count, fps: k.fps, loop: k.loop }])) };
+    this.meta = { w: lebar, h: H, ox: lebar/2, oy: OY, cols: 1, dirs: 1, ppu: PPU, anims: Object.fromEntries(Object.entries(KLIP).map(([n, asli]) => [n, KLIP[karakter.gerak?.[n] ?? ""] ?? asli] as const).map(([n, k]) => [n, { start: 0, count: k.count, fps: k.fps, loop: k.loop }])) };
   }
   get color() { return this.out.textures[0]; }
   get aux() { return this.out.textures[1]; }
   get bayangan() { return this.bay.textures[0]; }
   /** tentukan pose; ganti klip = dilebur 0,3 detik dengan kaki melangkah. `t` 0..1 di dalam klip. */
-  pose(klip: string, t: number, dt: number, kedip = false) {
+  pose(klip: string, t: number, dt: number, kedip = false, pos?: THREE.Vector3, hadap?: number) {
+    klip = this.karakter.gerak?.[klip] ?? klip;
     if (klip !== this.klip) { this.lama = this.kini; this.klip = klip; this.pudar = this.lama ? 0 : 1; }
     const diam = dt >= 0.5; // lompatan waktu (uji, tab tertidur): tanpa ayunan sisa
     this.pudar = Math.min(1, this.pudar + dt / 0.3); this.umur = diam ? 0 : this.umur + dt;
     this.bobot += ((HIDUP[klip] ?? 0) - this.bobot) * Math.min(1, dt * 5);
-    const s = KLIP[klip].f(t), p = hidup(s.p, this.umur, this.bobot);
+    const s = this.sikap(klip, t, this.umur);
+    const p = hidup(s.p, this.umur, this.bobot);
     this.kini = { p: this.lama && this.pudar < 1 ? pindah(this.lama.p, p, this.pudar) : p, r: kedip && s.r.mata === "buka" ? { ...s.r, mata: "tutup" } : s.r };
-    this.kain(dt);
+    this.kain(dt, pos, hadap);
   }
   /** kain, rambut, dan ujung celana menyusul rangka; dipanggil sekali per frame. */
-  private kain(dt: number) {
+  private kain(dt: number, pos?: THREE.Vector3, hadap?: number) {
     const B = rangka(this.kini!.p, this.sendi), [, dahi, ujung] = this.cetakan.baris, t = (b: number, x: number, r: number, z = 0) => new THREE.Vector3(x, ALAS - r, z).applyMatrix4(B[b]), u = this.bentuk.uniforms, P = this.pegas;
+    this.jarik?.langkah(this.sendi, B);
+    u.uBentang.value = this.kini!.p.bentang;
+    u.uAmbil.value = this.kini!.p.ambil;
+    u.uPilin.value.w = tekukan.pilin;
+    u.uLentik.value = this.kini!.p.lentik;
+    const cabut = this.karakter.genggam?.cabut;
+    if (cabut) u.uCabut.value.fromArray(cabut).multiplyScalar(this.kini!.p.tarik);
+    const angin = this.klip === "lari" ? 490 : this.klip === "jelajah" ? 270 : this.klip === "walk" ? 145 : 0;
+    this.sampur?.langkah(dt, this.sendi, B, angin, pos, hadap);
     P.kain.langkah(t(T.dada, 0, ujung - 1), dt); P.rambut.langkah(t(T.kepala, 0, dahi), dt); P.mansetR.langkah(t(T.betisR, 0, 73), dt); P.mansetL.langkah(t(T.betisL, 0, 73), dt);
     // saat badan condong, ujung jaket tetap menggantung ke bawah
     const turun = new THREE.Vector3(0, -1, 0).transformDirection(B[T.dada]);
     u.uKain.value.copy(P.kain.beda).add(new THREE.Vector3(-turun.x, 0, -turun.z).multiplyScalar(this.karakter.kulit || this.karakter.terusan ? 0 : 4)).clampLength(0, 2.6);
+    // Tas dan ujung sweter memakai bobot kain yang sama. Bagian tali di bahu tetap diam.
+    u.uKain.value.y += this.kini!.p.sandang;
     u.uRambut.value.copy(P.rambut.beda); u.uManset.value[0].copy(P.mansetR.beda); u.uManset.value[1].copy(P.mansetL.beda);
     const k = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a))), { siku, lengan, lutut, paha } = tekukan;
-    u.uSiku.value.set(k(siku[0], 8, 95), k(siku[1], 8, 95), k(lengan[0], 15, 110), k(lengan[1], 15, 110)); u.uLutut.value.set(k(lutut[0], 8, 90), k(lutut[1], 8, 90), k(paha[0], 12, 70), k(paha[1], 12, 70));
+    u.uPegang.value.x = this.tinta.uniforms.uPegang.value = this.kini!.p.pegang; u.uSiku.value.set(k(siku[0], 8, 95) * (1 - 0.72 * this.kini!.p.pegang), k(siku[1], 8, 95), k(lengan[0], 15, 110), k(lengan[1], 15, 110)); u.uLutut.value.set(k(lutut[0], 8, 90), k(lutut[1], 8, 90), k(paha[0], 12, 70), k(paha[1], 12, 70));
   }
   render(yaw: number, pitch: number, cahaya?: number) {
     if (!this.kini) return;
@@ -395,7 +488,7 @@ export class Tokoh {
     {
       const o = new THREE.Vector3(0, C.tinggiMata - 0.5, 0).applyMatrix4(kepala), n = new THREE.Vector3(0, C.tinggiMata, 8.5).applyMatrix4(kepala), px = o.x * c + o.z * s, P = C.sepasang, dyMuka = -Math.round(n.y - (-n.x * s + n.z * c) * Math.sin(pitch) - C.tinggiMata), dyMata = P ? Math.floor(8.5 * Math.cos(h) * Math.sin(pitch) + 0.35) - Math.round(n.y - C.tinggiMata) : dyMuka; // sepasang: menoleh saja tidak menaikkan atau menurunkan mata
       // kolom kiri kotak bila wajah menghadap kanan; hadap kiri dicerminkan terhadap sumbu kepala
-      const taruh = (x0: number, isi: Cap, ok = (_: number) => true, atas = 0, dy = dyMata) => { const k = Math.round(x0 + CX) - CX; for (const [b, i, t] of isi) { if (!ok(i)) continue; const x = balik ? -(k + i) - 1 : k + i, X = Math.round(x + Math.round(px) + CX) + 20, Y = 24 + b + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) this.cap[Y * W + X] = kode(t) + atas; } };
+      const taruh = (x0: number, isi: Cap, ok = (_: number) => true, atas = 0, dy = dyMata) => { const k = Math.round(x0 + CX) - CX; for (const [b, i, t] of isi) { if (!ok(i)) continue; const x = balik ? -(k + i) - 1 : k + i, X = Math.round(x + Math.round(px) + CX) + 20 + (this.meta.w-W)/2, Y = 24 + b + dy; if (X >= 0 && Y >= 0 && X < this.meta.w && Y < H) this.cap[Y * this.meta.w + X] = kode(t) + atas; } };
       if (C.telinga && (kulit || hd > BUKA_SISI)) for (const sd of [-1, 1]) {
         const k = sd * (sudutTelinga + geser) * rad + h, q = Math.cos(k) > 0.6 && hd > 40 ? C.telinga.samping : C.telinga.serong;
         if (Math.cos(k) > (kulit && hd > 90 ? 0.64 : 0.12)) taruh(9.3 * Math.sin(k) - q.lebar / 2, sd < 0 ? q.isi : q.balik, undefined, 64);
@@ -428,6 +521,6 @@ export class Tokoh {
     this.capT.needsUpdate = true;
   }
   /** hanya untuk uji: isi piksel hasil render (baris atas dulu). */
-  baca() { const d = new Uint8Array(W * H * 4); this.r.readRenderTargetPixels(this.out, 0, 0, W, H, d); const o = new Uint8Array(d.length); for (let y = 0; y < H; y++) o.set(d.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); return o; }
-  buang() { for (const t of [this.g, this.p, this.out, this.bay]) t.dispose(); this.capT.dispose(); this.bentuk.dispose(); this.pilih.dispose(); this.tinta.dispose(); }
+  baca() { const { w: W } = this.meta, d = new Uint8Array(W * H * 4); this.r.readRenderTargetPixels(this.out, 0, 0, W, H, d); const o = new Uint8Array(d.length); for (let y = 0; y < H; y++) o.set(d.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); return o; }
+  buang() { this.jarik?.geo.dispose(); this.sampur?.geo.dispose(); for (const t of [this.g, this.p, this.out, this.bay]) t.dispose(); this.capT.dispose(); this.bentuk.dispose(); this.pilih.dispose(); this.tinta.dispose(); }
 }

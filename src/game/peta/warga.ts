@@ -16,7 +16,7 @@ export const WARGA: Warga[] = [
   { id: "laras", x: 5.2, z: -5.75, hadap: 2.7, kata: { awal: ["Ukiran di tembok ini cerita badak yang tidur seribu tahun.", "Halaman terakhirnya patah. Mungkin kamu yang melanjutkan."], win: ["Berarti ujung ceritanya begini. Biar kucatat."], lose: ["Di ukirannya, penantang pertama juga kalah. Lalu dia kembali."] } },
   { id: "banyu", x: 9.6, z: 3.55, hadap: Math.PI, kata: { awal: ["Ssst. Ikannya baru mendekat.", "Tunggu riaknya melebar, baru tarik. Menangkis juga begitu."], win: ["Riaknya sampai ke sini. Duel yang bagus."], lose: ["Ikan besar jarang dapat di tarikan pertama."] } },
   { id: "sekar", x: 13.4, z: 5.9, hadap: -0.6, rute: [[13.4, 5.9, 6], [10.4, 7.0, 4], [8.6, 8.4, 5], [10.4, 7.0, 2]], kata: { awal: ["Jalannya di pinggir, ya. Bunganya baru tumbuh.", "Lumut di gerbang itu obat luka. Ambil kalau sempat."], win: ["Kamu bawa lumutnya? Tidak apa-apa. Selamat, ya."], lose: ["Sini, lukanya kubalut dulu."] } },
-  { id: "kenanga", x: 6.9, z: -0.95, hadap: 0.1, gerak: "win", kata: { awal: ["Satu, dua, tiga, tahan. Hitungan keempat selalu paling berat.", "Ki Arga juga berhitung. Dengarkan tongkatnya."], win: ["Penutup yang indah. Aku tepuk tangan dari sini."], lose: ["Langkahmu bagus. Hitungannya yang terburu-buru."] } },
+  { id: "kenanga", x: 6.9, z: -0.95, hadap: 0.1, gerak: "win", kata: { awal: ["Satu, dua, tiga, tahan. Hitungan keempat selalu paling berat.", "Ki Arga juga berhitung. Dengarkan hentakan kakinya."], win: ["Penutup yang indah. Aku tepuk tangan dari sini."], lose: ["Langkahmu bagus. Hitungannya yang terburu-buru."] } },
   { id: "bima", x: 10.7, z: -3.9, hadap: -0.7, gerak: "brace", kata: { awal: ["Hmph. Tangganya licin.", "Pukul yang keras. Itu saja."], win: ["Hmph. Lumayan."], lose: ["Bangun. Lagi."] } },
   { id: "raka", x: 4.7, z: -8.7, hadap: 0.6, gerak: "lose", kata: { awal: ["Jangan ke sana kalau belum siap. Aku baru saja kalah.", "Badaknya tidak capek-capek. Simpan tenagamu buat pamungkas."], win: ["Serius? Kamu menang? Ajari aku!"], lose: ["Kan sudah kubilang. Sini, kalah bareng."] } },
 ];
@@ -27,4 +27,19 @@ export const KI_ARGA = {
   nanti: "Gunung tidak pernah terburu-buru. Aku menunggu di sini.",
   win: ["Batu itu sudah lama tidak tidur senyenyak ini.", "Gerbangnya terbuka untukmu. Mau mengujinya sekali lagi?"],
   lose: ["Kakimu masih gemetar, tapi kamu kembali. Itu yang jarang.", "Mau coba lagi?"],
+};
+/** PEMBUKA: portal, jatuh, dan kenapa pemain harus menemui Ki Arga. */
+export const PEMBUKA = {
+  narasi: ["Gerbang di Gunung Arga sudah tidur seribu tahun.", "Pagi ini ia terbangun, dan memanggil sebuah nama.", "Namamu."],
+  /** kata pertama setelah mendarat, menurut trainer yang dipilih. */
+  aduh: {
+    damar: "Aduh... tadi aku masih di jalur pendakian.", gani: "Aduh. Kunci pasku mana? Eh, ini di mana?", jingga: "Aduh... suratnya masih utuh. Akunya yang tidak.", laras: "Aduh... halaman yang kubaca tadi menyala, lalu gelap.",
+    wira: "Satu, dua... Tunggu. Di mana rombonganku?",
+    raka: "Aduh... yang jatuh aku, kan? Bukan langitnya?", sekar: "Aduh... untung jatuh di rumput. Maaf ya, rumput.", banyu: "Aduh... aku yang memancing, kok aku yang ketarik?", kenanga: "Aduh... pendaratan yang buruk. Semoga tidak ada yang lihat.", bima: "Hmph. Tanahnya keras.",
+  } as Record<string, string>,
+  panggil: "Ada yang menyebut namaku, lalu tanahnya hilang.",
+  tuan: {
+    damar: ["Hei! Kamu tidak apa-apa? Kamu barusan jatuh dari langit!", "Itu pintu gaib. Kakekku pernah cerita, tapi aku belum pernah lihat.", "Asalnya dari gerbang candi di atas sana. Jalan pulangmu juga lewat situ.", "Penjaganya Ki Arga. Temui dia, biar dia yang menilai kamu siap atau belum.", "Monstermu ikut jatuh, tuh. Ajak dia, kalian bakal saling butuh."],
+    gani: ["Woi! Masih utuh? Bunyi jatuhmu lebih keras dari gerobakku!", "Itu pintu gaib. Setahuku mesinnya sudah mati seribu tahun.", "Sumbernya gerbang candi di atas sana. Kalau mau pulang, ya lewat situ.", "Yang jaga Ki Arga. Temui dia, dia yang tahu cara membukanya.", "Monstermu ikut jatuh, tuh. Untung empuk. Jalan sana, berdua."],
+  } as Record<string, string[]>,
 };
