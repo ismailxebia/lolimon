@@ -4,7 +4,7 @@ export type Side = "player" | "enemy";
 export interface Move {
   id: string;
   name: string;
-  el: "Bara" | "Surya" | "Batu" | "Bumi" | "Tinta" | "Aksara" | "Angin" | "Magma";
+  el: "Bara" | "Surya" | "Batu" | "Bumi" | "Tinta" | "Aksara" | "Angin" | "Magma" | "Embun";
   power: number;
   /** Bila ada, jurus menghabiskan semua cap pos untuk tambahan daya per cap. */
   perCap?: number;
@@ -16,7 +16,7 @@ export interface Move {
 }
 /** warna, suara, dan ukuran tubuh: dipakai semua adegan bersama (panggil, tangkis, tumbang). */
 export interface Gaya {
-  inti: string; panas: string; pal: "api" | "batu" | "tinta" | "angin" | "magma";
+  inti: string; panas: string; pal: "api" | "batu" | "tinta" | "angin" | "magma" | "embun";
   rim: [number, number, number];
   suara: string;
   /** beterbangan kertas lontar saat muncul. */
@@ -76,6 +76,17 @@ export const MONSTERS: Record<string, Monster> = {
       { id: "kaldera", name: "Rahang Kaldera", el: "Magma", power: 140, energy: -100, tag: "Pamungkas", desc: "Tekan berulang untuk memanggil inti kawah. Tekan tepat saat taring mengatup.", shout: "Sarpana! RAHANG KALDERA!" },
     ],
   },
+  beluhima: {
+    name: "Beluhima", title: "Beluk Embun Upas", lv: 24, hp: 246, el: "Embun",
+    panggil: "Beluhima, turunkan embunmu!", tumbang: "Beluhima buyar jadi kabut. Coba bekukan tenaga lawan lebih dulu.",
+    gaya: { inti: "#5fd2f2", panas: "#dffaff", pal: "embun", rim: [0.4, 0.86, 1], suara: "beluhima", tubuh: { near: 0.62, blob: 1.7, height: 2.5, glow: 1.15 } },
+    moves: [
+      { id: "sambar", name: "Sambar Senyap", el: "Embun", power: 45, energy: 30, desc: "Lenyap di kegelapan, lalu menyambar dua kali. Tekan di tiap sambaran.", shout: "Tanpa suara. Sambar Senyap!" },
+      { id: "senandung", name: "Senandung Beku", el: "Embun", power: 70, energy: -30, desc: "Enam lengkingan berirama. Tekan mengikuti suaranya.", shout: "Nyanyikan dinginnya, Senandung Beku!" },
+      { id: "tatap", name: "Tatapan Upas", el: "Embun", power: 0, energy: 25, tag: "Tenaga lawan turun", desc: "Tahan dan lepas saat emas. Tenaga lawan turun hingga 45.", shout: "Tatap matanya. Jangan berkedip." },
+      { id: "badai", name: "Mahkota Upas", el: "Embun", power: 140, energy: -100, tag: "Pamungkas", desc: "Tekan berulang untuk menumbuhkan tombak es, lalu tekan tepat saat ia menukik.", shout: "Bekukan langitnya! MAHKOTA UPAS!" },
+    ],
+  },
   badawatu: {
     name: "Badawatu", title: "Penjaga Candi", lv: 26, hp: 380, el: "Batu",
     panggil: "Bangun, Badawatu!", tumbang: "",
@@ -108,6 +119,7 @@ export const TRAINERS: Record<string, TrainerInfo> = {
   gani: { name: "Gani", role: "Montir keliling", bio: "Percaya semua yang macet bisa dibetulkan. Termasuk jalan yang dijaga badak batu.", open: "Badak batu, ya? Sini, kucari dulu bautnya di mana.", win: "Beres. Tinggal dilap sedikit.", lose: "Sebentar... kayaknya ada yang kupasang terbalik.", poke: ["Dengar bunyinya dulu. Kalau seret, tunggu.", "Kencangkan, baru hantam."] },
   laras: { monster: "merakara", name: "Laras", role: "Peneliti candi", bio: "Sudah membaca semua buku tentang gunung ini. Tidak satu pun menyebut badak batu.", open: "Menurut naskahnya, candinya persis di belakang badak itu, Ki.", win: "Kucatat: badak batu, ternyata bisa dibaca.", lose: "Halaman yang ini... tidak usah ditulis.", poke: ["Sebentar, kucatat dulu.", "Merakara sudah hafal semua naskah di candi ini. Aku belum."] },
   wira: { name: "Wira", role: "Pengawal kafilah", bio: "Selalu berjalan paling belakang. Ia menghitung langkah sampai semua orang tiba di rumah.", open: "Rombonganku masih di seberang, Ki. Aku harus menjemput mereka.", win: "Jalannya aman. Ayo, kita jemput yang lain.", lose: "Aku masih bisa berdiri. Beri aku sebentar.", poke: ["Dengar gesekan batunya? Dia mau menerjang.", "Singabara, tunggu aba-abaku."] },
+  surya: { name: "Raden Surya", role: "Putra mahkota", bio: "Ia meninggalkan keraton untuk mencari tahu kenapa mata air desanya mengering.", open: "Izinkan aku memeriksa hulu sungai, Ki. Sawah di bawah sudah retak.", win: "Terima kasih, Ki. Sekarang, tunjukkan jalan ke mata air itu.", lose: "Aku terlalu terburu-buru. Boleh aku berguru padamu, Ki?", poke: ["Singabara, ikuti gerak tanganku.", "Tunggu sampai ia mengangkat kaki depannya."] },
   raka: { name: "Raka", role: "Penjinak muda", bio: "Nekat, cepat panas, dan belum pernah mundur dari duel.", open: "Gunung setinggi apa pun tetap bisa dibakar dari puncaknya.", win: "Hah! Kubilang juga apa!", lose: "Sial... kita latihan lagi besok.", poke: ["Fokus. Lihat gerak bahunya.", "Kapan pun kau siap!"] },
   sekar: { name: "Sekar", role: "Peramu tanaman", bio: "Tenang di luar, tapi tak pernah lupa siapa yang menginjak kebunnya.", open: "Permisi, Ki. Aku cuma butuh lumut dari puncak. Dan jalan lewat.", win: "Nah, sekarang boleh aku ambil lumutnya?", lose: "Aku... salah menakar.", poke: ["Napasmu diatur dulu.", "Hati-hati, lantainya licin."] },
   banyu: { name: "Banyu", role: "Anak nelayan", bio: "Membaca lawan seperti membaca ombak.", open: "Ombak besar saja kulewati, masa batu tidak?", win: "Laut mengajariku sabar. Dan memukul balik.", lose: "Ombaknya kegedean kali ini.", poke: ["Tunggu arusnya balik...", "Sekarang airnya tenang."] },
@@ -115,7 +127,7 @@ export const TRAINERS: Record<string, TrainerInfo> = {
   bima: { name: "Bima", role: "Jawara kampung", bio: "Bicara sedikit, pukul banyak.", open: "Minggir, atau kupindahkan.", win: "Selesai.", lose: "Hmph. Kau kuat, Ki.", poke: ["Hmph.", "Pukul yang keras."] },
   kiarga: { name: "Ki Arga", role: "Penjaga gunung", bio: "", open: "Banyak yang datang menantang gunung ini. Tak satu pun pulang sebagai pemenang.", win: "Gunung tidak pernah terburu-buru.", lose: "Heh... akhirnya ada yang pantas lewat.", poke: ["Ragu, Nak?", "Batu tidak punya rasa takut."] },
 };
-export const PICK = ["damar", "jingga", "gani", "laras", "raka", "sekar", "banyu", "kenanga", "bima", "wira"];
+export const PICK = ["damar", "jingga", "gani", "laras", "raka", "sekar", "banyu", "kenanga", "bima", "wira", "surya"];
 /** urutan kolom di lembar potret; sama dengan FACES di tools/sprites/portraits.ts. */
 export const MOODS = ["biasa", "bicara", "kedip", "serius", "teriak", "senang", "sedih"] as const;
 export type Mood = (typeof MOODS)[number];

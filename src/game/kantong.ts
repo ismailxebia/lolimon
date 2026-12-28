@@ -22,11 +22,11 @@ export function aturKantong(store: Store, ubah: Partial<Kantong>) {
 }
 
 const PENGHUNI: Record<Zona, { isi: [string, number][]; lv: [number, number] }> = {
-  timur: { isi: [["layangga", 44], ["merakara", 36], ["singabara", 20]], lv: [3, 6] },
+  timur: { isi: [["layangga", 38], ["merakara", 30], ["beluhima", 16], ["singabara", 16]], lv: [3, 6] },
   kali: { isi: [["merakara", 38], ["sarpana", 32], ["layangga", 30]], lv: [5, 9] },
-  dalam: { isi: [["singabara", 40], ["sarpana", 34], ["badawatu", 26]], lv: [8, 13] },
+  dalam: { isi: [["singabara", 32], ["sarpana", 27], ["beluhima", 21], ["badawatu", 20]], lv: [8, 13] },
 };
-const LANGKA: Record<string, 1 | 2 | 3> = { layangga: 1, merakara: 1, singabara: 2, sarpana: 2, badawatu: 3 };
+const LANGKA: Record<string, 1 | 2 | 3> = { layangga: 1, merakara: 1, singabara: 2, sarpana: 2, beluhima: 2, badawatu: 3 };
 /** siapa yang muncul. `istimewa` = dari rumput yang bergoyang sendiri: lebih kuat dan lebih sering yang langka. */
 export function undi(zona: Zona, istimewa: boolean, acak = Math.random): Liar {
   const z = PENGHUNI[zona], bobot = z.isi.map(([id, b]): [string, number] => [id, istimewa ? b * LANGKA[id] ** 1.4 : b]); let r = acak() * bobot.reduce((a, [, b]) => a + b, 0), id = bobot[0][0]; for (const [i, b] of bobot) { id = i; if ((r -= b) <= 0) break; }

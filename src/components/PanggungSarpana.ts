@@ -1,11 +1,14 @@
+/** urat lava pada alas diganti es untuk monster embun. */
+const ES: Record<string,string> = { "#ffe17a":"#e6fbff", "#ff6a1a":"#5fd2f2", "#aa4430":"#3a6b98", "#ffbb41":"#c4f2ff", "#dc4c18":"#3f97cc" };
+
 /** Studio isometrik, dengan alas basal beruas. Digambar sekali pada kisi piksel sprite. */
-export function panggung(w:number, h:number, dasar:number) {
+export function panggung(w:number, h:number, dasar:number, es=false) {
   const c=document.createElement("canvas");
   c.width=w; c.height=h;
   const x=c.getContext("2d")!;
   const tengah=Math.floor(w/2);
   function blok(a:number,b:number,l:number,t:number,warna:string) {
-    x.fillStyle=warna;
+    x.fillStyle=(es && ES[warna]) || warna;
     x.fillRect(Math.round(a),Math.round(b),l,t);
   }
   const gr=x.createRadialGradient(tengah,dasar-52,24,tengah,dasar-52,Math.max(170,w*0.54));

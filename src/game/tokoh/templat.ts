@@ -179,6 +179,10 @@ export interface Karakter {
   idleKhas?: import("./gerak").KunciIdle[];
   /** ayunan kain dan rambut bila berbeda dari biasanya. */
   ayun?: Partial<Record<"baju" | "rambut" | "celana", Ayunan>>;
+  /** Tambahan ruang transparan di tiap sisi untuk pose yang menjangkau keluar. */
+  ruangSamping?: number;
+  /** Ruang ayun pergelangan ke belakang di dekat sabuk, dalam piksel. */
+  batasAyun?: { kanan: number; kiri: number };
   /** potongan 3D: gumpal rambut dan aksesoris. */
   tempel?: Tempelan[];
   /** Selendang tersampir di kedua lengan bawah, masuk ke kedua telapak. */

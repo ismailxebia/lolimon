@@ -1,10 +1,22 @@
 import * as THREE from "three";
-import { BlendFunction, BloomEffect, DepthOfFieldEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, CopyPass, type Pass } from "postprocessing";
+import { BlendFunction, BloomEffect, DepthOfFieldEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, CopyPass, Pass } from "postprocessing";
 import { KacaPass } from "./kaca";
+import { HP, hemat } from "./mutu";
 
+/** HP: penghalus tepi satu lintasan (FXAA), menggantikan empat contoh per titik. Hanya tepi berkontras tinggi yang dilembutkan; corak piksel tokoh dan batu dibiarkan tajam. */
+const HALUS = /* glsl */ `
+vec3 amb(vec2 p){ return texture2D(inputBuffer, p).rgb; }
+float tr(vec3 c){ float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
+vec3 halus(vec2 p){
+  vec2 t = texelSize; vec3 m = amb(p); float M = tr(m), a = tr(amb(p + vec2(-t.x, -t.y))), b = tr(amb(p + vec2(t.x, -t.y))), c = tr(amb(p + vec2(-t.x, t.y))), d = tr(amb(p + t));
+  float lo = min(M, min(min(a, b), min(c, d))), hi = max(M, max(max(a, b), max(c, d))); if (hi - lo < max(0.07, hi * 0.16)) return m;
+  vec2 s = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); s = clamp(s / (min(abs(s.x), abs(s.y)) + max((a + b + c + d) * 0.03125, 0.0078)), -5.0, 5.0) * t;
+  vec3 A = 0.5 * (amb(p - s / 6.0) + amb(p + s / 6.0)), B = A * 0.5 + 0.25 * (amb(p - s * 0.5) + amb(p + s * 0.5)); float l = tr(B); return l < lo || l > hi ? A : B;
+}
+`;
 const lens = /* glsl */ `
 uniform float uBlur, uCA; uniform vec2 uCenter; uniform vec4 uShock; uniform float uAspect; uniform sampler2D uWarp; uniform float uWarpOn;
-void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+${HP ? HALUS : ""}void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   vec2 q = uv;
   if (uShock.w > 0.0) {
     vec2 d = (uv - uShock.xy) * vec2(uAspect, 1.0); float r = length(d);
@@ -22,7 +34,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
       c.r += texture2D(inputBuffer, p + dir * uCA).r; c.g += texture2D(inputBuffer, p).g; c.b += texture2D(inputBuffer, p - dir * uCA).b;
     }
     c /= 12.0;
-  } else c = vec3(texture2D(inputBuffer, q + dir * uCA).r, texture2D(inputBuffer, q).g, texture2D(inputBuffer, q - dir * uCA).b);
+  } else c = ${HP ? "uCA < 0.0015 ? halus(q) : " : ""}vec3(texture2D(inputBuffer, q + dir * uCA).r, texture2D(inputBuffer, q).g, texture2D(inputBuffer, q - dir * uCA).b);
   outputColor = vec4(c, inputColor.a);
 }`;
 class LensEffect extends Effect {
@@ -47,6 +59,26 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 class MiringEffect extends Effect {
   constructor() {
     super("MiringEffect", miring, { attributes: EffectAttribute.CONVOLUTION, uniforms: new Map<string, THREE.Uniform>([["uKuat", new THREE.Uniform(0)], ["uPusat", new THREE.Uniform(0.5)], ["uTajam", new THREE.Uniform(0.13)], ["uLuas", new THREE.Uniform(0.34)], ["uArah", new THREE.Uniform(new THREE.Vector2())]]) });
+  }
+}
+
+/** HP: tilt-shift yang sama, dikaburkan di layar separuh lalu dicampur ke gambar tajam. Bagian yang kabur memang tidak punya rincian, jadi hasilnya setara dengan seperlima biaya. */
+class MiringHemat extends Pass {
+  u = { t: { value: null as THREE.Texture | null }, uKabur: { value: null as THREE.Texture | null }, uKuat: { value: 0 }, uPusat: { value: 0.5 }, uTajam: { value: 0.13 }, uLuas: { value: 0.34 }, uArah: { value: new THREE.Vector2() } };
+  private a = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); private b = this.a.clone(); private kabur: THREE.ShaderMaterial; private campur: THREE.ShaderMaterial;
+  constructor() {
+    super("MiringHemat"); this.needsSwap = true;
+    const bahan = (isi: string) => new THREE.ShaderMaterial({ uniforms: this.u, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, vertexShader: "varying vec2 v; void main(){ v = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 1.0, 1.0); }",
+      fragmentShader: `varying vec2 v; uniform sampler2D t, uKabur; uniform float uKuat, uPusat, uTajam, uLuas; uniform vec2 uArah; float kuat(){ float d = v.y - uPusat; return smoothstep(uTajam, uTajam + uLuas, abs(d)) * uKuat * (d < 0.0 ? 1.12 : 1.0); }\nvoid main(){ ${isi} }` });
+    this.kabur = bahan("float k = kuat(); vec4 c0 = texture2D(t, v); if (k < 0.01) { gl_FragColor = min(c0, vec4(7.0)); return; } vec3 s = vec3(0.0); float w = 0.0; for (int i = -5; i <= 5; i++) { float x = float(i) / 5.0, g = exp(-x * x * 2.2); vec3 c = min(texture2D(t, v + uArah * x * k).rgb, vec3(7.0)); g *= 1.0 + dot(c, vec3(0.12)); s += c * g; w += g; } gl_FragColor = vec4(s / w, 1.0);");
+    this.campur = bahan("vec4 c = texture2D(t, v); float k = smoothstep(0.015, 0.22, kuat()); if (k > 0.0) c.rgb = mix(c.rgb, texture2D(uKabur, v).rgb, k); gl_FragColor = c;");
+  }
+  setSize(w: number, h: number) { for (const q of [this.a, this.b]) q.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
+  atur(T: { kuat: number; pusat: number; tajam: number; luas: number; jari: number }, asp: number) { const u = this.u; u.uKuat.value = T.kuat; u.uPusat.value = T.pusat; u.uTajam.value = T.tajam; u.uLuas.value = T.luas; this.jari = [T.jari / asp, T.jari]; }
+  private jari = [0, 0];
+  render(r: THREE.WebGLRenderer, masuk: THREE.WebGLRenderTarget, keluar: THREE.WebGLRenderTarget) {
+    const u = this.u, lukis = (m: THREE.ShaderMaterial, dari: THREE.Texture, ke: THREE.WebGLRenderTarget | null) => { u.t.value = dari; this.fullscreenMaterial = m; r.setRenderTarget(ke); r.render(this.scene, this.camera); };
+    u.uKabur.value = null; u.uArah.value.set(this.jari[0], 0); lukis(this.kabur, masuk.texture, this.a); u.uArah.value.set(0, this.jari[1]); lukis(this.kabur, this.a.texture, this.b); u.uKabur.value = this.b.texture; lukis(this.campur, masuk.texture, this.renderToScreen ? null : keluar);
   }
 }
 
@@ -112,6 +144,7 @@ export class Post {
   tilt = { kuat: 0, pusat: 0.5, tajam: 0.13, luas: 0.34, jari: 0.021 };
   /** rona map: bayangan, sorotan, dan cahaya sudut. Kosong = rona duel. */
   rona?: { gelap: THREE.Color; terang: THREE.Color; sinar: THREE.Vector4; bloom: number; kontras: number };
+  private miringHemat?: MiringHemat; private lintasDof: EffectPass;
   private miring = [new MiringEffect(), new MiringEffect()]; private lintasMiring: EffectPass[] = []; private simpan = new CopyPass();
   /** transisi map ke duel: gambar terakhir map jadi kaca yang dihantam sampai pecah. */
   kaca = new KacaPass(() => this.simpan.texture); private asp = 1;
@@ -119,14 +152,14 @@ export class Post {
   private rt = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType, depthBuffer: false });
 
   constructor(private renderer: THREE.WebGLRenderer, scene: THREE.Scene, private camera: THREE.PerspectiveCamera) {
-    this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
+    this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: hemat(0, 4) });
     this.composer.addPass(new RenderPass(scene, camera));
-    this.dof = new DepthOfFieldEffect(camera, { focusDistance: 15, focusRange: 9, bokehScale: 3.2, resolutionScale: 0.6 });
-    this.composer.addPass(new EffectPass(camera, this.dof));
+    this.dof = new DepthOfFieldEffect(camera, { focusDistance: 15, focusRange: 9, bokehScale: 3.2, resolutionScale: hemat(0.5, 0.6) });
+    this.lintasDof = new EffectPass(camera, this.dof); this.composer.addPass(this.lintasDof);
     this.bloom = new BloomEffect({ intensity: 0.7, luminanceThreshold: 1.0, luminanceSmoothing: 0.3, mipmapBlur: true, radius: 0.72 });
     // satu titik rusak (NaN atau tak hingga) tidak boleh menyebar lewat bloom dan menghitamkan layar: dibuang sebelum dikaburkan
     const terang = this.bloom.luminancePass.fullscreenMaterial as THREE.ShaderMaterial, asal = "vec4 texel=texture2D(inputBuffer,vUv);"; if (terang.fragmentShader.includes(asal)) { terang.fragmentShader = terang.fragmentShader.replace(asal, `${asal}if(any(equal(floatBitsToUint(texel)&uvec4(0x7f800000u),uvec4(0x7f800000u))))texel=vec4(0.0);`); terang.needsUpdate = true; }
-    for (const m of this.miring) { const p = new EffectPass(camera, m); p.enabled = false; this.lintasMiring.push(p); this.composer.addPass(p); }
+    if (HP) { this.miringHemat = new MiringHemat(); this.miringHemat.enabled = false; this.composer.addPass(this.miringHemat); } else for (const m of this.miring) { const p = new EffectPass(camera, m); p.enabled = false; this.lintasMiring.push(p); this.composer.addPass(p); }
     this.simpan.enabled = false; this.composer.addPass(this.simpan);
     this.composer.addPass(new EffectPass(camera, this.lens)); this.composer.addPass(this.kaca);
     this.composer.addPass(new EffectPass(camera, this.bloom, this.grade));
@@ -164,6 +197,8 @@ export class Post {
       const U = this.miring[i].uniforms; U.get("uKuat")!.value = T.kuat; U.get("uPusat")!.value = T.pusat; U.get("uTajam")!.value = T.tajam; U.get("uLuas")!.value = T.luas;
       U.get("uArah")!.value.set(i ? 0 : T.jari / this.asp, i ? T.jari : 0);
     });
+    // HP di map: latar sudah dikaburkan tilt-shift, jadi kabur jarak di bawahnya tidak dihitung dua kali
+    if (this.miringHemat) { this.miringHemat.enabled = on2; this.lintasDof.enabled = !on2; if (on2) this.miringHemat.atur(T, this.asp); }
     this.kaca.enabled = this.kaca.hidup;
     if (this.khusus) this.khusus.enabled = !!this.rona && on2;
     const N = this.rona ?? this.bawaan; G.get("uShadow")!.value.copy(N.gelap); G.get("uHigh")!.value.copy(N.terang); G.get("uSinar")!.value.copy(N.sinar); this.bloom.intensity = N.bloom; G.get("uKontras")!.value = N.kontras;

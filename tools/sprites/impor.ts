@@ -15,12 +15,12 @@ import { FACES, LINE, SIZE } from "./portraits";
 const { w: W, h: H } = SIZE, DIR = fileURLToPath(new URL("../potret/", import.meta.url)), KOLOM = 4, BARIS = 2, WARNA = 72; // kulit dan rambut semi realistis butuh banyak tahap warna
 type Gambar = { w: number; h: number; d: Uint8Array };
 /** besar = pengali ukuran, x dan y = geser dalam piksel potret, muka = kotak yang berganti antar ekspresi [x0, y0, x1, y1], hadapKiri = gambarnya sudah menghadap kiri. */
-interface Atur { besar?: number; x?: number; y?: number; muka?: [number, number, number, number]; hadapKiri?: boolean }
+interface Atur { besar?: number; x?: number; y?: number; muka?: [number, number, number, number]; hadapKiri?: boolean; simpanHijau?: boolean }
 
 export const sumber = (n: string) => ["png", "webp", "jpg", "jpeg"].map((e) => `${DIR}${n}.${e}`).find(existsSync);
 
 /** latar jadi transparan: dirambat dari tepi, memakai warna yang paling banyak di tepi atas dan samping. */
-function lepasLatar({ w, h, d }: Gambar) {
+function lepasLatar({ w, h, d }: Gambar, simpanHijau = false) {
   const tepi: number[] = []; for (let x = 0; x < w; x++) tepi.push(x); for (let y = 0; y < h * 0.4; y++) tepi.push(y * w, y * w + w - 1);
   if (tepi.filter((i) => d[i * 4 + 3] < 32).length > tepi.length / 2) return; // sudah transparan
   const hitung = new Map<number, number[]>(); for (const i of tepi) { const k = (d[i * 4] >> 4) * 256 + (d[i * 4 + 1] >> 4) * 16 + (d[i * 4 + 2] >> 4); (hitung.get(k) ?? hitung.set(k, []).get(k)!).push(i); }
@@ -28,7 +28,12 @@ function lepasLatar({ w, h, d }: Gambar) {
   const beda = (i: number) => Math.hypot(d[i * 4] - L[0], d[i * 4 + 1] - L[1], d[i * 4 + 2] - L[2]), latar = (i: number) => beda(i) < (hijau ? 110 : 34) || (hijau && d[i * 4 + 1] - Math.max(d[i * 4], d[i * 4 + 2]) > 70);
   const lihat = new Uint8Array(w * h), antre: number[] = []; for (const i of tepi) if (!lihat[i] && latar(i)) { lihat[i] = 1; antre.push(i); }
   for (let q; (q = antre.pop()) !== undefined; ) { const x = q % w; for (const n of [x ? q - 1 : -1, x < w - 1 ? q + 1 : -1, q - w, q + w]) if (n >= 0 && n < w * h && !lihat[n] && latar(n)) { lihat[n] = 1; antre.push(n); } }
-  for (let i = 0; i < w * h; i++) { if (lihat[i] || (hijau && latar(i))) d[i * 4 + 3] = 0; else if (hijau) d[i * 4 + 1] = Math.min(d[i * 4 + 1], Math.max(d[i * 4], d[i * 4 + 2]) + 40); }
+  // Batu hijau di tengah mahkota juga bisa lolos uji warna latar.
+  // Untuk potret itu, bersihkan hijau yang bersambung dengan tepi saja.
+  for (let i = 0; i < w * h; i++) {
+    if (lihat[i] || (hijau && !simpanHijau && latar(i))) d[i * 4 + 3] = 0;
+    else if (hijau && !simpanHijau) d[i * 4 + 1] = Math.min(d[i * 4 + 1], Math.max(d[i * 4], d[i * 4 + 2]) + 40);
+  }
 }
 
 /** serpihan yang lepas dari tokohnya (asap, debu, sisa latar) dibuang sebelum dipaskan: hanya potongan sebesar 1% gambar tokoh ke atas yang tinggal. */
@@ -60,7 +65,7 @@ export async function impor(n: string): Promise<Uint8Array[]> {
   const atur: Atur = existsSync(DIR + "atur.json") ? JSON.parse(readFileSync(DIR + "atur.json", "utf8"))[n] ?? {} : {};
   let sharp: any; try { sharp = createRequire(import.meta.url)("sharp"); } catch { throw new Error("Butuh paket sharp untuk membaca gambar: npm i -D sharp"); }
   const { data, info } = await sharp(sumber(n)!).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), lembar = info.width / info.height > 1.15, K = lembar ? KOLOM : 1, B = lembar ? BARIS : 1, w = Math.floor(info.width / K), h = Math.floor(info.height / B);
-  const sel = FACES.slice(0, lembar ? FACES.length : 1).map((_, i): Gambar => { const d = new Uint8Array(w * h * 4), X = (i % K) * w, Y = Math.floor(i / K) * h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((Y + y) * info.width + X + (atur.hadapKiri ? x : w - 1 - x)) * 4; d.set(data.subarray(s, s + 4), (y * w + x) * 4); } const g = { w, h, d }; lepasLatar(g); buangBintik(g); return g; });
+  const sel = FACES.slice(0, lembar ? FACES.length : 1).map((_, i): Gambar => { const d = new Uint8Array(w * h * 4), X = (i % K) * w, Y = Math.floor(i / K) * h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((Y + y) * info.width + X + (atur.hadapKiri ? x : w - 1 - x)) * 4; d.set(data.subarray(s, s + 4), (y * w + x) * 4); } const g = { w, h, d }; lepasLatar(g, atur.simpanHijau); buangBintik(g); return g; });
   const awal = paskan(sel[0], atur), z = awal.z;
 
   // ekspresi lain digeser supaya gambarnya menindih "biasa" (dicocokkan dari luar muka)

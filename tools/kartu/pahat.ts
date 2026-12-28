@@ -7,9 +7,10 @@
  *   <muka>.png        r,g = arah permukaan, b = cahaya yang masuk ke celah
  *   <muka>.bahan.png  r = tinggi, g = daun pintu, b = lengkung permukaan (di atas 0,5 = rusuk yang aus, di bawah = celah)
  *   <muka>.warna.png  warna asli monster sebelum membatu; hitam = bukan monster
- * Reliefnya dipahat langsung dari model 3D monster di tools/sprites, bukan dari gambar pikselnya. */
+ * Reliefnya dipahat langsung dari model 3D monster di tools/sprites, bukan dari gambar pikselnya.
+ * Monster yang badannya 3D di dalam game (tokoh/satwa.ts) dibaca dari cetakannya: tools/kartu/cetakan/<nama>.{arah,dalam,warna}.png, dibuat oleh `Satwa.cetakan`. */
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
 import { MODELS } from "../sprites/models";
@@ -161,24 +162,37 @@ function belakang(L: Lempeng) {
 const POSE: Record<string, { klip: string; f: number; yaw: number; pitch?: number; lebar?: number; tinggi?: number; x?: number }> = {
   singabara: { klip: "roar", f: 3, yaw: 38 }, badawatu: { klip: "roar", f: 3, yaw: 40 }, merakara: { klip: "roar", f: 4, yaw: 32 }, layangga: { klip: "roar", f: 3, yaw: 36 }, sarpana: { klip: "roar", f: 3, yaw: 40 },
 };
-export const MONSTER = Object.keys(POSE);
+/** monster yang dipahat dari cetakan. */
+const CETAKAN: Record<string, { lebar: number; tinggi: number }> = { beluhima: { lebar: 45, tinggi: 47 } };
+export const MONSTER = [...Object.keys(POSE), ...Object.keys(CETAKAN)];
 const LAPIK = -26.4;
 function relung(L: Lempeng, id: string) {
   L.isi(gapura((x, y, d) => -3.4 + 1.1 * (1 - bulat(d, 2.2)) - 0.22 * nat(x, y + 3, 9, 17)));
   hiasGapura(L); const alas = new Sculpt(); alas.begin(0).box([0, LAPIK - 0.9, 0.2], [18.8, 0.95, 3.4], 0.6, "b"); teratai(alas, LAPIK - 3.0, 0.9, 18.6, 7, 2.9); L.tempel(alas);
+  const N = L.w * L.h, D = new Float32Array(N).fill(-99), bagian = new Int32Array(N).fill(-1), terang = new Float32Array(N); let t0 = 0, t1 = 1; L.arah = new Float32Array(N * 4); L.warna = new Float32Array(N * 3); L.gelap = new Float32Array(N).fill(1);
+  if (id in CETAKAN) {
+    const buka = (e: string) => PNG.sync.read(readFileSync(new URL(`./cetakan/${id}.${e}.png`, import.meta.url))), A = buka("arah"), Z = buka("dalam"), C = buka("warna"), ada = (q: number) => Z.data[q] + Z.data[q + 1] > 0; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; t0 = 1e9; t1 = -1e9;
+    const tz = (q: number) => (Z.data[q] * 256 + Z.data[q + 1] - 32768) / 2560; for (let y = 0; y < A.height; y++) for (let x = 0; x < A.width; x++) { const q = (y * A.width + x) * 4; if (!ada(q)) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); t0 = Math.min(t0, tz(q)); t1 = Math.max(t1, tz(q)); }
+    const k = Math.min(CETAKAN[id].lebar / (x1 - x0), CETAKAN[id].tinggi / (y1 - y0)) * L.k, ox = L.w / 2 - ((x0 + x1) / 2) * k, oy = L.h / 2 - LAPIK * L.k - y1 * k;
+    for (let y = 0, i = 0; y < L.h; y++) for (let x = 0; x < L.w; x++, i++) { const X = Math.floor((x - ox) / k), Y = Math.floor((y - oy) / k); if (X < x0 || X > x1 || Y < y0 || Y > y1) continue; const q = (Y * A.width + X) * 4; if (!ada(q)) continue; const a = A.data[q] / 127 - 128 / 127, b = A.data[q + 1] / 127 - 128 / 127, c = [0, 1, 2].map((e) => C.data[q + e]);
+      L.arah.set([a, b, Math.sqrt(Math.max(0.03, 1 - a * a - b * b)), 1], i * 4); L.warna.set(c.map((e) => Math.max(e, 14)), i * 3); D[i] = tz(q); bagian[i] = A.data[q + 2]; terang[i] = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255; }
+    // teduh di bawah bagian yang menonjol
+    const isi = D.map((e) => (e < -90 ? t0 : e)), rata = kabur(isi, L.w, L.h, Math.round(L.k * 0.5)); for (let i = 0; i < N; i++) if (D[i] > -90) L.gelap[i] = clamp(1 - (rata[i] - D[i]) * 3.2, 0.3, 1);
+  } else {
   const M = MODELS[id], P = POSE[id], a = M.anims.find((q) => q.name === P.klip) ?? M.anims[0], s = M.build(a.frames[Math.min(P.f, a.frames.length - 1)]), bahanMata = Object.keys(M.mats).find((q) => /gigi|taring|susu/.test(q)) ?? Object.keys(M.mats)[0]; const mata = new Sculpt(); for (const m of s.stamps) { const q = norm(m.dir), r = 0.085; mata.begin(0).ell(m.at, [r, r * 0.8, r], bahanMata); mata.ell([m.at[0] + q[0] * r, m.at[1] + q[1] * r, m.at[2] + q[2] * r], [r * 0.34, r * 0.62, r * 0.4], bahanMata, undefined, undefined, true); } for (const q of mata.prims) s.prims.push({ ...q, part: q.part + 5000 });
   const yr = (P.yaw * Math.PI) / 180, pr = ((P.pitch ?? 7) * Math.PI) / 180, cam: V3 = [Math.sin(yr) * Math.cos(pr), Math.sin(pr), Math.cos(yr) * Math.cos(pr)], right: V3 = [Math.cos(yr), 0, -Math.sin(yr)], up: V3 = [cam[1] * right[2] - cam[2] * right[1], cam[2] * right[0] - cam[0] * right[2], cam[0] * right[1] - cam[1] * right[0]];
   // ukur dulu siluetnya dengan kasar, lalu pas-kan ke relung
   const B = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }, U = 240, kasar = 40; tembak(s, U, U, kasar, U / 2, U * 0.8, right, up, cam, 7, 0.01, ({ x, y, t }) => { const u = (x + 0.5 - U / 2) / kasar, v = (U * 0.8 - y - 0.5) / kasar; B.x0 = Math.min(B.x0, u); B.x1 = Math.max(B.x1, u); B.y0 = Math.min(B.y0, v); B.y1 = Math.max(B.y1, v); B.z0 = Math.min(B.z0, t); B.z1 = Math.max(B.z1, t); });
-  const skala = Math.min((P.lebar ?? 43) / (B.x1 - B.x0), (P.tinggi ?? 47) / (B.y1 - B.y0)), k = skala * L.k, ox = L.w / 2 - ((B.x0 + B.x1) / 2) * k + (P.x ?? 0) * L.k, oy = L.h / 2 - LAPIK * L.k + B.y0 * k, N = L.w * L.h; L.arah = new Float32Array(N * 4); L.warna = new Float32Array(N * 3); L.gelap = new Float32Array(N).fill(1); const D = new Float32Array(N).fill(-99), bagian = new Int32Array(N).fill(-1), terang = new Float32Array(N);
+  const skala = Math.min((P.lebar ?? 43) / (B.x1 - B.x0), (P.tinggi ?? 47) / (B.y1 - B.y0)), k = skala * L.k, ox = L.w / 2 - ((B.x0 + B.x1) / 2) * k + (P.x ?? 0) * L.k, oy = L.h / 2 - LAPIK * L.k + B.y0 * k; t0 = B.z0; t1 = B.z1;
   tembak(s, L.w, L.h, k, ox, oy, right, up, cam, 7, 0.0025, ({ x, y, t, p, list, prim }) => {
     const i = y * L.w + x, e = 0.007, J = (q: V3) => jarak(list, q[0], q[1], q[2])[0]; let n = norm([J([p[0] + e, p[1], p[2]]) - J([p[0] - e, p[1], p[2]]), J([p[0], p[1] + e, p[2]]) - J([p[0], p[1] - e, p[2]]), J([p[0], p[1], p[2] + e]) - J([p[0], p[1], p[2] - e])]), mat = prim.mat;
     let ao = 0; for (let q = 1; q <= 4; q++) { const dd = 0.055 * q; ao += (dd - J([p[0] + n[0] * dd, p[1] + n[1] * dd, p[2] + n[2] * dd])) / q; } const w = prim.paint?.(prim.local(p), p, n); if (w) { if (w.mat) mat = w.mat; if (w.n) n = w.n; }
     const m: Mat = M.mats[mat], api = m.flame ? clamp(0.95 - (prim.t ? prim.t(...p) : 0.4) * 0.75) : 0.66 + (w?.bias ?? 0) + (m.bias ?? 0) * 0.5, r = clamp(api) * (m.ramp.length - 1), a0 = Math.floor(r), a1 = Math.min(m.ramp.length - 1, a0 + 1), c = [0, 1, 2].map((q) => m.ramp[a0][q] + (m.ramp[a1][q] - m.ramp[a0][q]) * (r - a0));
     L.warna!.set(c.map((q) => Math.max(q, 14)), i * 3); L.arah!.set([dot(n, right), dot(n, up), dot(n, cam), 1], i * 4); L.gelap![i] = clamp(1 - ao * 2.1, 0.22, 1); D[i] = t; bagian[i] = prim.part * 64 + Object.keys(M.mats).indexOf(mat); terang[i] = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;
   });
+  }
   // relief dangkal: kedalaman aslinya dipampatkan, lalu bahan yang gelap (pupil, mulut) dicungkil sedikit
-  const t0 = B.z0, t1 = B.z1, lum = kabur(terang, L.w, L.h, Math.max(1, Math.round(L.k * 0.05)));
+  const lum = kabur(terang, L.w, L.h, Math.max(1, Math.round(L.k * 0.05)));
   for (let i = 0; i < N; i++) if (D[i] > -90) { const q = clamp((D[i] - t0) / (t1 - t0)); L.t[i] = Math.max(L.t[i] * 0, -1.6 + 6.2 * Math.pow(q, 0.8)); L.pintu[i] = 0; }
   // garis pahat: celah di batas antar bagian dan antar bahan, dan rusuk tipis oleh terang-gelap bahannya
   const w = L.w, celah = new Float32Array(N), R = Math.max(1, Math.round(L.k * 0.09)); for (let y = R; y < L.h - R; y++) for (let x = R; x < w - R; x++) { const i = y * w + x; if (bagian[i] < 0) continue; for (const j of [i - R, i + R, i - R * w, i + R * w]) if (bagian[j] >= 0 && bagian[j] !== bagian[i]) celah[i] = Math.max(celah[i], D[j] > D[i] + 0.012 ? 1 : 0.45); } const C = kabur(celah, w, L.h, R);

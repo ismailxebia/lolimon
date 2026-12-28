@@ -43,7 +43,7 @@ export class Gelanggang {
   }
 
   nyala(on: boolean) {
-    this.malam = this.badai = 0; if (on === this.hidup) return; this.hidup = on; const { g } = this, { key, fill, hemi, gate, braziers } = g.arena, kabut = g.scene.fog as THREE.FogExp2; this.grup.visible = on; for (const o of this.candi) o.visible = !on;
+    this.g.rembulan.padam(); this.malam = this.badai = 0; if (on === this.hidup) return; this.hidup = on; const { g } = this, { key, fill, hemi, gate, braziers } = g.arena, kabut = g.scene.fog as THREE.FogExp2; this.grup.visible = on; for (const o of this.candi) o.visible = !on;
     if (on) {
       this.lama = { pos: key.position.clone(), ke: key.target.position.clone(), warna: key.color.clone(), fill: fill.color.clone(), decay: key.decay, jarak: key.distance, sudut: key.angle, jauh: key.shadow.camera.far, kabut: kabut.color.clone(), tebal: kabut.density };
       key.position.copy(SURYA).multiplyScalar(44); key.target.position.set(0, 0, 0); key.color.set("#ffe9bf"); key.decay = 0; key.distance = 0; key.angle = 0.46; key.shadow.camera.far = 80; fill.color.set("#d8f8e4"); kabut.color.set("#a4d4bc"); kabut.density = 0.0135; for (const b of braziers) b.light.intensity = 0; gate.intensity = 0;

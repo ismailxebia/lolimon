@@ -5,20 +5,31 @@ import { MONSTERS, Store } from "@/game/data";
 import type { Game } from "@/game/game";
 import type { SheetMeta } from "@/game/sprite";
 import { AdeganDuel } from "./Battle";
+import { mesinBeluhima } from "./mesinBeluhima";
 import { panggung } from "./PanggungSarpana";
 import duel from "./Battle.module.css";
 import css from "./StudioMonster.module.css";
 
-const mon = MONSTERS.sarpana;
-const pose = [["idle","Diam"],["windup","Siaga"],["strike","Patuk"],["roar","Desis"],["run","Melata"]] as const;
+/** monster yang bisa diperiksa di studio, menurut urutan tab. */
+export const PERIKSA: Record<string, { cerita: string; pose: [string, string][] }> = {
+  sarpana: {
+    cerita: "Sekali ekornya berderik, ia siap mematuk. Saat deriknya berhenti, lava menyala di sela sisiknya.",
+    pose: [["idle","Diam"],["windup","Siaga"],["strike","Patuk"],["roar","Desis"],["run","Melata"]],
+  },
+  beluhima: {
+    cerita: "Ia terbang tanpa suara dan hanya datang saat embun turun. Yang membalas tatapannya kehilangan tenaga lebih dulu.",
+    pose: [["idle","Melayang"],["windup","Siaga"],["strike","Sambar"],["senandung","Senandung"],["roar","Mekar"],["run","Terbang"]],
+  },
+};
 const awal = { arah: -2, gerak: "idle", putar: false, empat: false, lambat: false };
 const mod = (x: number, n: number) => ((x%n)+n)%n;
 
-function Model() {
+function Model({ id: jenis }: { id: string }) {
   const kanvas = useRef<HTMLCanvasElement>(null), atur = useRef(awal), seret = useRef<number | null>(null);
   const [ui,setUi] = useState(awal), [galat,setGalat] = useState(false);
   const ubah = (p: Partial<typeof awal>) => { atur.current = { ...atur.current,...p }; setUi(atur.current); };
   useEffect(() => {
+    if (jenis === "beluhima") return mesinBeluhima(kanvas.current!, atur, () => setGalat(true));
     const c = kanvas.current!, ctx = c.getContext("2d")!;
     const img = new Image();
     let mati = false, raf = 0;
@@ -80,11 +91,11 @@ function Model() {
       raf=requestAnimationFrame(gambar);
     }).catch(() => { if (!mati) setGalat(true); });
     return () => { mati=true; cancelAnimationFrame(raf); };
-  },[]);
+  },[jenis]);
   const langkah = (i:number) => ubah({ arah: Math.round(atur.current.arah)+i, putar:false, empat:false });
   return (
     <section className={css.panggung} data-empat={ui.empat}>
-      <canvas ref={kanvas} aria-label="Sarpana, seret untuk memutar"
+      <canvas ref={kanvas} aria-label={`${MONSTERS[jenis].name}, seret untuk memutar`}
         onPointerDown={e => { seret.current=e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={e => {
           if(seret.current===null) return;
@@ -92,8 +103,8 @@ function Model() {
           ubah({ arah:atur.current.arah-dx/28, putar:false, empat:false }); seret.current=e.clientX;
         }}
         onPointerUp={() => { seret.current=null; }} onPointerCancel={() => { seret.current=null; }} />
-      <nav className={css.tab} aria-label="Studio"><b>Studio</b><a href="#sarpana" aria-current="page">Monster</a><a href="#tokoh">Tokoh</a></nav>
-      {galat && <p role="alert">Gagal memuat sprite Sarpana.</p>}
+      <nav className={css.tab} aria-label="Studio"><b>Studio</b><a href={`#${jenis}`} aria-current="page">Monster</a><a href="#tokoh">Tokoh</a></nav>
+      {galat && <p role="alert">Gagal memuat {MONSTERS[jenis].name}.</p>}
       <div className={css.kontrol}>
         <div className={css.putar}>
           <button aria-label="Putar ke kiri" onClick={() => langkah(-1)}>‹</button>
@@ -102,7 +113,7 @@ function Model() {
           {ui.gerak==="strike" && <button aria-pressed={ui.lambat} title="Gerak lambat" onClick={() => ubah({lambat:!ui.lambat})}>½×</button>}
           <button aria-label="Putar ke kanan" onClick={() => langkah(1)}>›</button>
         </div>
-        <div className={css.pose}>{pose.map(([id,teks]) => <button key={id} aria-pressed={ui.gerak===id} onClick={() => ubah({gerak:id})}>{teks}</button>)}</div>
+        <div className={css.pose}>{PERIKSA[jenis].pose.map(([id,teks]) => <button key={id} aria-pressed={ui.gerak===id} onClick={() => ubah({gerak:id})}>{teks}</button>)}</div>
       </div>
     </section>
   );
@@ -111,6 +122,10 @@ function Model() {
 /** Ikon jurus mengikuti motif yang dipakai di panggung. */
 function Ikon({ id }: { id:string }) {
   return <svg width="46" height="46" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" shapeRendering="crispEdges">
+    {id==="sambar" && <><path fill="#5fd2f2" d="M2 9l12 4 6-8 2 9 8 4-10 2-4 9-3-9-11-4z"/><path d="M6 11l9 4 4-6 1 7 6 2-8 1-3 5-2-6z"/></>}
+    {id==="senandung" && <><path d="M4 12h5l6-6v20l-6-6H4z"/><path fill="#5fd2f2" d="M18 11h3v10h-3zM23 8h3v16h-3zM28 5h3v22h-3z"/></>}
+    {id==="tatap" && <><path d="M1 16l7-8h16l7 8-7 8H8z"/><path fill="#2b8fc4" d="M11 10h10v12H11z"/><path fill="#14283f" d="M14 13h4v6h-4z"/></>}
+    {id==="badai" && <><path fill="#5fd2f2" d="M14 0h4v7h-4zM14 25h4v7h-4zM0 14h7v4H0zM25 14h7v4h-7zM4 4h5v5H4zM23 4h5v5h-5zM4 23h5v5H4zM23 23h5v5h-5z"/><circle cx="16" cy="16" r="8"/><path fill="#a9cfe6" d="M12 12h4v4h-4zM18 17h3v3h-3z"/></>}
     {id==="patuk" && <><path fill="#fc601e" d="M3 5h26v6H3z"/><path d="M4 8h9l-2 7v5l3 7-6-5-3-7zM28 8h-9l2 7v5l-3 7 6-5 3-7z"/></>}
     {id==="sabit" && <><path d="M25 3A14 14 0 1 0 30 21A12 12 0 1 1 25 3"/><path fill="#ff792a" d="M20 7l4 7-4 7-4-7z"/></>}
     {id==="sisik" && <><path fill="#b09884" d="M6 8l6 10-4 7-5-10zM26 8l-6 10 4 7 5-10z"/><path d="M16 2l7 12-7 16-7-16z"/><path fill="#f6481b" d="M16 8l3 6-3 8-3-8z"/></>}
@@ -118,7 +133,8 @@ function Ikon({ id }: { id:string }) {
   </svg>;
 }
 
-export default function StudioMonster() {
+export default function StudioMonster({ id }: { id: string }) {
+  const mon = MONSTERS[id];
   const [store] = useState(() => { const s=new Store(); s.set({trainer:"jingga"}); return s; });
   const s = useSyncExternalStore(store.subscribe,store.get,store.get);
   const kanvas = useRef<HTMLCanvasElement>(null);
@@ -131,13 +147,13 @@ export default function StudioMonster() {
     let g: Game | undefined, mati=false;
     void import("@/game/game").then(async ({Game}) => {
       if(mati || !kanvas.current) return;
-      g=new Game(kanvas.current,store,"sarpana");
+      g=new Game(kanvas.current,store,id);
       g.paused=true;
       await g.init();
       if(!mati) { setGalat(""); setGame(g); }
     }).catch((e:unknown) => { if(!mati) setGalat(e instanceof Error ? e.message : String(e)); });
     return () => { mati=true; g?.dispose(); };
-  },[sesi,store]);
+  },[sesi,store,id]);
   async function mainkan(i:number) {
     if(!game) return;
     setAktif(i); setSelesai(false); setSorot(null);
@@ -164,13 +180,16 @@ export default function StudioMonster() {
     }
   }
   return <>
-    {aktif===null && <main className={css.akar}>
-      <Model />
+    {aktif===null && <main className={css.akar} data-el={mon.el}>
+      <Model id={id} />
       <section className={css.panel}>
+        <nav className={css.monster} aria-label="Pilih monster">
+          {Object.keys(PERIKSA).map(k => <a key={k} href={`#${k}`} aria-current={k===id ? "page" : undefined}>{MONSTERS[k].name}</a>)}
+        </nav>
         <header>
           <div><h1>{mon.name}</h1><span>Lv. {mon.lv}</span></div>
           <h2>{mon.title}</h2>
-          <p>Sekali ekornya berderik, ia siap mematuk. Saat deriknya berhenti, lava menyala di sela sisiknya.</p>
+          <p>{PERIKSA[id].cerita}</p>
         </header>
         <div className={css.pilih}>
           <h3>Jurus duel</h3>
@@ -184,7 +203,7 @@ export default function StudioMonster() {
           </button>)}
         </div>
         {galat ? <p role="alert">Gagal memuat arena. {galat}</p> :
-          <footer>{!game ? "Memuat arena "+Math.floor(s.progress*100)+"%" : sorot!==null ? mon.moves[sorot].desc : manual ? "Ikuti aba-aba di arena. Ketuk layar atau tekan Spasi." : "Pilih jurus untuk menonton Sarpana melawan Badawatu."}</footer>}
+          <footer>{!game ? "Memuat arena "+Math.floor(s.progress*100)+"%" : sorot!==null ? mon.moves[sorot].desc : manual ? "Ikuti aba-aba di arena. Ketuk layar atau tekan Spasi." : `Pilih jurus untuk menonton ${mon.name} melawan Badawatu.`}</footer>}
       </section>
     </main>}
     <div className={duel.root} style={{visibility:aktif===null ? "hidden" : "visible"}}>

@@ -13,6 +13,9 @@ export const PINTU = { x: 20.7, z: 2.2 }, TIBA = { x: 18.2, z: 2.3 };
 export const SESEPUH = { x: -16.4, z: -7.4 }, ALTAR = { x: -14.3, z: -4.9 };
 export const JEMBATAN: Kotak = { x0: -3.3, x1: -0.1, z0: -0.05, z1: 1.55 };
 
+/** ambang reruntuhan yang tembus ke Candi Wening: tengah, setengah lebar lubang, dan garis yang dilewati. */
+export const AMBANG = { x: 10.22, w: 0.62, z: -9.2, y: 0.73 };
+
 const halus = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const di = (k: Kotak, x: number, z: number) => x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1;
 
@@ -37,7 +40,9 @@ const gunduk = (x: number, z: number) => 0.13 * Math.sin(x * 0.42 + 0.6) * Math.
   + 0.95 * (1 - halus(1.6, 6.4, Math.hypot(x - SESEPUH.x, (z - SESEPUH.z) * 1.1))) + 2.6 * halus(-11.4, -17, z) + 2.2 * halus(-20, -26, x);
 const lengkung = (x: number) => 0.12 + 0.24 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - JEMBATAN.x0) / (JEMBATAN.x1 - JEMBATAN.x0))));
 export function dasar(x: number, z: number) { const a = tepiAir(x, z), k = 1 - halus(-0.9, 0.6, a); return gunduk(x, z) * halus(0.1, 1.8, a) - 1.3 * k; }
-export const tinggi = (x: number, z: number) => (di(JEMBATAN, x, z) ? lengkung(x) : dasar(x, z));
+/** undakan ke ambang reruntuhan. */
+const undak = (x: number, z: number) => (Math.abs(x - AMBANG.x) < AMBANG.w + 0.32 && z < -8.15 && z > -10 ? AMBANG.y * Math.min(1, (-8.15 - z) / 0.9) : 0);
+export const tinggi = (x: number, z: number) => (di(JEMBATAN, x, z) ? lengkung(x) : Math.max(undak(x, z) || -9, dasar(x, z)));
 export function dekatJalan(x: number, z: number) { let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
 export function pasir(x: number, z: number) {
   let m = 9; for (const [a, b, r, s] of LAPANG) m = Math.min(m, Math.hypot((x - a) / r, (z - b) / s));

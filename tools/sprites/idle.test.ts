@@ -25,7 +25,7 @@ test("semua tokoh Studio punya Idle, masing-masing tokoh utama punya gerak sendi
   }
 });
 
-for (const id of ["damar", "jingga", "gani", "laras", "wira"]) {
+for (const id of ["damar", "jingga", "gani", "laras", "wira", "surya"]) {
   const k = STUDIO[id];
   test(`Idle ${k.nama} tetap menapak, tangan bersambung, dan benda mengikuti pose`, () => {
     assert.deepEqual(periksa(k), []);
@@ -91,6 +91,21 @@ for (const id of ["damar", "jingga", "gani", "laras", "wira"]) {
         const dagu = ujung.clone().applyMatrix4(b[T.kepala].clone().invert());
         assert.ok(Math.abs(dagu.x)<2.5 && Math.abs(dagu.y-59)<2 && Math.abs(dagu.z-9)<2.5);
         assert.ok(kiri.distanceTo(siku)<6);
+      } else if (id==="surya" && t>=4.3 && t<=4.95) {
+        // Saat memberi salam, telapak mengikuti dada sepanjang bungkukan.
+        const dada = b[T.dada].clone().invert(), telapak = kanan.clone().applyMatrix4(dada);
+        assert.ok(Math.abs(telapak.x)<1 && Math.abs(telapak.y-48)<1);
+        assert.ok(telapak.z>7.4 && telapak.z<9.4);
+        assert.ok(Math.abs(ujung.clone().applyMatrix4(dada).z-telapak.z)<.7);
+        // Dari depan, lengan bawah terlihat di antara siku dan gelang.
+        const gelang = titik("gelangR",T.tanganR);
+        assert.ok(gelang.distanceTo(titik("gelangR",T.bawahR))<1e-6);
+        assert.ok(siku.distanceTo(titik("sikuR",T.atasR))<1e-6);
+        assert.ok(gelang.x-siku.x>5 && gelang.y>siku.y);
+        assert.ok(siku.y<kanan.y && p.angguk>6 && p.salam>.96);
+        const jari = titik("gelangR",T.tanganR,8.54).sub(gelang);
+        assert.ok(jari.x>7.5 && jari.y>1 && jari.y<3);
+        assert.equal(sikap.r.mata,"tutup");
       } else if (id==="wira" && p.bentang>.94) {
         assert.ok(ujung.y > titik("gelangR",T.tanganR).y + 4);
         assert.ok(Math.hypot(ujung.x,ujung.z)<33);

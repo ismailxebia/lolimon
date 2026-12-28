@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "sprites": "tsx tools/sprites/bake.ts",
-    "kartu": "tsx tools/kartu/pahat.ts"
+    "padat": "tsx tools/sprites/padat.ts",
+    "kartu": "tsx tools/kartu/pahat.ts",
+    "candi": "tsx tools/candi/relief.ts && tsx tools/candi/naga.ts"
   },
   "dependencies": {
     "next": "16.5.3",

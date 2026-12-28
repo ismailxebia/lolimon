@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { STUDIO } from "@/game/tokoh/karakter";
 import { batasiZoom, gesturTokoh, ZOOM_MIN } from "./gesturTokoh";
-import StudioMonster from "./StudioMonster";
+import StudioMonster, { PERIKSA } from "./StudioMonster";
 import css from "./Studio.module.css";
 
 const KLIP = [["idle", "Diam"], ["idleKhas", "Idle"], ["walk", "Jalan"], ["jelajah", "Jelajah"], ["lari", "Lari"], ["talk", "Bicara"], ["command", "Perintah"], ["brace", "Bertahan"], ["win", "Menang"], ["lose", "Kalah"]] as const;
@@ -13,16 +13,17 @@ const AWAL = { tokoh: Object.keys(STUDIO)[0], yaw: 26, klip: "idle", laju: 1, pu
 
 /** meja periksa tokoh 3D berpiksel: putar bebas, ganti gerakan, lambatkan. */
 export default function Studio() {
-  const [tokoh, setTokoh] = useState("");
+  const [tokoh, setTokoh] = useState(""), [monster, setMonster] = useState("sarpana");
   useEffect(() => {
     const baca = () => {
       const [mode, id] = location.hash.split("/");
       setTokoh(mode === "#tokoh" ? (Object.hasOwn(STUDIO, id) ? id : AWAL.tokoh) : "");
+      if (Object.hasOwn(PERIKSA, mode.slice(1))) setMonster(mode.slice(1));
     };
     baca(); window.addEventListener("hashchange", baca);
     return () => window.removeEventListener("hashchange", baca);
   }, []);
-  return tokoh ? <StudioTokoh key={tokoh} awal={tokoh} /> : <StudioMonster />;
+  return tokoh ? <StudioTokoh key={tokoh} awal={tokoh} /> : <StudioMonster key={monster} id={monster} />;
 }
 
 function StudioTokoh({ awal }: { awal: string }) {

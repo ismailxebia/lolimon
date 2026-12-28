@@ -4,7 +4,8 @@
  */
 import * as THREE from "three";
 import type { Fx } from "./fx";
-import type { Actor } from "./sprite";
+import { HP } from "./mutu";
+import { GLSL_PADAT, uPadat, type Actor } from "./sprite";
 
 const V = THREE.Vector3;
 type V3 = THREE.Vector3;
@@ -12,12 +13,14 @@ type At = V3 | (() => V3);
 const at = (p: At) => (typeof p === "function" ? p() : p);
 
 /** lima warna: inti, panas, sedang, dingin, asap. */
-export type Pal = "api" | "surya" | "batu" | "emas" | "tinta" | "hitam" | "angin" | "magma";
+export type Pal = "api" | "surya" | "batu" | "emas" | "tinta" | "hitam" | "angin" | "magma" | "embun";
 const PAL: Record<Pal, [string[], number]> = {
   api: [["#fff7d0", "#ffc83c", "#ff7a1c", "#c22a16", "#3a2228"], 2.1],
   surya: [["#fffbe8", "#ffe07a", "#ffa02c", "#e0481a", "#4a2a2c"], 2.6],
   batu: [["#f2fffb", "#8affea", "#2fd8bd", "#14786f", "#2a3038"], 1.9],
   magma: [["#fff2b8", "#ffb141", "#ff5519", "#a72b12", "#34232b"], 1.85],
+  /** putih salju, es, lalu nila bulu burung hantu. */
+  embun: [["#ffffff", "#c4f6ff", "#58cdf0", "#4a56a8", "#28244e"], 1.65],
   angin: [["#ffffd9", "#afffbb", "#43e69b", "#0c937e", "#143648"], 1.7],
   /** cahaya aksara, dan tinta pekat bertepi menyala. */
   tinta: [["#efdcff", "#c084ff", "#8a44f0", "#4a22b0", "#1c1034"], 1.5],
@@ -248,10 +251,10 @@ export class Vfx {
     const src = a.mat.u, m0 = a.mesh;
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      uniforms: { map: { value: a.mat.map }, cell: { value: (src.uCell.value as THREE.Vector4).clone() }, sheet: { value: src.uSheet.value }, c: { value: new THREE.Color(color) }, k: { value: 0 }, t: { value: 0 } },
+      uniforms: { map: { value: a.mat.map }, cell: { value: (src.uCell.value as THREE.Vector4).clone() }, sheet: { value: src.uSheet.value }, c: { value: new THREE.Color(color) }, k: { value: 0 }, t: { value: 0 }, ...(HP ? uPadat(a.lembar) : {}) },
       vertexShader: "varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `${LIB} varying vec2 u; uniform sampler2D map; uniform vec4 cell; uniform vec2 sheet; uniform vec3 c; uniform float k;
-        void main(){ vec2 p = floor((cell.xy + u * cell.zw) * sheet) + 0.5; vec4 q = texture2D(map, p / sheet); if (q.a < 0.5 || h3(vec3(floor(p / 2.0), 3.0)) < k * 1.15) discard;
+      fragmentShader: `${LIB} varying vec2 u; uniform sampler2D map; uniform vec4 cell; uniform vec2 sheet; uniform vec3 c; uniform float k;${HP ? GLSL_PADAT : ""}
+        void main(){ vec2 p = floor((cell.xy + u * cell.zw) * sheet) + 0.5; vec4 q = ${HP ? "warnaPadat(map, p, sheet)" : "texture2D(map, p / sheet)"}; if (q.a < 0.5 || h3(vec3(floor(p / 2.0), 3.0)) < k * 1.15) discard;
           float l = dot(q.rgb, vec3(0.3, 0.6, 0.1)); gl_FragColor = vec4(c * (0.35 + l * 1.6) * (1.0 - k), 1.0); }`,
     });
     const m = new THREE.Mesh(m0.geometry, mat);

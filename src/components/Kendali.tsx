@@ -34,7 +34,7 @@ const getar = () => { try { navigator.vibrate?.(8); } catch { /* tidak didukung 
 export default function Kendali({ s, game }: { s: UiState; game: Game }) {
   if (s.phase === "peta") {
     const pilih = !!s.balon?.pilihan, main = !s.papan && (!s.bars || !!s.balon);
-    const a = s.balon ? (pilih ? "Pilih" : "Lanjut") : s.ajak === "Ki Arga" ? "Tantang" : s.ajak ? "Bicara" : s.ajakan ? "Berdoa" : "";
+    const a = s.balon ? (pilih ? "Pilih" : "Lanjut") : s.ajak === "Ki Arga" ? "Tantang" : s.ajak ? "Bicara" : s.ajakan ? s.ajakan.split(" ")[0] : "";
     return (
       <div className={css.kendali} data-on={main}>
         <Analog game={game} pilih={pilih} on={main && (!s.balon || pilih)} />

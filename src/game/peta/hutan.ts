@@ -5,6 +5,7 @@ import { ease } from "../panggung";
 import { aturKantong, KARTU_PENUH, undi, type Liar } from "../kantong";
 import { Kartu3, siapkanRelief } from "../kartuSuci";
 import type { Actor } from "../sprite";
+import { cermin } from "./air";
 import { angin } from "./angin";
 import { GAPURA, Halangan, kini, tepiAir, tinggi } from "./denah";
 import * as H from "./denahHutan";
@@ -32,31 +33,31 @@ export class Hutan {
   gerbang(rintang: Halangan) { const p = this.p, K = kebun(rintang, 2207), daun = new THREE.Group(); gapura(K, rintang, daun, GAPURA.x, GAPURA.z, true); K.selesai(daun, daun, p.lod); p.kampung.add(daun); }
   async bangun(jeda: () => Promise<void>) {
     const p = this.p; this.isi = await bangunHutan(this.rintang, p.lod, p.g.camera, jeda);
-    { const R = this.isi.air.reflektor, cermin = R.onBeforeRender; R.onBeforeRender = (...a) => { p.lod.pantul(true); cermin.apply(R, a); p.lod.pantul(false); }; }
+    cermin(this.isi.air.reflektor, p.lod);
     this.kartu.forEach((k) => { k.lapisan(1); this.isi.grup.add(k.grup); });
     p.scene.add(this.isi.grup); this.isi.grup.visible = false;
   }
 
   /* ---------- pindah tempat ---------- */
   /** layar menutup jadi hijau tua, tempat berganti, lalu terbuka lagi. */
-  private async tirai(ganti: () => void) {
+  async tirai(ganti: () => void, [r, gr, b]: readonly [number, number, number] = [0.012, 0.035, 0.034]) {
     if (this.pindahT) return; const { g } = this.p, f = g.post.flash, id = ++this.p.adegan; this.pindahT = true; this.p.berhenti(); g.sound.play("whoosh", 0.7);
-    await g.tween(0.34, (k) => f.set(0.012, 0.035, 0.034, k), ease.out, true); if (id === this.p.adegan) ganti(); await g.wait(0.12, true);
-    void g.tween(0.7, (k) => f.set(0.012, 0.035, 0.034, (1 - k) ** 1.4), ease.lin, true); this.pindahT = false;
+    await g.tween(0.34, (k) => f.set(r, gr, b, k), ease.out, true); if (id === this.p.adegan) ganti(); await g.wait(0.12, true);
+    void g.tween(0.7, (k) => f.set(r, gr, b, (1 - k) ** 1.4), ease.lin, true); this.pindahT = false;
   }
   /** sebut nama tempat sekejap di atas layar. */
-  private sebut(nama: string, sub: string, tugas: string) { const S = this.p.g.store, id = this.p.adegan; S.set({ tempat: { nama, sub }, tugas }); void this.p.g.wait(4.4).then(() => { if (id === this.p.adegan && S.state.tempat?.nama === nama) S.set({ tempat: null }); }); }
+  sebut(nama: string, sub: string, tugas: string) { const S = this.p.g.store, id = this.p.adegan; S.set({ tempat: { nama, sub }, tugas }); void this.p.g.wait(4.4).then(() => { if (id === this.p.adegan && S.state.tempat?.nama === nama) S.set({ tempat: null }); }); }
   taruh(x: number, z: number, hadap: number) { const { pemain: a, pet } = this.p, y = tinggi(x, z); a.pos.set(x, y, z); a.lantai = y; a.facing = hadap; a.play("idle"); angin.uJejak.value.copy(a.pos); pet.taruh(a.pos, 0.9, 0.25); this.p.lompatKamera(); }
   /** dari gapura kampung masuk ke hutan. */
   async masuk() {
-    await this.tirai(() => { this.p.pindah(true); this.taruh(H.HX + H.TIBA.x, H.TIBA.z, -Math.PI / 2); this.sisa = 6; this.goyang.t = 0; this.goyang.jeda = 3.5; this.p.lepas();
+    await this.tirai(() => { this.p.pindah("hutan"); this.taruh(H.HX + H.TIBA.x, H.TIBA.z, -Math.PI / 2); this.sisa = 6; this.goyang.t = 0; this.goyang.jeda = 3.5; this.p.lepas();
       this.sebut("Alas Wingit", "Hutan di barat kampung", this.p.g.store.state.kantong.isi.length ? "Cari monster liar di rumput tinggi" : "Masuk ke rumput tinggi dan tangkap monster pertamamu"); });
   }
   /** kembali ke perkemahan kampung. */
-  async keluar() { await this.tirai(() => { this.p.pindah(false); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", "Tantang Ki Arga di gerbang candi"); }); }
+  async keluar() { await this.tirai(() => { this.p.pindah("kampung"); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", "Tantang Ki Arga di gerbang candi"); }); }
   /** pulang dari duel liar, berdiri di tempat semula. */
   pulang(pos: THREE.Vector3, hadap: number) {
-    const p = this.p, S = p.g.store; p.pindah(true); p.batal(); S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, popups: [], tugas: "Cari monster liar di rumput tinggi" });
+    const p = this.p, S = p.g.store; p.pindah("hutan"); p.batal(); S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, popups: [], tugas: "Cari monster liar di rumput tinggi" });
     this.taruh(pos.x, pos.z, hadap); this.sisa = 6 + Math.random() * 6; this.goyang.t = 0; this.goyang.jeda = 5; angin.uGoyang.value.w = 0; p.g.sound.peta(true); p.g.flash("#fff3d4", 1, 1.0); p.lepas();
   }
 
@@ -64,7 +65,7 @@ export class Hutan {
   private daun(p: THREE.Vector3, n: number, kuat = 1) { this.p.fx.emit({ n, pos: p, spread: [0.35 * kuat, 0.2, 0.35 * kuat], dir: v(0, 1, 0), cone: 0.9, speed: [0.7, 2.4 * kuat], drag: 1.5, gravity: 3.2, life: [0.5, 1.2], size: [0.1, 0.06], colors: HELAI, kind: "leaf", add: false, swirl: 2 }); }
   /** rumput bergoyang mendekat, tanda seru, semburan daun, lalu layar pecah. */
   async temu(liar: Liar, dari?: THREE.Vector3) {
-    const p = this.p, { g, pemain: a } = p, id = ++p.adegan, sah = () => id === p.adegan; siapkanRelief(liar.id, g.renderer); p.berhenti(); p.kunci = true; p.pembicara = undefined; g.store.set({ ajak: null, ajakan: null, tempat: null, balon: null, papan: false });
+    const p = this.p, { g, pemain: a } = p, id = ++p.adegan, sah = () => id === p.adegan; siapkanRelief(liar.id, g.renderer); void g.siapkanLembar(liar.id); p.berhenti(); p.kunci = true; p.pembicara = undefined; g.store.set({ ajak: null, ajakan: null, tempat: null, balon: null, papan: false });
     const w = Math.random() * 6.283, awal = (dari ?? v(a.pos.x + Math.sin(w) * 3.4, 0, a.pos.z + Math.cos(w) * 3.4)).clone(), arah = awal.clone().sub(a.pos).setY(0); if (arah.length() < 1.6) awal.copy(a.pos).addScaledVector(arah.normalize(), 1.6); const akhir = a.pos.clone().addScaledVector(arah.normalize(), 1.15), q = angin.uGoyang.value, titik = v(0, 0, 0);
     p.arahan = { f: () => a.pos.clone().lerp(akhir, 0.5).add(v(0, 0.95, 0)), h: 10.8, ikut: true, cepat: 3.2 }; void p.kaget(a); p.pet.takut(); g.sound.play("growl", 0.6); void p.hadapkan(a, akhir, 0.2); a.play(a.punya("brace") ? "brace" : "idle");
     let j = 0; await g.tween(0.95, (k) => { titik.lerpVectors(awal, akhir, k * k); q.set(titik.x, titik.z, 1.25, 0.7 + k * 1.1); if (k - j > 0.11) { j = k; this.daun(titik.clone().setY(tinggi(titik.x, titik.z) + 0.7), 4); g.sound.play("langkah-rumput", 0.7 + k * 0.8); g.shake(0.03 + k * 0.05); } }); if (!sah()) return;

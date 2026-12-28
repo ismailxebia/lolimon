@@ -2,6 +2,8 @@
 export type Hasil = "awal" | "win" | "lose";
 export interface Warga {
   id: string; x: number; z: number;
+  /** nama di balon bila berbeda dari tokoh aslinya. */
+  nama?: string;
   /** arah hadap saat tidak diajak bicara (radian, 0 = ke kamera). */
   hadap: number;
   gerak?: string;

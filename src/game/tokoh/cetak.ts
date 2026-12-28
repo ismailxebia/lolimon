@@ -333,6 +333,16 @@ function sapu({ ruas, skala = [1, 1, 1], siku = 1, putar = 0 }: Tempelan, balik:
   return { pos, nor, idx, lebarCincin: M+1, kubah: K };
 }
 
+// Telapak salam memakai pangkal tangan asli. Ibu jari di atas dan
+// empat ujung jari membentuk lengkung pendek di atas jantung.
+const jariSalam: Tempelan["ruas"][] = [
+  [[1.13,1.96,-.1,1.05],[2.64,3.23,-.14,.88],[3.03,4.84,-.33,.73]],
+  [[1.38,3.33,0,.93],[1.6,6.8,.04,.8],[1.42,7.94,-.23,.72]],
+  [[.35,3.29,0,.95],[.35,7.25,.12,.82],[.26,8.54,-.29,.68]],
+  [[-.71,3.31,0,.93],[-.88,6.89,.06,.8],[-1.02,8.02,-.28,.7]],
+  [[-1.55,3.15,0,.83],[-1.97,5.77,-.1,.73],[-2.04,6.78,-.29,.62]],
+];
+
 // Bentuk tarian pada koordinat lokal gelang. Jempol dan telunjuk bertemu,
 // tiga jari lain melengkung bertingkat. Jari yang berdekatan berbagi bidang
 // terang supaya tetap terbaca saat satu ruas hanya selebar satu piksel.
@@ -442,7 +452,9 @@ export function cetak(K: Karakter): Cetakan {
     const g = sendi[`gelang${n}`], l = n === "R" ? L.lenganR : L.lenganL, t = n === "R" ? T.tanganR : T.tanganL;
     tambah([g[0], g[1] - 3.9, g[2]], KEPALAN, t, l, 1); // kepalan (jenis 1 = tampil saat mengepal atau menunjuk)
     tambah([g[0], g[1] - 8.4, g[2] + 0.4], [1.25, 4.2, 1.25], t, l, 2); // telunjuk
-    if (K.idleKhas?.some(k => k.lentik)) for (const ruas of telapakTari) {
+    const salam = n === "R" && K.idleKhas?.some(k => k.salam);
+    const jari = salam ? jariSalam : K.idleKhas?.some(k => k.lentik) ? telapakTari : [];
+    for (const [iJari, ruas] of jari.entries()) {
       // Sumbu yang sama sepanjang jari supaya penampang tidak terpuntir di buku jari.
       const tangan = sapu({ tulang: n === "R" ? "tanganR" : "tanganL", huruf: "s", ruas, skala: [1,1,.78] }, false, new THREE.Vector3(0,0,1));
       const awal = pos.length / 3;
@@ -450,7 +462,7 @@ export function cetak(K: Karakter): Cetakan {
         const jauh = ALAS-tangan.pos[i+1];
         pos.push(g[0]+tangan.pos[i], g[1]-jauh, g[2]+tangan.pos[i+2]);
         nor.push(tangan.nor[i],tangan.nor[i+1],tangan.nor[i+2]);
-        uv.push(huruf.kode("s"), 0);
+        uv.push(huruf.kode(salam && iJari >= 3 ? "S" : "s"), salam ? 1 : 0);
         info.push(l,3); kulit.push(t,t,1,60);
       }
       idx.push(...tangan.idx.map(i=>i+awal));

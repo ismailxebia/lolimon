@@ -6,6 +6,7 @@
  *  - pantulan air dan bayangan: memakai kartu yang lebih sedikit lagi.
  */
 import * as THREE from "three";
+import { hemat } from "../mutu";
 import { rng } from "../textures";
 
 const DEKAT = 8, BATAS = 27, SISA = 0.3, PITA = 0.12, PETAK = 7;
@@ -56,9 +57,10 @@ export function penyingkir(isi: THREE.Object3D[], G: Gedung[]) {
   };
 }
 /** bayangan cukup separuh kartu. */
-export const HEMAT_BAYANG = 0.55;
+export const HEMAT_BAYANG = hemat(0.42, 0.55);
+const PANTUL = hemat(0.24, 0.36);
 /** arah bayangan jatuh per satuan tinggi. */
-const JATUH = new THREE.Vector3(1.1, 0, -0.77);
+export const JATUH = new THREE.Vector3(1.1, 0, -0.77);
 
 interface Petak { m: THREE.Mesh; g: THREE.InstancedBufferGeometry; n: number; c: THREE.Vector3; r: number; bayang: boolean; pakai: number }
 interface Sebaran { im: THREE.InstancedMesh[]; isi: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number; k: number }[] }
@@ -115,7 +117,7 @@ export class Lod {
     for (const b of this.bentuk) { b.k = this.pilih(Math.hypot(b.x - fokus.x, b.z - fokus.z), b.k, b.m.length); b.m.forEach((m, i) => (m.visible = i === b.k)); A.atap[b.k]++; }
   }
   /** pantulan di air cukup sepertiga kartu. */
-  pantul(nyala: boolean) { lod.uPas.value = nyala ? 0.36 : 1; for (const p of this.petak) p.g.instanceCount = nyala ? Math.ceil(p.pakai * 0.36) : p.pakai; }
+  pantul(nyala: boolean) { lod.uPas.value = nyala ? PANTUL : 1; for (const p of this.petak) p.g.instanceCount = nyala ? Math.ceil(p.pakai * PANTUL) : p.pakai; }
   /** apakah salah satu titik ini ada di layar? */
   tampak(titik: THREE.Vector3[], r: number) { for (const c of titik) if (this.fr.intersectsSphere(this.bola.set(c, r))) return true; return false; }
 }

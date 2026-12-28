@@ -4,6 +4,7 @@ import type { Game } from "./game";
 import type { Gaya, Move, Side } from "./data";
 import type { Actor } from "./sprite";
 import { SARPANA } from "./sarpana";
+import { BELUHIMA } from "./jurusBeluhima";
 import { LAYANGGA } from "./layangga";
 import { MERAKARA } from "./merakara";
 import { pusaran } from "./tinta";
@@ -61,6 +62,7 @@ const SCENES: Record<string, Adegan> = {
   ...MERAKARA,
   ...LAYANGGA,
   ...SARPANA,
+  ...BELUHIMA,
   /* ============ CAKAR BARA: tiga terkaman dari tiga arah, masing-masing ditentukan tekanan pemain ============ */
   async cakar(g, a, d, hit) {
     g.cam.cut((t) => shot(P(a, 4.1 - t * 0.5, 1.9, 0.5), a.at(0.5, 0.98), 36, { range: 3.5, roll: -4, focus: a.at(0.6, 1) }));

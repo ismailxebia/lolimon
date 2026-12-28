@@ -1,24 +1,30 @@
 import * as THREE from "three";
 import { LAWAN, LIAR_SAJA, MONSTERS, TRAINERS } from "./data";
+import { bisaPadat, buatPadat, type Padat } from "./lembarPadat";
+import { HP } from "./mutu";
+import { KARAKTER } from "./tokoh/karakter";
 
 export interface AnimMeta { start: number; count: number; fps: number; loop: boolean; lebar?: { x: number; w: number; asal: [number, number][] } }
 export interface SheetMeta { w: number; h: number; ox: number; oy: number; cols: number; dirs: number; rows?: number; ppu: number; anims: Record<string, AnimMeta> }
 /** badan 3D yang dirender ke tekstur tiap frame: tokoh (tokoh/piksel.ts) atau monster imut (tokoh/makhluk.ts). */
 export interface Hidup { readonly bayangan: THREE.Texture; pose(klip: string, t: number, dt: number, kedip?: boolean, pos?: THREE.Vector3, hadap?: number): void; render(yaw: number, pitch: number, cahaya?: number): void }
-export interface Sheet { meta: SheetMeta; color: THREE.Texture; aux: THREE.Texture; /** pengganti lembar gambar. */ live?: Hidup }
+export interface Sheet { meta: SheetMeta; color: THREE.Texture; aux: THREE.Texture; /** pengganti lembar gambar. */ live?: Hidup; /** lembar versi HP: `color` berisi nomor, warnanya di tabel. */ padat?: Padat }
 
 const loader = new THREE.TextureLoader();
-export async function loadSheets(onProgress: (p: number) => void, studio?: string): Promise<Record<string, Sheet>> {
+export async function loadSheets(onProgress: (p: number) => void, studio?: string, r?: THREE.WebGLRenderer, awal: string[] = []): Promise<Record<string, Sheet>> {
   const meta: Record<string, SheetMeta> = await (await fetch("/sprites/meta.json")).json();
   // Lembar monster uji berukuran besar. Muat hanya petarung yang bisa tampil.
   const pemain = studio ? [studio] : Object.values(TRAINERS).map(t => t.monster ?? "singabara");
   const names = Object.keys(meta).filter(n => !(n in MONSTERS) || n === LAWAN || LIAR_SAJA.includes(n) || pemain.includes(n));
   let done = 0;
   const tick = <T,>(v: T) => { onProgress(++done / (names.length * 2)); return v; };
-  const out: Record<string, Sheet> = {}, faces: Promise<void>[] = [];
+  const out: Record<string, Sheet> = {}, faces: Promise<void>[] = [], padat = HP && !!r && bisaPadat();
   // potret dipakai CSS; dimuat di sini supaya dialog pertama tidak kosong. Bukan decode(): itu bisa menggantung di tab latar belakang
   for (const n of Object.keys(TRAINERS)) faces.push(new Promise<void>((ok) => { const i = new Image(); i.onload = i.onerror = () => ok(); i.src = `/sprites/${n}.potret.png`; }));
   await Promise.all(names.map(async (n) => {
+    // HP: tokoh 3D tidak butuh lembarnya, dan monster yang belum tampil dimuat nanti saat dipanggil
+    if (padat && n in KARAKTER) return void tick(tick(0));
+    if (padat && n !== "arca" && n !== "kala") { const m = meta[n], p = buatPadat(r, n, m.w * m.cols, m.h * (m.rows ?? m.dirs)); out[n] = { meta: m, color: p.nomor, aux: p.aux, padat: p }; if (!(n in MONSTERS) || n === LAWAN || awal.includes(n)) await p.siap(); return void tick(tick(0)); }
     const [color, aux] = await Promise.all([loader.loadAsync(`/sprites/${n}.png`).then(tick), loader.loadAsync(`/sprites/${n}.aux.png`).then(tick)]);
     color.colorSpace = THREE.SRGBColorSpace;
     color.magFilter = color.minFilter = THREE.LinearFilter;
@@ -51,6 +57,7 @@ export function spriteMaterial(sheet: Sheet) {
     uDissolveCol: { value: new THREE.Color(1, 0.6, 0.2) },
     uTint: { value: new THREE.Color(1, 1, 1) },
     uHover: { value: 0 },
+    ...(HP ? uPadat(sheet) : {}),
   };
   const m = new THREE.MeshLambertMaterial({ map: sheet.color, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
@@ -64,7 +71,7 @@ export function spriteMaterial(sheet: Sheet) {
         gl_Position.z = nearer.z / nearer.w * gl_Position.w;`);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
-        uniform sampler2D uAux; uniform vec4 uCell, uFlash, uRim; uniform vec2 uSheet; uniform float uGlow, uDissolve, uKey, uHover; uniform vec3 uDissolveCol, uTint;
+        uniform sampler2D uAux; uniform vec4 uCell, uFlash, uRim; uniform vec2 uSheet; uniform float uGlow, uDissolve, uKey, uHover; uniform vec3 uDissolveCol, uTint;${HP ? GLSL_PADAT : ""}
         varying vec2 vCell;
         float hashS(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hashS(i), hashS(i + vec2(1, 0)), f.x), mix(hashS(i + vec2(0, 1)), hashS(i + vec2(1, 1)), f.x), f.y); }`)
@@ -75,8 +82,8 @@ export function spriteMaterial(sheet: Sheet) {
         vec2 fw = max(fwidth(vCell * uCell.zw * uSheet), 1e-4);
         vec2 seam = floor(px + 0.5);
         vec2 q = seam + clamp((px - seam) / fw, -0.5, 0.5);
-        vec4 col = texture2D(map, q / uSheet);
-        vec4 aux = texture2D(uAux, texel / uSheet);
+        ${HP ? "vec4 col = warnaPadat(map, q, uSheet), aux = auxPadat(map, uAux, texel / uSheet);" : `vec4 col = texture2D(map, q / uSheet);
+        vec4 aux = texture2D(uAux, texel / uSheet);`}
         if (col.a < 0.5) discard;
         diffuseColor.rgb *= col.rgb / col.a * uTint;`)
       .replace("#include <normal_fragment_maps>", `
@@ -110,13 +117,32 @@ export function spriteMaterial(sheet: Sheet) {
   return Object.assign(m, { u });
 }
 
+/** HP: membaca lembar padat. Titik campurnya dihitung sendiri dari empat piksel, sama seperti penyaring kartu grafis pada lembar biasa. */
+export const GLSL_PADAT = `
+        uniform float uPadat; uniform sampler2D uTabel;
+        ivec2 nomorPadat(vec4 s){ int i = int(s.r * 255.0 + 0.5) + int(s.g * 255.0 + 0.5) * 256; return ivec2(i & 127, i >> 7); }
+        vec4 titikPadat(sampler2D m, vec2 p, vec2 L){ return texelFetch(uTabel, nomorPadat(texelFetch(m, ivec2(clamp(p, vec2(0.0), L - 1.0)), 0)), 0); }
+        vec4 warnaPadat(sampler2D m, vec2 p, vec2 L){
+          if (uPadat < 0.5) return texture2D(m, p / L); vec2 q = p - 0.5, i = floor(q), f = q - i;
+          vec4 a = titikPadat(m, i, L), b = titikPadat(m, i + vec2(1, 0), L), c = titikPadat(m, i + vec2(0, 1), L), d = titikPadat(m, i + vec2(1, 1), L); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+        vec4 auxPadat(sampler2D m, sampler2D x, vec2 u){ return uPadat < 0.5 ? texture2D(x, u) : texelFetch(x, nomorPadat(texture2D(m, u)), 0); }
+        float isiPadat(vec4 s){ return uPadat < 0.5 ? s.a : step(0.001, s.r + s.g); }`;
+export const uPadat = (s: Sheet) => ({ uPadat: { value: s.padat ? 1 : 0 }, uTabel: { value: s.padat?.warna ?? s.color } });
+const pakaiPadat = (u: object, s: Sheet) => { const U = u as ReturnType<typeof uPadat>; if (!U.uPadat) return; U.uPadat.value = s.padat ? 1 : 0; U.uTabel.value = s.padat?.warna ?? s.color; void s.padat?.siap(); };
+/** siluet untuk bayangan: lembar padat tidak punya alfa, yang bernomor nol kosong. */
+function dalamPadat(m: THREE.MeshDepthMaterial, s: Sheet) {
+  if (!HP) return m; const u = uPadat(s); m.userData.u = u;
+  m.onBeforeCompile = (q) => { Object.assign(q.uniforms, u); q.fragmentShader = q.fragmentShader.replace("#include <common>", `#include <common>\n${GLSL_PADAT}`).replace("#include <map_fragment>", "diffuseColor.a *= isiPadat(texture2D(map, vMapUv));"); };
+  return m;
+}
+
 /** aura: lidah energi yang naik dari siluet sprite, dihitung dari alpha lembar yang sama. */
 function auraMaterial(sheet: Sheet, cell: THREE.IUniform, size: THREE.IUniform) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    uniforms: { map: { value: sheet.color }, uCell: cell, uSheet: size, c: { value: new THREE.Color(1, 0.6, 0.2) }, k: { value: 0 }, t: { value: 0 } },
+    uniforms: { map: { value: sheet.color }, uCell: cell, uSheet: size, c: { value: new THREE.Color(1, 0.6, 0.2) }, k: { value: 0 }, t: { value: 0 }, ...(HP ? uPadat(sheet) : {}) },
     vertexShader: "varying vec2 u; void main(){ u = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); m.z -= 0.05; gl_Position = projectionMatrix * m; }",
-    fragmentShader: `varying vec2 u; uniform sampler2D map; uniform vec4 uCell; uniform vec2 uSheet; uniform vec3 c; uniform float k, t;
+    fragmentShader: `varying vec2 u; uniform sampler2D map; uniform vec4 uCell; uniform vec2 uSheet; uniform vec3 c; uniform float k, t;${HP ? GLSL_PADAT : ""}
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main(){
@@ -124,9 +150,9 @@ function auraMaterial(sheet: Sheet, cell: THREE.IUniform, size: THREE.IUniform) 
         float sway = (n(vec2(p.x * 0.09, p.y * 0.07 - t * 3.0)) - 0.5) * 9.0;
         for (int i = 0; i < 11; i++) {
           float f = float(i) * 1.7; vec2 q = p - vec2(sway * f / 18.0, f);
-          for (int j = -1; j < 2; j++) { vec2 w = q + vec2(float(j) * 2.0, 1.0); if (w.x > 0.5 && w.y > 0.5 && w.x < C.x - 0.5 && w.y < C.y - 0.5) s = max(s, texture2D(map, (o + w) / uSheet).a * (1.0 - f / 19.0)); }
+          for (int j = -1; j < 2; j++) { vec2 w = q + vec2(float(j) * 2.0, 1.0); if (w.x > 0.5 && w.y > 0.5 && w.x < C.x - 0.5 && w.y < C.y - 0.5) s = max(s, ${HP ? "isiPadat(texture2D(map, (o + w) / uSheet))" : "texture2D(map, (o + w) / uSheet).a"} * (1.0 - f / 19.0)); }
         }
-        if (texture2D(map, (o + p) / uSheet).a > 0.5) discard;
+        if (${HP ? "isiPadat(texture2D(map, (o + p) / uSheet))" : "texture2D(map, (o + p) / uSheet).a"} > 0.5) discard;
         float v = s * (0.5 + k * 0.42) - n(p * 0.15 - vec2(0.0, t * 6.0)) * 0.72 - n(p * 0.41 - vec2(3.0, t * 11.0)) * 0.24;
         if (v < 0.05) discard;
         gl_FragColor = vec4((v > 0.5 ? c * 1.5 + 0.35 : v > 0.24 ? c * 1.25 : c * 0.5) * min(1.0, k * 1.4), 1.0);
@@ -204,7 +230,7 @@ export class Actor {
     this.shadow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.shadowMap, alphaTest: 0.5, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
     this.shadow.castShadow = true;
     this.shadow.frustumCulled = false;
-    this.shadow.customDepthMaterial = new THREE.MeshDepthMaterial({ map: this.shadowMap, alphaTest: 0.5, side: THREE.DoubleSide });
+    this.shadow.customDepthMaterial = dalamPadat(new THREE.MeshDepthMaterial({ map: this.shadowMap, alphaTest: 0.5, side: THREE.DoubleSide }), sheet);
 
     this.blobMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: 0x000000, opacity: 0.55 });
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.blobMat);
@@ -226,6 +252,7 @@ export class Actor {
     this.mat.map = sheet.color; this.mat.u.uAux.value = sheet.aux;
     this.mat.u.uSheet.value.set(w * cols, h * rows); this.mat.u.uCell.value.set(0, 0, 1 / cols, 1 / rows);
     this.aura.material.uniforms.map.value = sheet.color;
+    if (HP) for (const u of [this.mat.u, this.aura.material.uniforms, this.shadow.customDepthMaterial!.userData.u]) pakaiPadat(u, sheet);
     this.mesh.geometry.dispose();
     this.mesh.geometry = this.shadow.geometry = this.aura.geometry = plane(sheet.meta);
     if (!old.live) this.shadowMap.dispose();
@@ -254,6 +281,7 @@ export class Actor {
   get fase() { return (this.t / this.sheet.meta.anims[this.anim].count) % 1; }
   punya(name: string) { return name in this.sheet.meta.anims; }
   get live() { return !!this.sheet.live; }
+  get lembar() { return this.sheet; }
   face(p: THREE.Vector3) { this.facing = Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   /** titik pada tubuh: maju, atas, kanan relatif arah hadap. */
   at(fwd: number, up: number, side = 0, out = new THREE.Vector3()) {

@@ -55,6 +55,10 @@ export interface Arena {
   runeColor: { value: THREE.Color };
   /** 0 = siang tenang, 1 = gelap mencekam. */
   gloom: number;
+  /** malam bulan: jendela dan berkas mataharinya ikut padam. */
+  malam: number;
+  /** arah cahaya untuk bayangan tokoh; dipakai bersama keempat tokoh. */
+  arahBayang: THREE.Vector3;
   setMood: (color: THREE.ColorRepresentation) => void;
   /** warna suasana gelap yang terakhir dipasang. */
   mood: THREE.Color;
@@ -416,16 +420,16 @@ export function buildArena(scene: THREE.Scene, sheets: Record<string, Sheet>): A
   const calm = { sky: new THREE.Color("#b4b8dc"), grd: new THREE.Color("#7a5842") };
   const v = new THREE.Vector3(), w = new THREE.Vector3(), mtx = new THREE.Matrix4();
   const self: Arena = {
-    key, hemi, fill, braziers, gate, rockMat, runes, runeColor, gloom: 0,
+    key, hemi, fill, braziers, gate, rockMat, runes, runeColor, gloom: 0, malam: 0, arahBayang: new THREE.Vector3().sub(LIGHT_POS).normalize(),
     setMood: (c) => void mood.set(c), mood,
     update(t, look, cam, adegan) {
-      const g = self.gloom;
+      const g = self.gloom, n = self.malam;
       key.intensity = 6600 * (1 - g * 0.9);
       hemi.intensity = 2.6 * (1 - g * 0.62);
       hemi.color.copy(calm.sky).lerp(mood, g);
       hemi.groundColor.copy(calm.grd).lerp(mood, g * 0.6);
       fill.intensity = 0.75 * (1 - g * 0.5);
-      paneMat.color.setRGB(5.2, 4.7, 3.7).multiplyScalar(1 - g * 0.8);
+      paneMat.color.setRGB(5.2, 4.7, 3.7).multiplyScalar((1 - g * 0.8) * (1 - n)); if (n > 0) { paneMat.color.r += 0.10 * n; paneMat.color.g += 0.2 * n; paneMat.color.b += 0.46 * n; }
       for (const b of braziers) {
         const f = 0.82 + 0.1 * Math.sin(t * 11 + b.seed) + 0.08 * Math.sin(t * 23.7 + b.seed * 2);
         b.light.intensity = 34 * f;
@@ -443,7 +447,7 @@ export function buildArena(scene: THREE.Scene, sheets: Record<string, Sheet>): A
       }
       for (const b of beams) {
         b.mat.uniforms.uT.value = t;
-        b.mat.uniforms.uC.value.setRGB(1, 0.8, 0.52).multiplyScalar(1 - g * 0.85);
+        b.mat.uniforms.uC.value.setRGB(1, 0.8, 0.52).multiplyScalar((1 - g * 0.85) * (1 - n));
         w.copy(b.m.position).addScaledVector(dir, 6).sub(v).normalize();
         const x = new THREE.Vector3().crossVectors(dir, w).normalize();
         const zz = new THREE.Vector3().crossVectors(x, dir);

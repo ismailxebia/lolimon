@@ -1,4 +1,4 @@
-/** MONSTER IMUT: anakan ketiga monster pemain, teman keliling kampung. Kepala sebesar badan, kaki pendek, mata besar.
+/** MONSTER IMUT: anakan monster pemain dan Beluhima, teman keliling kampung. Kepala sebesar badan, kaki pendek, mata besar.
  *  Satuan badan: 23 piksel. +Z ke depan, +X sisi kiri hewan, Y = 0 di telapak. */
 import { bidang, euler, Pahat, satuan, type Cap, type Gaya, type Jenis, type Klip, type V3 } from "./makhluk";
 
@@ -164,6 +164,35 @@ const merak: Jenis<Pose> = {
     return s.keluar();
   },
 };
-export const IMUT: Record<string, Jenis<Pose>> = { singabara: singa, merakara: merak, layangga: tupai };
+/* ---------- BELUHIMA kecil ---------- */
+/** mata roh: bundar, menyala dari dalam, tanpa pupil. */
+const MATA_ROH: [Cap[], Cap[], Cap[], Cap[]] = [[[".KKK.", "KIIIK", "KIJWK", "KIWWK", "KIJIK", ".KKK."], [".KK.", "KIIK", "KJWK", "KWWK", "KIIK", ".KK."], [".K.", "KIK", "KWK", "KJK", "KIK", ".K."], ["K.", "KI", "KW", "KI", "K."]], MATA[1], MATA[2], MATA[3]];
+const PARUH_ROH: [Cap[], Cap[]] = [[[".E.", "EFE", ".F."], ["EE", "EF", ".F"], []], [[".E.", "EFE", "FLF", ".F."], ["EE", "LF", ".F"], []]];
+const beluk: Jenis<Pose> = {
+  nama: "beluhima", dasar, klip: gerak(true), mata: MATA_ROH, mulut: PARUH_ROH, pipi: PIPI, hati: 0.8,
+  tinta: { K: "#1d3f72", W: "#ffffff", I: "#35cdec", J: "#a4f3ff", P: "#c9b4e6", E: "#535170", F: "#312f4b", L: "#e0708c" },
+  bahan: {
+    bulu: { w: ["#4b4a86", "#6466a3", "#828abf", "#a9b8dc"], tepi: "#262352" }, kerah: { w: ["#46508a", "#6474a8", "#8ba0c8", "#bcd2e8"], tepi: "#262352" }, gelap: { w: ["#363063", "#4d467f", "#6a659e", "#8f8cc0"], tepi: "#1d1a3e" }, muka: { w: ["#b4aed0", "#d8d4e8", "#f0eff8", "#ffffff"], tepi: "#565289" },
+    es: { w: ["#5fa6c9", "#8ad3e8", "#bdeef8", "#ffffff"], tepi: "#3f6f98", nyala: 0.36 }, roh: { w: ["#8f9fc8", "#b4c8e4", "#d7e4f4", "#f8fcff"], tepi: "#8e9ac4", nyala: 0.16 },
+  },
+  bangun(p, g, T) {
+    const s = new Pahat(), D = Math.max(p.duduk * 0.6, p.tidur), y = lerp(0.68, 0.5, D) + p.y + 0.025 * Math.sin(T * 2.2) * (1 - D);
+    s.masuk([0, y, -0.04 + p.z], euler(p.pitch, 0, p.roll + g.miring * 12));
+    // ekor asap: dua gumpal yang menipis dan tertinggal
+    const o = (i: number) => Math.sin(T * 2.6 - i * 0.9) * 0.035 * i, S = (i: number): V3 => [o(i) - g.seret * 0.05 * i * i + p.ekor * 0.02 * i, Math.max(-0.2 - i * 0.125 + g.angin * 0.03 * i * i, 0.05 - y + 0.02 * i), -0.04 - (0.05 + g.angin * 0.09) * i];
+    s.mulai("asap", 0.08).batang(S(0), S(1.1), 0.23, 0.18, "bulu").batang(S(1.1), S(1.9), 0.18, 0.14, "es", "t = min(t, 1.0);").batang(S(1.9), S(3), 0.14, 0.09, "roh").batang(S(3), [S(4)[0] + 0.12, S(4)[1] + 0.05, S(4)[2]], 0.09, 0.03, "roh");
+    s.mulai("badan", 0.1).bola([0, 0, 0], [0.32, 0.34, 0.31], "bulu", undefined, "if (l.z > 0.3 && l.y > -0.62 + abs(l.x) * 0.9 && abs(l.x) < 0.62) m = @muka;");
+    for (const d of sisi) s.masuk([d * 0.27, 0.13, 0], euler(0, 0, d * (16 + p.sayap * 82 + g.naik * 8))).mulai("sayap", 0.04).bola([d * 0.05, -0.16, -0.03], [0.085, 0.29, 0.24], "gelap", euler(8), "if (l.y > 0.34) m = @kerah; else if (l.y < -0.42) { m = @es; } float q = length(vec2(l.y + 0.3, l.z) * vec2(1.0, 0.8)); if (q < 0.2) { m = @es; t = 3.0; }").batang([d * 0.05, -0.36, -0.06], [d * 0.07, -0.6, -0.14], 0.09, 0.015, "es").batang([d * 0.05, -0.34, 0.05], [d * 0.05, -0.54, 0.05], 0.08, 0.015, "es").keluar();
+    s.keluar();
+    wajah(s, p, g, [0, lerp(1.18, 0.94, D) - p.tidur * 0.05 + p.y + p.hu - g.naik * 0.05 + 0.025 * Math.sin(T * 2.2 - 0.4) * (1 - D), 0.06 + p.z + p.hz * 0.8 + p.tidur * 0.05]);
+    s.mulai("kerah", 0.03).bola([0, -0.33, 0], [0.37, 0.13, 0.35], "kerah", undefined, "", "float w = atan(l.x, l.z) * 4.5; d -= 0.055 * abs(sin(w)) * smoothstep(0.35, 0.9, length(l.xz));");
+    s.mulai("kepala", 0.1, 2).bola([0, 0, 0], [0.46, 0.42, 0.42], "bulu", undefined, "if (l.z > 0.0) { float a = abs(l.x); float h = length(vec2((a - 0.42) / 0.5, (l.y + 0.04) / 0.56)); if ((h < 1.0 || (a < 0.5 && l.y < 0.0 && l.y > -0.8 + a * 0.5)) && l.y < 0.12 + a * 1.2) m = @muka; }");
+    // tanduk es: batang melengkung dengan dua cabang
+    for (const d of sisi) { const q = (a: number, b: number, c: number): V3 => [d * a, b, c - g.angin * 0.02]; s.mulai("tanduk", 0.02).batang(q(0.05, 0.12, 0.42), q(0.2, 0.37, 0.24), 0.036, 0.066, "es").batang(q(0.2, 0.37, 0.24), q(0.36, 0.53, 0.1), 0.066, 0.064, "es").batang(q(0.36, 0.53, 0.1), q(0.33, 0.82, 0.04), 0.064, 0.02, "es").batang(q(0.35, 0.53, 0.1), q(0.57, 0.66, 0.05), 0.056, 0.02, "es").batang(q(0.24, 0.41, 0.2), q(0.19, 0.6, 0.17), 0.05, 0.02, "es"); }
+    s.tandai("muka", [0, 0, 0.4], [0, 0, 1]).tandai("mulut", [0, -0.13, 0.42], [0, 0, 1]); for (const [d, n] of [[-1, "R"], [1, "L"]] as const) s.tandai("mata" + n, [d * 0.21, 0.02, 0.37], [d * 0.52, 0, 0.85]).tandai("pipi" + n, [d * 0.32, -0.16, 0.3], [d * 0.72, 0, 0.69]);
+    return s.keluar();
+  },
+};
+export const IMUT: Record<string, Jenis<Pose>> = { singabara: singa, merakara: merak, layangga: tupai, beluhima: beluk };
 /** tinggi untuk balon, klik, dan letak hati. */
 export const TINGGI_IMUT = 0.86;

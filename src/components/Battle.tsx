@@ -5,6 +5,7 @@ import type { Game } from "@/game/game";
 import { daya, MAKS_CAP, MOODS, MONSTERS, LAWAN, PICK, Store, TRAINERS, monsterOf, type Mood, type Prompt, type Side, type UiState } from "@/game/data";
 import Kendali, { useSentuh } from "./Kendali";
 import { AksiLiar, KantongMap, LapisLiar } from "./Hutan";
+import LayarPenuh from "./LayarPenuh";
 import Peta from "./Peta";
 import Tangkas from "./Tangkas";
 import css from "./Battle.module.css";
@@ -49,12 +50,13 @@ export default function Battle() {
         </div>
       )}
       {s.phase === "error" && <div className={css.end}><h2 data-r="lose">Gagal memuat</h2><p>Game ini butuh WebGL 2. {err}</p></div>}
-      {game && s.phase !== "title" && (
-        <div className={css.tools}>
+      <div className={css.tools}>
+        {game && s.phase !== "title" && <>
           {s.phase === "peta" ? <button onClick={(e) => { e.currentTarget.blur(); game.toTitle(); }}>Ganti trainer</button> : <button onClick={() => game.toggleFast()} aria-pressed={s.fast}>{s.fast ? "2x" : "1x"}</button>}
           <button onClick={(e) => { if (s.phase === "peta") e.currentTarget.blur(); game.toggleSound(); }} aria-pressed={s.sound}>{s.sound ? "Suara nyala" : "Suara mati"}</button>
-        </div>
-      )}
+        </>}
+        <LayarPenuh />
+      </div>
     </main>
   );
 }
@@ -142,7 +144,7 @@ function Ask({ p, game, streak }: { p: Prompt; game: Game; streak: number }) {
   );
 }
 
-const KOLOM = 5; // wajah per baris, sama dengan .pick di CSS
+const KOLOM = 6; // Dua baris untuk sebelas trainer, termasuk layar mendatar.
 function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; onStart: () => void; onDuel: () => void }) {
   const ready = s.phase === "title" && !!game;
   const [mood, setMood] = useState<Mood>("biasa");
@@ -167,7 +169,7 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
         <>
           <Face key={s.trainer} id={s.trainer} mood={face} className={css.hero} />
           <div className={css.who} key={"w" + s.trainer}><h2>{who.name}</h2><p>{who.role}. {who.bio}</p><p className={css.mon} data-el={mon.el}>Monster: <b>{mon.name}</b>, {mon.title.toLowerCase()}</p></div>
-          <div className={css.pick} role="radiogroup" aria-label="Pilih trainer">
+          <div className={css.pick} style={{ "--kolom": KOLOM } as CSSProperties} role="radiogroup" aria-label="Pilih trainer">
             {PICK.map((id) => <button key={id} role="radio" data-tokoh={id} aria-checked={id === s.trainer} aria-label={TRAINERS[id].name} onClick={() => pick(id)}><Face id={id} mood={id === s.trainer ? "serius" : "biasa"} /></button>)}
           </div>
           <div className={css.mulai}><button className={css.go} onClick={onStart}>Mulai</button><button className={css.alt} onClick={onDuel}>Langsung duel</button></div>

@@ -6,10 +6,11 @@ import { finish, rng } from "../textures";
 import { texDasar } from "./cat";
 import { AIR, dalam, L2, LUAR, tinggi0, WILAYAH1, WILAYAH2, X0, X1 } from "./denah";
 import { angin } from "./angin";
+import { HP, hemat } from "../mutu";
 
 const LX = X0 - LUAR, LW = X1 - X0 + LUAR * 2, LZ = -13, LH = 18.5, JURAM: [number, number] = [-10.4, -9.35];
 /** bentuk perairan satu tempat: kotak peta tepi, dasar, bagian yang tertutup daratan, arah arus, dan bidang permukaannya. */
-export interface Kali { nama: string; lx: number; lz: number; lw: number; lh: number; dasar: (x: number, z: number) => number; darat: (x: number, z: number) => boolean; juram: [number, number]; arus: string; terjun: boolean; bidang: [number, number, number, number] }
+export interface Kali { nama: string; lx: number; lz: number; lw: number; lh: number; dasar: (x: number, z: number) => number; darat: (x: number, z: number) => boolean; juram: [number, number]; arus: string; terjun: boolean; bidang: [number, number, number, number]; /** dua kolam yang bercermin di x ini: `juram` jadi [jarak dari tengah, z], dan airnya jatuh selebar tirai. */ kembar?: number }
 const KAMPUNG: Kali = { nama: "AirKampung", lx: LX, lz: LZ, lw: LW, lh: LH, dasar: tinggi0, darat: (x, z) => dalam(WILAYAH1, x, z) || dalam(WILAYAH2, x, z), juram: JURAM, arus: "vec2(0.6, 0.0)", terjun: true, bidang: [X1 - X0 + LUAR * 2, 17.5, (X0 + X1) / 2, -4.0] };
 
 /** gelombang siap pakai yang bisa disambung: RG = kemiringan, B = tinggi, A = renda (garis batas sel, untuk buih dan jala cahaya). */
@@ -39,11 +40,17 @@ function petaAir({ lx: LX, lz: LZ, lw: LW, lh: LH, dasar: tinggi0, darat: tertut
   const t = finish(w, h, d, false, false); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
 }
 
+/** pantulan memakai kartu daun lebih sedikit. Di HP digambar ulang tiap dua frame: cerminnya menempel di dunia (bukan di layar) dan digoyang riak, jadi selisihnya tidak terlihat. */
+export function cermin(R: Reflector, lod: { pantul: (nyala: boolean) => void }) {
+  const asli = R.onBeforeRender; let n = 0;
+  R.onBeforeRender = (...a) => { if (HP && n++ % 2) return; lod.pantul(true); asli.apply(R, a); lod.pantul(false); };
+}
 export interface Air {
   grup: THREE.Group;
   uSurya: { value: THREE.Color };
   uDalam: { value: THREE.Color };
   uDangkal: { value: THREE.Color };
+  uGel: { value: THREE.Texture };
   /** riak melingkar: ikan meloncat, pelampung, getaran. */
   riak: (x: number, z: number, kuat?: number) => void;
   update: (dt: number) => void;
@@ -56,7 +63,7 @@ export function buatAir(kamera: THREE.PerspectiveCamera, tempat = KAMPUNG): Air 
   const { lx: LX, lz: LZ, lw: LW, lh: LH, dasar: tinggi0, darat: tertutup, juram: JURAM } = tempat;
   const cincin = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 99, 0)), uSurya = { value: new THREE.Color("#ffd48a") }, uDalam = { value: new THREE.Color("#2c7fa6") }, uDangkal = { value: new THREE.Color("#9ccfb6") }, uGel = { value: texGelombang() };
   const [w, d, bx, bz] = tempat.bidang, g = new THREE.PlaneGeometry(w, d), r = new Reflector(g, {
-    textureWidth: 768, textureHeight: 432, clipBias: 0.02, multisample: 0,
+    textureWidth: hemat(512, 768), textureHeight: hemat(288, 432), clipBias: 0.02, multisample: 0,
     shader: {
       name: tempat.nama,
       uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uT: angin.uT, uKuat: angin.uKuat, uPutar: angin.uPutar, uPeta: { value: petaAir(tempat) }, uGel, uDasar: { value: texDasar().map }, uCincin: { value: cincin }, uSurya, uDalam, uDangkal },
@@ -67,7 +74,7 @@ export function buatAir(kamera: THREE.PerspectiveCamera, tempat = KAMPUNG): Air 
         vec4 alir(vec2 p, float s, vec2 geser){ return mix(texture2D(uGel, (p - oa) * s + geser), texture2D(uGel, (p - ob) * s + geser + 0.37), lebur); }
         void main(){
           vec2 p = (floor(vW.xz * 32.0) + 0.5) / 32.0; vec4 m = texture2D(uPeta, (p - vec2(${f1(LX)}, ${f1(LZ)})) / vec2(${f1(LW)}, ${f1(LH)})); float tepi = m.r * 3.0, dal = m.g * 1.3;
-          vec2 wf = p - vec2(${f1(JURAM[0])}, ${f1(JURAM[1])}); float jw = length(wf * vec2(0.8, 1.0)), kanal = ${tempat.terjun ? "smoothstep(-7.5, -3.5, p.x)" : "1.0"}, pelan = texture2D(uGel, p * 0.021 + uT * 0.004).b;
+          ${tempat.kembar === undefined ? `vec2 wf = p - vec2(${f1(JURAM[0])}, ${f1(JURAM[1])}); float jw = length(wf * vec2(0.8, 1.0))` : `float kx = p.x - ${f1(tempat.kembar)}, ku = abs(kx) - ${f1(JURAM[0])}; vec2 wf = vec2(sign(kx) * sign(ku) * max(abs(ku) - 0.95, 0.0), p.y - ${f1(JURAM[1])}); float jw = length(wf) * 1.9`}, kanal = ${tempat.terjun ? "smoothstep(-7.5, -3.5, p.x)" : "1.0"}, pelan = texture2D(uGel, p * 0.021 + uT * 0.004).b;
           vec2 arus = mix(wf / (jw + 0.5) * (0.75 * exp(-jw * 0.3) + 0.08) + vec2(0.07, 0.05), ${tempat.arus}, kanal) * (0.3 + 0.7 * smoothstep(0.0, 0.7, tepi));
           float f = uT * 0.28 + pelan * 2.0, a = fract(f), b = fract(f + 0.5); lebur = abs(a * 2.0 - 1.0); oa = arus * (a - 0.5) / 0.28; ob = arus * (b - 0.5) / 0.28;
           // gelombang: besar pelan, kecil cepat; petak berangin dan petak tenang bergantian
@@ -120,5 +127,5 @@ export function buatAir(kamera: THREE.PerspectiveCamera, tempat = KAMPUNG): Air 
   const mj = new THREE.Mesh(terjun, mt); mj.position.x = JURAM[0]; if (tempat.terjun) grup.add(mj);
   const titik: THREE.Vector3[] = []; for (let x = LX + 1; x < LX + LW; x += 2) for (let z = LZ + 0.5; z < LZ + LH; z += 1.6) if (tinggi0(x, z) < AIR && !tertutup(x, z)) titik.push(new THREE.Vector3(x, AIR, z));
   let ke = 0;
-  return { grup, titik, uSurya, uDalam, uDangkal, reflektor: r, riak: (x, z, kuat = 1) => { cincin[ke].set(x, z, 0, kuat); ke = (ke + 1) % 6; }, update: (dt) => { for (const c of cincin) c.z += dt; } };
+  return { grup, titik, uSurya, uDalam, uDangkal, uGel, reflektor: r, riak: (x, z, kuat = 1) => { cincin[ke].set(x, z, 0, kuat); ke = (ke + 1) % 6; }, update: (dt) => { for (const c of cincin) c.z += dt; } };
 }

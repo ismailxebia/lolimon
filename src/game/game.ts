@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { buildArena, FLOOR, HALL, LIGHT_POS, type Arena } from "./arena";
+import { buildArena, FLOOR, HALL, type Arena } from "./arena";
 import { Actor, loadSheets, type Sheet } from "./sprite";
 import { KARAKTER } from "./tokoh/karakter";
 import { Makhluk } from "./tokoh/makhluk";
+import { Beluhima } from "./tokoh/beluhima";
 import { IMUT } from "./tokoh/imut";
 import { Tokoh } from "./tokoh/piksel";
 import { Fx } from "./fx";
@@ -13,8 +14,11 @@ import { aturKantong, MAKS_ISI, muatKantong, nyawaLiar, peluang, type Liar } fro
 import { Gelanggang } from "./gelanggang";
 import { jurusLiar, kaburLiar, munculLiar, usaiLiar } from "./liar";
 import { bersihkanSegel, panaskanTangkap, tangkapLiar } from "./tangkap";
+import { panaskanBulan, Rembulan } from "./bulan";
+import { panaskanEmbun, pulihkan, sapuEmbun } from "./embun";
 import { lepasHangat, pasangHangat } from "./hangat";
-import { daya, freshFighters, MONSTERS, monsterId, monsterOf, Store, tim, TRAINERS, type AkhirLiar, type Grade, type Mood, type Move, type Prompt, type Side } from "./data";
+import { HP, Pengatur } from "./mutu";
+import { daya, freshFighters, LAWAN, MONSTERS, monsterId, monsterOf, Store, tim, TRAINERS, type AkhirLiar, type Grade, type Mood, type Move, type Prompt, type Side } from "./data";
 import { intro, playMove, trainerCall, finale, react } from "./scenes";
 import { ease } from "./panggung";
 import { Tangkas } from "./tangkas";
@@ -94,7 +98,7 @@ export class Game {
 
   async init() {
     aturKantong(this.store, muatKantong());
-    const sheets = await loadSheets((p) => this.store.set({ progress: p * 0.5 }), this.studio);
+    const sheets = await loadSheets((p) => this.store.set({ progress: p * 0.5 }), this.studio, this.renderer, [monsterId("player", this.store.state.trainer)]);
     if (this.dead) return;
     this.arena = buildArena(this.scene, sheets); const candi = this.scene.children.filter((o) => !(o instanceof THREE.Light));
     // trainer 3D dirender langsung; sisanya memakai lembar sprite
@@ -105,11 +109,13 @@ export class Game {
     }
     // monster imut yang mengekor di kampung; dirender dengan cara yang sama
     if (!this.studio) for (const [id, j] of Object.entries(IMUT)) { const m = new Makhluk(this.renderer, j); this.tokoh.push(m); sheets[`${id}-imut`] = { meta: m.meta, color: m.color, aux: m.aux, live: m }; }
+    // monster duel yang badannya 3D langsung; sisi lawan punya badan sendiri supaya dua yang sejenis bisa berhadapan
+    for (const id of !this.studio ? ["beluhima", "beluhima~lawan"] : this.studio === "beluhima" ? ["beluhima"] : []) { const m = new Beluhima(this.renderer); m.pose("idle", 0, 1); m.render(0, 0.1, 0); this.tokoh.push(m); sheets[id] = { meta: m.meta, color: m.color, aux: m.aux, live: m }; }
     this.sheets = sheets;
     this.fx = new Fx(this.scene, this.arena.rockMat);
     this.vfx = new Vfx(this.fx, this.scene);
-    const dir = new V().subVectors(new V(0, 0, 0), LIGHT_POS).normalize();
-    const monster = (side: Side) => { const id = side === "player" && this.studio ? this.studio : monsterId(side, this.store.state.trainer); return new Actor(id, sheets[id], this.scene, dir, MONSTERS[id].gaya.tubuh); };
+    const dir = this.arena.arahBayang;
+    const monster = (side: Side) => { const id = side === "player" && this.studio ? this.studio : monsterId(side, this.store.state.trainer); return new Actor(id, this.lembarSisi(side, id), this.scene, dir, MONSTERS[id].gaya.tubuh); };
     this.lion = monster("player").place(0.1, 0, 3.3, Math.PI);
     this.rhino = monster("enemy").place(0, 0, -3.3, 0);
     this.raka = new Actor(this.store.state.trainer, sheets[this.store.state.trainer], this.scene, dir, { near: 0.35, blob: 1.25, height: 1.72 }).place(-2.35, 0, 3.75, 0);
@@ -126,8 +132,8 @@ export class Game {
       let langkah = 0; const jeda = async () => { this.store.set({ progress: Math.min(0.98, 0.5 + ++langkah * 0.0155) }); await new Promise((ok) => setTimeout(ok)); };
       this.peta = new Peta(this, sheets); await this.peta.bangun(jeda); if (this.dead) return;
       this.gelanggang = new Gelanggang(this, candi); await this.gelanggang.bangun(jeda); if (this.dead) return;
-      this.peta.panaskan(); await jeda(); pasangHangat(this.renderer); panaskanTangkap(this); await jeda();
-    }
+      this.peta.panaskan(); await jeda(); pasangHangat(this.renderer); panaskanTangkap(this); await jeda(); panaskanEmbun(this); panaskanBulan(this); await jeda();
+    } else if (this.studio === "beluhima") { pasangHangat(this.renderer); panaskanEmbun(this); panaskanBulan(this); }
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.rakaDir = this.raka.facing; this.poseTitle(true);
     this.cam.cut(this.titleShot);
@@ -161,7 +167,7 @@ export class Game {
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("wheel", this.onWheel);
     this.sound.dispose();
-    for (const t of this.tokoh) t.buang();
+    for (const t of this.tokoh) t.buang(); this.peta?.candi.buang();
     this.post?.composer.dispose(); lepasHangat();
     this.renderer.dispose();
   }
@@ -267,20 +273,23 @@ export class Game {
     this.sound.play("select");
   }
   /** monster pemain mengikuti trainernya; muncul dari kepulan warnanya sendiri. */
-  private pasangMonster() {
-    const id = monsterId("player", this.store.state.trainer), a = this.lion;
+  private pasangMonster(diam = false) {
+    const id = monsterId("player", this.store.state.trainer), a = this.lion, padat = this.sheets[id].padat;
     if (a.name === id) return;
+    if (padat && !diam) return void padat.siap().then(() => { if (!this.dead && this.store.state.phase === "title" && monsterId("player", this.store.state.trainer) === id) this.pasangMonster(true); });
     const w = MONSTERS[id].gaya;
     a.swap(id, this.sheets[id], w.tubuh);
     a.play("roar", { restart: true });
     a.setAura(w.inti, 0);
     a.mat.u.uDissolveCol.value.set(w.inti);
+    this.lepasLembar();
     void this.tween(0.45, (k) => (a.mat.u.uDissolve.value = 1 - k), ease.out);
     this.fx.gather(a.center, 26, 2.2, [w.panas, w.inti], 0.1);
     void this.wait(1.6).then(() => { if (a.playing === "roar" && this.store.state.phase === "title") a.play("idle"); });
   }
   private resize = () => {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
+    if (HP) this.dpr = this.pengatur.rasio(w, h);
     this.renderer.setPixelRatio(this.dpr);
     this.camera.aspect = w / h;
     if (this.store.state.phase === "title") this.poseTitle(true);
@@ -456,15 +465,24 @@ export class Game {
   private frame = (now: number) => {
     if (this.dead) return;
     this.raf = requestAnimationFrame(this.frame);
+    if (HP && now - this.last < 10) return; // layar 120 Hz cukup 60: HP tidak cepat panas
     // cap waktu rAF bisa lebih tua dari performance.now(): jangan sampai waktu mundur
     const raw = Math.max(0, now - this.last) / 1000;
     this.last = now;
     if (this.paused) return;
-    this.tick(Math.min(raw, 1 / 20));
+    this.tick(Math.min(raw, HP ? 1 / 12 : 1 / 20)); // HP yang melambat tetap berjalan pada kecepatan waktu yang benar
+    if (HP) { if (this.pengatur.catat(raw)) this.resize(); return; }
     // turunkan resolusi bila perangkat kewalahan
     if (raw < 0.25) this.slowFrames = raw > 1 / 42 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5);
     if (this.slowFrames > 70 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr - 0.3); this.slowFrames = 0; this.resize(); }
   };
+  pengatur = new Pengatur();
+  private bayangKe = 0; private bayangDi = ""; private bayangPos = new V();
+  /** HP: selagi tidak ada yang bergerak cepat, bayangan digambar ulang tiap dua frame. Saat pemain lari atau jurus berlangsung tetap tiap frame, supaya menempel di kaki. */
+  private perluBayang() {
+    const di = this.diPeta ? this.peta.di : this.store.state.phase, p = this.diPeta ? this.peta.pemain.pos : this.lion.pos, baru = di !== this.bayangDi || p.distanceToSquared(this.bayangPos) > 1e-6; this.bayangDi = di; this.bayangPos.copy(p);
+    if (baru || (!this.diPeta && di !== "menu" && di !== "title")) this.bayangKe = 0; return this.bayangKe++ % 2 === 0;
+  }
   /** segitiga dan perintah gambar di frame sebelumnya. */
   beban = { segitiga: 0, gambar: 0 };
   tick(real: number) {
@@ -474,6 +492,7 @@ export class Game {
     const dt = real * k;
     // angka segitiga dihitung per frame, bukan per lintasan
     { const i = this.renderer.info; this.beban = { segitiga: i.render.triangles, gambar: i.render.calls }; i.reset(); }
+    if (HP) this.renderer.shadowMap.autoUpdate = this.perluBayang();
     this.time += dt;
     for (const t of [...this.tasks]) {
       t.t += t.real ? real : dt;
@@ -481,10 +500,11 @@ export class Game {
       t.fn?.(q);
       if (q >= 1) { this.tasks.delete(t); t.res(); }
     }
-    if (this.diPeta) { const f = this.peta.update(dt, real); this.post.render(this.time, real, f.fokus, f.rentang, f.bokeh); return; }
+    if (this.diPeta) { const f = this.peta.update(dt, real); if (HP) this.peta.scene.updateMatrixWorld(); this.post.render(this.time, real, f.fokus, f.rentang, f.bokeh); return; }
     this.updateCam(dt, real);
     if (this.gelanggang?.hidup) this.gelanggang.update(dt, this.cur.look); else this.ambient(dt);
-    if (!this.gelanggang?.hidup) this.arena.update(this.time, this.cur.look, this.camera, !this.bebasZoom(this.shotFn) || this.blendT < 1 || (this.shotFn === this.baseShot && this.lion.name === "layangga"));
+    this.arena.malam = this.rembulan.malam; if (!this.gelanggang?.hidup) this.arena.update(this.time, this.cur.look, this.camera, !this.bebasZoom(this.shotFn) || this.blendT < 1 || (this.shotFn === this.baseShot && this.lion.name === "layangga"));
+    this.rembulan.update();
     for (const a of [this.lion, this.rhino, this.raka, this.arga]) { a.hover += ((a === this.hover && this.free ? 1 : 0) - a.hover) * Math.min(1, real * 12); a.update(dt, this.camera); }
     this.fx.update(dt);
     this.post.render(this.time, real, this.cur.focus + this.tambah, this.cur.range + this.tambah * 0.35, this.cur.bokeh);
@@ -493,7 +513,8 @@ export class Game {
     this.emberT += dt;
     while (this.emberT > 0.045) {
       this.emberT -= 0.045;
-      for (const b of this.arena.braziers) {
+      for (const [i, b] of this.arena.braziers.entries()) {
+        const api = this.rembulan.obor(i); if (Math.random() > api) { if (this.rembulan.malam < 0.9 && Math.random() < 0.5) this.fx.emit({ n: 1, pos: b.pos, spread: 0.15, dir: new V(0.4, 1, 0), cone: 0.3, speed: [0.5, 1.2], drag: 0.6, life: [0.8, 1.6], size: [0.2, 0.55], colors: ["#4b5266", "#2a2f40"], alpha: 0.35, add: false }); continue; }
         this.fx.emit({ n: 1, pos: b.pos, spread: [0.2, 0.05, 0.2], dir: new V(0, 1, 0), cone: 0.15, speed: [1.1, 2.1], drag: 0.8, life: [0.35, 0.8], size: [0.55, 0.12], colors: ["#fff0a8", "#ffae2e", "#ff5a18", "#7a1a18"], gain: 1.5, kind: "flame" });
         if (Math.random() < 0.12) this.fx.emit({ n: 1, pos: b.pos, spread: 0.2, dir: new V(0, 1, 0), cone: 0.35, speed: [0.8, 1.8], swirl: 0, drag: 0.4, life: [1, 2.4], size: [0.05, 0.02], colors: ["#ffd070", "#ff6a20"], gain: 3 });
       }
@@ -501,10 +522,10 @@ export class Game {
     this.moteT += dt;
     while (this.moteT > 0.028) {
       this.moteT -= 0.028;
-      const lit = Math.random() < 0.75, t = Math.random();
+      const malam = this.rembulan.malam > 0.4, lit = !malam && Math.random() < 0.75, t = Math.random();
       const z = [-6.6, 0, 6.6][Math.floor(Math.random() * 3)];
       const p = lit ? new V(-11.5 + t * 12.5 + (Math.random() - 0.5) * 2, 6.8 - t * 6.2 + (Math.random() - 0.5) * 2.4, z * (1 - t * 0.55) + (Math.random() - 0.5) * 3 - t * 1.8) : new V((Math.random() - 0.5) * 18, Math.random() * 6, (Math.random() - 0.5) * 20);
-      this.fx.emit({ n: 1, pos: p, dir: new V(0.4, -0.25, 0.1), cone: 0.8, speed: [0.05, 0.28], life: [3, 7], size: [0.045, 0.03], colors: ["#ffe9bc", "#ffd592"], gain: lit ? 1.5 : 0.35, alpha: lit ? 0.85 : 0.5 });
+      this.fx.emit({ n: 1, pos: p, dir: new V(0.4, -0.25, 0.1), cone: 0.8, speed: [0.05, 0.28], life: [3, 7], size: [0.045, 0.03], colors: malam ? ["#bfe0ff", "#7fb4f0"] : ["#ffe9bc", "#ffd592"], gain: lit ? 1.5 : 0.35, alpha: lit ? 0.85 : 0.5 });
       if (Math.random() < 0.02) this.fx.emit({ n: 1, pos: new V((Math.random() - 0.5) * 14 - 2, 8, (Math.random() - 0.5) * 14), dir: new V(0.3, -1, 0.1), cone: 0.3, speed: [0.5, 0.9], life: [7, 9], size: [0.17, 0.17], colors: ["#7a9a44", "#a8b85a"], kind: "leaf", add: false, floor: 0.04 });
     }
   }
@@ -610,6 +631,10 @@ export class Game {
       S.set({ player: { ...S.state.player, def: S.state.player.def - 1 } });
     if (m.id === "sisik") S.set({ [side]: { ...S.state[side], def: Math.max(S.state[side].def, q === "perfect" ? 2 : 1) } });
     if (m.id === "kulit") S.set({ [side]: { ...S.state[side], def: 3 } });
+    if (m.id === "tatap") {
+      const f = S.state[foeSide], n = Math.min(f.energy, q === "perfect" ? 45 : q === "good" ? 30 : 18), mon = this.actors(foeSide).mon;
+      S.set({ [foeSide]: { ...f, energy: f.energy - n }, hud: true }); this.popup(mon.at(0, mon.height), n ? `TENAGA -${n}` : "TENAGA HABIS", "buff"); await this.wait(0.5);
+    }
     // hafal semua: dua giliran penuh; lupa: hanya serangan berikutnya
     if (m.id === "pola") S.set({ [side]: { ...S.state[side], atk: q === "miss" ? 2 : 3, def: q === "perfect" ? 3 : q === "good" ? 2 : S.state[side].def } });
     S.set({ card: null, line: null, cutin: null, narasi: null });
@@ -619,6 +644,7 @@ export class Game {
   /** kembalikan semua ke posisi netral setelah adegan. */
   settle() {
     for (const a of [this.lion, this.rhino]) { a.pos.copy(a.home); a.scale = 1; a.squash = 0; a.shakeX = 0; a.flash(1, 1, 1, 0); if (a.playing !== "faint") a.play("idle"); }
+    for (const a of [this.lion, this.rhino]) pulihkan(a, this.gelanggang?.hidup ? 1.1 : 1);
     this.lion.facing = Math.PI; this.rhino.facing = 0;
     const p = this.store.state, saya = this.gaya("player"), dia = this.gaya("enemy");
     this.lion.rim(...saya.rim, p.player.atk > 0 ? 1.1 : 0);
@@ -640,7 +666,7 @@ export class Game {
   }
   private reset() {
     for (const a of [this.lion, this.rhino]) { a.visible = true; a.mat.u.uDissolve.value = 0; a.play("idle", { restart: true }); }
-    this.arena.gloom = 0; this.arena.runes.value = 0; this.post.kaca.hidup = false;
+    this.rembulan.padam(); sapuEmbun(this); this.arena.gloom = 0; this.arena.runes.value = 0; this.post.kaca.hidup = false;
     this.post.vig = 0.62;
     this.ask = undefined; this.reacting = false; this.tangkas.reset();
     this.raka.pos.copy(this.raka.home); this.arga.pos.copy(this.arga.home);
@@ -666,11 +692,12 @@ export class Game {
     this.post.panggung(this.scene); this.post.tilt.kuat = 0; this.post.rona = undefined;
   }
   /** gambar terakhir map jadi selembar kaca: dihantam tiga kali, tertahan, lalu meledak dan arena terlihat di baliknya. */
-  async keDuel(mulai: () => unknown = () => this.start()) {
+  async keDuel(mulai: () => unknown = () => this.start(), siap = this.siapkanLembar(LAWAN)) {
     const run = this.run, K = this.post.kaca, sah = () => run === this.run; K.pasang(0.5, 0.53); this.store.set({ lewati: false, bars: true, balon: null }); Object.assign(this.post, { lines: 0, blur: 0, ca: 0 }); this.rumble(0); this.trauma = 0; K.gelap = 0.75;
     const pukul = (jari: number, kuat: number) => { const r0 = K.retak; this.sound.play("kacaRetak", kuat); this.flash("#eafffa", 0.1 + kuat * 0.16, 0.12); void this.tween(0.16 + kuat * 0.1, (k) => (K.retak = r0 + (jari - r0) * k), ease.out, true); void this.tween(0.34, (k) => (K.tendang = kuat * (1 - k)), ease.out, true); };
     pukul(0.17, 0.35); await this.wait(0.3, true); if (!sah()) return; pukul(0.46, 0.65); await this.wait(0.24, true); if (!sah()) return; pukul(1.9, 1); void this.impact(2);
     void this.tween(0.52, (k) => (K.tegang = k), ease.in, true); await this.wait(0.56, true); if (!sah()) return;
+    if (siap) { await siap; if (!sah()) return; }
     // kilat hitam pembuka duel dilewati: arenanya masih tertutup kaca
     this.tanpaKilat = true; void mulai(); this.tanpaKilat = false; K.hidup = true; this.sound.play("kacaPecah"); this.shake(0.9); this.flash("#f4fffc", 0.34, 0.14); this.punch(0.2, 0.012, 0.9);
     // ledakannya cepat, lalu waktu nyaris berhenti, lalu semuanya jatuh
@@ -679,14 +706,20 @@ export class Game {
   }
   /* ---------- monster liar ---------- */
   gelanggang?: Gelanggang;
+  /** malam bulan milik Mahkota Upas. */
+  rembulan = new Rembulan(this);
   /** monster liar yang sedang dihadapi; kosong = duel resmi melawan Ki Arga. */
   liar?: Liar; private asal = { pos: new V(), hadap: 0 }; private lanjut?: () => void;
   /** kedua monster di panggung memakai lembar yang benar untuk duel berikutnya. */
-  private samakan() { for (const side of ["player", "enemy"] as const) { const a = this.actors(side).mon, id = monsterId(side, this.store.state.trainer); if (a.name !== id) { a.swap(id, this.sheets[id], MONSTERS[id].gaya.tubuh); a.play("idle"); } } }
+  private samakan() { for (const side of ["player", "enemy"] as const) { const a = this.actors(side).mon, id = monsterId(side, this.store.state.trainer); if (a.name !== id) { a.swap(id, this.lembarSisi(side, id), MONSTERS[id].gaya.tubuh); a.play("idle"); } } this.lepasLembar(); }
+  /** HP: muat lembar monster yang akan bertarung sebelum tampil. Komputer sudah memegang semuanya sejak awal. */
+  siapkanLembar(lawan: string) { const S = [this.sheets[lawan], this.sheets[monsterId("player", this.store.state.trainer)]].filter((s) => s?.padat); return S.length ? Promise.race([Promise.all(S.map((s) => s.padat!.siap())), new Promise((ok) => setTimeout(ok, 12000))]) : undefined; }
+  /** HP: kosongkan memori kartu grafis dari monster yang tidak sedang di panggung. */
+  private lepasLembar() { for (const [id, s] of Object.entries(this.sheets)) if (s.padat && id in MONSTERS && id !== LAWAN && id !== this.lion.name && id !== this.rhino.name) s.padat.lepas(); }
   /** hutan dilipat lagi: candi, Ki Arga, dan lawannya kembali. */
   private bereskanLiar() { bersihkanSegel(this); this.lanjut = undefined; this.gelanggang?.nyala(false); if (!this.liar) return; this.liar = undefined; tim.liar = null; this.arga.visible = this.raka.visible = true; this.store.set({ liar: null, akhir: null, narasi: null }); this.samakan(); }
   /** pertemuan dengan monster liar di hutan: layar map dipotret jadi kaca (tanpa potret kacanya hitam), pecah, gelanggang hutan di baliknya. */
-  async keLiar(liar: Liar, pos: THREE.Vector3, hadap: number) { this.asal = { pos, hadap }; const run = this.run; this.post.potret(); await this.wait(0.034, true); if (run !== this.run) return; await this.keDuel(() => this.mulaiLiar(liar)); }
+  async keLiar(liar: Liar, pos: THREE.Vector3, hadap: number) { this.asal = { pos, hadap }; const run = this.run; this.post.potret(); await this.wait(0.034, true); if (run !== this.run) return; await this.keDuel(() => this.mulaiLiar(liar), this.siapkanLembar(liar.id)); }
   private async mulaiLiar(liar: Liar) {
     const S = this.store; this.run++; this.tasks.clear(); this.tinggalkanPeta(); this.liar = liar; tim.liar = liar.id; this.samakan(); this.sound.start(S.state.sound);
     const f = this.segar(), hp = nyawaLiar(liar); S.set({ ...f, enemy: { ...f.enemy, hp, max: hp }, phase: "scene", hud: false, bars: true, line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], turn: 1, liar, akhir: null, narasi: null });
@@ -719,11 +752,12 @@ export class Game {
   private segar() { const f = freshFighters(this.store.state.trainer), m = this.maju; if (m) f.player.hp = f.player.max = Math.round(f.player.max * Math.min(1, 0.62 + m.lv * 0.016)); return f; }
   /** monster tangkapan yang sedang maju; kosong = bawaan trainer. */
   private get maju() { const k = this.store.state.kantong; return k.isi[k.aktif]; }
+  private lembarSisi(side: Side, id: string) { return (side === "enemy" && this.sheets[`${id}~lawan`]) || this.sheets[id]; }
   lembar(id: string) { return this.sheets[id].meta; }
   /** gambar dan ukuran lembar, untuk lukisan di kartu suci. */
   muat(id: string) { return this.sheets[id]; }
   punyaImut(m: { name: string }) { return Object.keys(IMUT).some((id) => MONSTERS[id] === m); }
-  bukaPapan(on: boolean) { if (this.store.state.papan === on) return; if (on && !this.peta.bebas) return; if (on) this.peta.berhenti(); this.sound.play("select"); this.store.set({ papan: on, ajak: null, ajakan: null }); }
+  bukaPapan(on: boolean) { if (this.store.state.papan === on) return; if (on && !this.peta.bebas) return; if (on) this.peta.berhenti(); else this.peta.kunci = false; this.sound.play("select"); this.store.set({ papan: on, ajak: null, ajakan: null }); }
   /** -1 = kembali ke monster bawaan trainer. */
   pilihMonster(i: number) { if (this.store.state.kantong.aktif !== i) { aturKantong(this.store, { aktif: i }); this.sound.play("buff"); } if (!this.liar) { this.samakan(); this.store.set({ ...this.segar() }); } this.peta?.pet.pakai(this.imut()); }
   lepasMonster(i: number) { const k = this.store.state.kantong; if (i === k.aktif) return; aturKantong(this.store, { isi: k.isi.filter((_, n) => n !== i), aktif: k.aktif > i ? k.aktif - 1 : k.aktif }); this.sound.play("whoosh"); }

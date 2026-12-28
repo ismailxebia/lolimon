@@ -34,7 +34,7 @@ const mBentuk = ({ atlas, tinta, sendi, baris, ujungRambut, berongga, selubung }
     uKain: { value: new THREE.Vector3() }, uRambut: { value: new THREE.Vector3() }, uManset: { value: [new THREE.Vector3(), new THREE.Vector3()] },
     uSiku: { value: new THREE.Vector4() }, uLutut: { value: new THREE.Vector4() }, uTeduh: { value: tinta.teduh }, uTerang: { value: tinta.terang }, uPolos: { value: polos ? 1 : 0 }, uRona: { value: new THREE.Vector2() }, uMuka: { value: new Float32Array(13) }, uBatas: { value: new Float32Array(13).fill(99) },
     uToleh: { value: new THREE.Vector2() }, uPegang: { value: new THREE.Vector3() }, uPola: { value: new Float32Array(50) },
-    uCabut: { value: new THREE.Vector3() }, uLentik: { value: 0 }, uBentang: { value: 0 },
+    uCabut: { value: new THREE.Vector3() }, uLentik: { value: 0 }, uBentang: { value: 0 }, uSalam: { value: 0 },
     uPilin: { value: new THREE.Vector4(0,0,0,0) }, uAmbil: { value: 0 },
     uGelang: { value: [new THREE.Vector3(...sendi.gelangR), new THREE.Vector3(...sendi.gelangL)] },
     uPanjang: { value: new THREE.Vector2(ujungRambut > DAGU ? ujungRambut : 0, berongga ? 1 : 0) }, uSelubung: { value: new THREE.Vector3(selubung ? 1 : 0, selubung?.dahi ?? 0, 0) },
@@ -48,7 +48,7 @@ const mBentuk = ({ atlas, tinta, sendi, baris, ujungRambut, berongga, selubung }
     uniform vec4 uBaris; // baris [ubun-ubun, dahi, ujung baju, ujung lengan]
     uniform vec3 uSelubung; // rambut lapisan sendiri: [ada, baris dahi, geseran samping]
     uniform vec3 uPegang; out vec3 vKepal; // [tangan kanan memegang benda, arah gambar konsep]; letak di kepalan dari pusatnya
-    uniform vec3 uCabut, uGelang[2]; uniform float uLentik, uBentang;
+    uniform vec3 uCabut, uGelang[2]; uniform float uLentik, uBentang, uSalam;
     uniform vec4 uPilin; // [sumbu siku ke pergelangan, sudut di pergelangan]
     uniform float uAmbil;
     out float vCahaya;
@@ -81,7 +81,20 @@ const mBentuk = ({ atlas, tinta, sendi, baris, ujungRambut, berongga, selubung }
       // Pangkal jari mengikuti gelang sepanjang gerakan. Buku jari lama
       // masuk ke telapak saat jari yang melengkung mulai terbuka.
       bool telapak = l == ${L.lenganL} && aInfo.y == 0.0 && aKulit.w > 49.0;
-      if (jari || (uLentik > 0.0 && (aInfo.y == 1.0 || telapak))) {
+      bool jariSalam = jari && aUv.y > 0.5;
+      if (jariSalam || (uSalam > 0.0 && l == ${L.lenganR} && aInfo.y == 0.0 && aKulit.w > 48.0)) {
+        // Jari berawal di dalam telapak. Ratakan telapak dari gelang
+        // ke buku jari sambil meluruskan kelima jari ke arah dada.
+        vec3 lokal = position - uGelang[0];
+        float buka = smoothstep(0.0, 1.0, uSalam);
+        if (jariSalam) {
+          vec3 tekuk = vec3(lokal.x * .36, -3.35 + (lokal.y + 3.35) * .26, lokal.z * .28);
+          p += mat3(m) * ((tekuk - lokal) * (1.0 - buka));
+        } else {
+          float ruas = smoothstep(48.0,51.0,aKulit.w);
+          p += mat3(m) * (vec3(-.23 * lokal.x, -.28 * lokal.y, -.57 * lokal.z) * ruas * buka);
+        }
+      } else if (jari || (uLentik > 0.0 && (aInfo.y == 1.0 || telapak))) {
         vec3 pusat = uGelang[l - ${L.lenganR}] - vec3(0.0, 3.0, 0.0);
         vec3 lokal = position - pusat;
         float buka = smoothstep(0.0, 1.0, uLentik);
@@ -137,7 +150,7 @@ const mBentuk = ({ atlas, tinta, sendi, baris, ujungRambut, berongga, selubung }
       gl_Position = vec4(vec2(s.x + ${lebar/2}, s.y + ${H - OY}.0) / vec2(${lebar}.0, ${H}.0) * 2.0 - 1.0, -d / 80.0, 1.0);
       float tg = int(aInfo.x) == ${L.lenganR} ? uTangan.x : uTangan.y;
       if (vJenis > 0.5 && vJenis < 2.5 && tg < vJenis - 0.5) gl_Position = vec4(3.0, 3.0, 3.0, 1.0);
-      if (jari && uLentik <= 0.0) gl_Position = vec4(3.0, 3.0, 3.0, 1.0);
+      if (jari && (jariSalam ? uSalam : uLentik) <= 0.0) gl_Position = vec4(3.0, 3.0, 3.0, 1.0);
     }`,
   fragmentShader: /* glsl */ `
     precision highp float;
@@ -215,7 +228,8 @@ const mBentuk = ({ atlas, tinta, sendi, baris, ujungRambut, berongga, selubung }
         h = float(b); if (t > 0.9) h = uTerang[b]; else if (t < -0.25) h = uTeduh[int(uTeduh[b])]; else if (t < 0.28) h = uTeduh[b];
         if (vJauh > 0.5) h = uTeduh[int(h)];
         // Garis kulit memisahkan jari yang terangkat dari leher dan dada.
-        sambung = vL == ${L.lenganR}.0 || vL == ${L.lenganL}.0 ? ${K("g")} / 255.0 : vBenda.z;
+        bool jari = vL == ${L.lenganR}.0 || vL == ${L.lenganL}.0;
+        sambung = jari ? (vUv2.y > .5 ? ${K("R")} : ${K("g")}) / 255.0 : vBenda.z;
       } else {
         float t = dot(n, normalize(vec3(-0.5 , 0.62, 0.6)));
         h = t > 0.12 ? ${K("s")} : t > -0.35 ? ${K("S")} : ${K("r")};
@@ -356,9 +370,8 @@ export class Tokoh {
   private pegas: Record<"kain" | "rambut" | "mansetR" | "mansetL", Pegas>;
   constructor(private r: THREE.WebGLRenderer, private karakter: Karakter) {
     this.cetakan = cetak(karakter); this.sendi = siapkan(this.cetakan.sendi); this.capWajah = siapkanCap(karakter);
-    // Sisakan ruang untuk kelim yang terlempar ke samping. Titik pijak,
-    // ukuran piksel, dan luas tekstur tokoh lain tetap sama.
-    const lebar = karakter.sampur ? W + 44 : W;
+    // Ruang simetris untuk jari atau kelim, tanpa menggeser titik pijak.
+    const lebar = W + 2 * Math.max(karakter.sampur ? 22 : 0, karakter.ruangSamping ?? 0);
     this.cap = new Uint8Array(lebar * H);
     this.bentuk = mBentuk(this.cetakan, !!karakter.kulit, lebar); this.tinta = mTinta(this.cetakan, !!karakter.kulit, !!karakter.terusan);
     if (this.sendi.alat) {
@@ -411,6 +424,7 @@ export class Tokoh {
   private kain(dt: number, pos?: THREE.Vector3, hadap?: number) {
     const B = rangka(this.kini!.p, this.sendi), [, dahi, ujung] = this.cetakan.baris, t = (b: number, x: number, r: number, z = 0) => new THREE.Vector3(x, ALAS - r, z).applyMatrix4(B[b]), u = this.bentuk.uniforms, P = this.pegas;
     this.jarik?.langkah(this.sendi, B);
+    u.uSalam.value = this.kini!.p.salam;
     u.uBentang.value = this.kini!.p.bentang;
     u.uAmbil.value = this.kini!.p.ambil;
     u.uPilin.value.w = tekukan.pilin;

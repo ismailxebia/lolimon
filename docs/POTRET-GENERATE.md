@@ -21,7 +21,7 @@ Latar hijau dilepas, ukuran jadi 128 x 170, warna dibatasi 72, dan badan disamak
 { "jingga": { "besar": 1.05, "x": -2, "y": 3 } }
 ```
 
-Gambar yang menghadap kiri diberi `"hadapKiri": true`.
+Gambar yang menghadap kiri diberi `"hadapKiri": true`. Untuk ornamen hijau yang terkurung di dalam siluet, seperti permata Surya, gunakan `"simpanHijau": true` agar hanya latar yang terhubung ke tepi yang dihapus.
 
 Potret Laras dan Ki Arga di game sekarang sementara: dirender dari badan 3D-nya (`public/sprites/laras.potret.png`, `kiarga.potret.png`). Begitu `tools/potret/<nama>.png` ada, perintah di atas menggantinya. Sebelum itu jangan jalankan `npm run sprites` untuk `kiarga`: hasilnya kembali ke potret kakek bertongkat yang lama.
 
@@ -58,6 +58,7 @@ Row 2: shouting with mouth wide open; happy smile; sad with raised inner eyebrow
 | Laras | young woman, long wavy light brown hair with an off-center part falling past both shoulders, fair warm skin, light brown eyes, open beige trench coat with wide lapels over a white blouse, brown plaid skirt with a dark waistband | ada |
 | Ki Arga | Javanese man in his fifties, calm caretaker of a mountain temple, tan brown skin, a short brown-gray mustache that curves down at both ends, clean chin, black blangkon headcloth with gold batik lines and a small knot at the back, black high-collared beskap jacket with thin gold piping and a column of small gold buttons, wooden keris hilt tucked in a patterned brown sash | ada |
 | [Wira](wira.md) | adult Indonesian caravan guard with warm tan skin, thin mustache, short chin tuft, small dark topknot, crossed sand-gold headband and layered bronze armor | [potret acuan](../tools/potret/acuan/wira.png) |
+| [Raden Surya](surya.md) | young Javanese crown prince with a tall tiered gold crown, green jewel, gold earrings and crossed gold chains | [potret acuan](../tools/potret/acuan/surya.png) |
 | [Nyi Kenanga](kenanga.md) | adult Javanese court dancer, dark hair in a high bun with a gold band, gold jamang with a jade center, drop earrings and diamond pendant, brown batik kemben with gold trim | [potret acuan](../tools/potret/acuan/kenanga.png) |
 
 Raka, Sekar, Banyu, dan Bima belum punya gambar konsep. Tentukan dulu mukanya sebelum dibuat.

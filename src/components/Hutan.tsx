@@ -11,7 +11,7 @@ import css from "./Hutan.module.css";
 export function IkonKartu() { return <i className={css.ikon} aria-hidden="true" />; }
 /** satu gambar diam dari lembar monster, menghadap serong ke depan. */
 function Rupa({ id, game }: { id: string; game: Game }) {
-  const m = game.lembar(id), arah = m.dirs === 16 ? 2 : 1, z = 70 / (Math.max(1.5, MONSTERS[id].gaya.tubuh.height) * m.ppu);
+  const m = game.lembar(id), arah = m.dirs === 16 ? 2 : m.cols > 1 ? 1 : 0, z = 70 / (Math.max(1.5, MONSTERS[id].gaya.tubuh.height) * m.ppu);
   return <span className={css.rupa} aria-hidden="true"><i style={{ left: `calc(50% - ${m.ox * z}px)`, top: 78 - m.oy * z, width: m.w * z, height: m.h * z, backgroundImage: `url(/sprites/${id}.png)`, backgroundSize: `${m.w * m.cols * z}px auto`, backgroundPosition: `0 ${-m.h * arah * z}px` }} /></span>;
 }
 const kata = (p: number) => (p > 0.75 ? "Hampir pasti" : p > 0.5 ? "Peluang bagus" : p > 0.3 ? "Peluang sedang" : "Masih sulit, lemahkan dulu");

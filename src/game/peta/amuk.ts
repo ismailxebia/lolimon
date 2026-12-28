@@ -115,7 +115,7 @@ function usai(P: Peta, lompat: boolean) {
   const { g, arga, pemain: p, pet } = P, S = g.store; if (lompat) { bersihkan(P); g.flash("#0a0805", 1, 0.7); g.sound.play("select"); p.pos.copy(USAI.pemain); p.facing = 0.5; pet.taruh(p.pos, -0.9, 0.2); P.warga(); }
   P.penutup = undefined; P.suram = P.badai = P.emas = P.getarPintu = 0; P.pintu = 1; P.kabut.u.uK.value = 0; P.melayang = pet.diatur = false; g.rumble(0); g.post.blur = g.post.ca = g.post.lines = 0;
   p.visible = true; p.mat.u.uDissolve.value = 0; p.speed = 1; p.play("idle"); p.lantai = p.pos.y = L2; arga.pos.copy(USAI.arga); arga.play("idle"); if (lompat) { arga.face(p.pos); P.lompatKamera(); }
-  S.set({ bars: false, lewati: false, tugas: "Gerbang sudah terbuka. Kampung menunggu ceritamu" }); P.lepas();
+  S.set({ bars: false, lewati: false, tugas: "Gerbang sudah terbuka. Lihat apa yang ada di baliknya" }); P.lepas();
 }
 export async function pulangMenang(P: Peta) {
   P.penutup = () => usai(P, true); try { await runtuh(P); usai(P, false); } catch (e) { if (e !== BATAL) throw e; }

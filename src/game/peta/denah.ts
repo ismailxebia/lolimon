@@ -3,6 +3,7 @@
  * jadi bentuk yang terlihat dan yang bisa diinjak selalu sama. x = kanan, z = ke arah kamera, y = atas.
  *   L0 perkemahan dan tepi kolam | L1 teras kampung | L2 pelataran gerbang candi
  */
+import * as C from "./denahCandi";
 import * as H from "./denahHutan";
 
 export const X0 = -19, X1 = 19, Z0 = -17, Z1 = 18;
@@ -52,6 +53,7 @@ export function jarakGaris(p: P2[], x: number, z: number, tutup = false) {
 /** jarak ke tepi air: negatif di dalam air. Tepi selatan kanal berkelok sedikit. */
 export function tepiAir(x: number, z: number) {
   if (x < H.BATAS) return H.tepiAir(x - H.HX, z);
+  if (x > C.BATAS) return C.tepiAir(x - C.HX, z);
   const kolam = jarakGaris(KOLAM, x, z, true) * (dalam(KOLAM, x, z) ? -1 : 1) + (x < -5 ? 0.09 * Math.sin(x * 2.3 + z * 1.1) + 0.07 * Math.sin(z * 3.1 - x * 1.7) : 0);
   const s = 3.0 + 0.22 * Math.sin(x * 0.9) + 0.12 * Math.sin(x * 2.3 + 1), kanal = x > -6 ? Math.max(z - s, -0.5 - z) : 9;
   return Math.min(kolam, kanal);
@@ -64,6 +66,7 @@ export type Alas = "tanah" | "rumput" | "batu" | "kayu";
 /** tinggi pijakan di satu titik. */
 export function tinggi(x: number, z: number) {
   if (x < H.BATAS) return x < H.BATAS_G ? H.GELANGGANG.dasar(x - H.GELANGGANG.HX, z) : H.tinggi(x - H.HX, z);
+  if (x > C.BATAS) return C.tinggi(x - C.HX, z);
   if (di(TANGGA2, x, z)) return L1 + ((TANGGA2.z1 - z) / (TANGGA2.z1 - TANGGA2.z0)) * (L2 - L1);
   if (di(TANGGA1, x, z)) return 0.14 + ((TANGGA1.z1 - z) / (TANGGA1.z1 - TANGGA1.z0)) * (L1 - 0.14);
   if (di(JEMBATAN, x, z)) return lengkung(z);
@@ -86,6 +89,7 @@ export const PASIR: [number, number, number, number][] = [[-7.6, 7.4, 5.0, 3.0],
 /** 0..1 seberapa berpasir (1) atau berumput (0). */
 export function pasir(x: number, z: number) {
   if (x < H.BATAS) return H.pasir(x - H.HX, z);
+  if (x > C.BATAS) return C.pasir(x - C.HX, z);
   let m = 9;
   for (const [a, b, r, s] of PASIR) m = Math.min(m, Math.hypot((x - a) / r, (z - b) / s));
   return 1 - halus(0.82, 1.12, m);
@@ -95,9 +99,10 @@ export const LORONG: P2[] = [[-9.4, 7.3], [-11.6, 7.45], [-13.6, 7.25], [-16, 7.
 export function lorong(x: number, z: number) { return x > -9 || x < -30 || z < 4 || z > 11 ? 0 : 1 - halus(0.42, 0.95, jarakGaris(LORONG, x, z) + 0.12 * Math.sin(x * 2.1 + z)); }
 /** pintu ke hutan di kampung. */
 export const GAPURA = { x: -14.05, z: 7.2 };
-export function dekatJalan(x: number, z: number) { if (x < H.BATAS) return H.dekatJalan(x - H.HX, z); let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
+export function dekatJalan(x: number, z: number) { if (x < H.BATAS) return H.dekatJalan(x - H.HX, z); if (x > C.BATAS) return C.dekatJalan(x - C.HX, z); let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
 export function alas(x: number, z: number): Alas {
   if (x < H.BATAS) return H.alas(x - H.HX, z);
+  if (x > C.BATAS) return C.alas(x - C.HX, z);
   if (di(JEMBATAN, x, z)) return "kayu";
   if (di(TANGGA1, x, z) || di(TANGGA2, x, z) || dekatJalan(x, z) < 0) return "batu";
   return pasir(x, z) > 0.5 || lorong(x, z) > 0.5 ? "tanah" : "rumput";

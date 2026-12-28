@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { Pass } from "postprocessing";
+import { hemat } from "../mutu";
 import { angin } from "./angin";
 import { AIR, tinggi } from "./denah";
 
@@ -18,7 +19,7 @@ const dasar = (x: number, z: number) => Math.max(AIR, tinggi(x, z));
 
 /** lembar cahaya matahari: awan besar yang lewat, dan bocoran cahaya di sela daun. */
 export class Awan {
-  rt = new THREE.WebGLRenderTarget(896, 896, { depthBuffer: false });
+  rt = new THREE.WebGLRenderTarget(hemat(576, 896), hemat(576, 896), { depthBuffer: false });
   u = { uT: angin.uT, uBalik: { value: new THREE.Matrix4() }, uKelam: { value: 0.1 }, uSorot: { value: SOROT.map(([x, z, r]) => new THREE.Vector3(x, z, r)) } };
   private scene = new THREE.Scene(); private t = 9;
   constructor() {
@@ -59,7 +60,7 @@ export class Awan {
   }
   /** digambar ulang 30 kali sedetik; awannya bergerak kurang dari sepiksel di antaranya. */
   update(real: number, r: THREE.WebGLRenderer, kamera: THREE.Camera) {
-    if ((this.t += real) < 1 / 30) return; this.t = 0; const rt = r.getRenderTarget(), sm = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.rt); r.render(this.scene, kamera); r.setRenderTarget(rt); r.shadowMap.autoUpdate = sm;
+    if ((this.t += real) < hemat(1 / 20, 1 / 30)) return; this.t = 0; const rt = r.getRenderTarget(), sm = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.rt); r.render(this.scene, kamera); r.setRenderTarget(rt); r.shadowMap.autoUpdate = sm;
   }
 }
 
@@ -77,7 +78,7 @@ export class Sinar extends Pass {
     super("Sinar"); this.needsDepthTexture = true; this.needsSwap = true; this.u.uAwan.value = awan;
     const bahan = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string) => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
     this.jalan = bahan(this.u, `varying vec2 vUv; uniform highp sampler2D tDalam; uniform sampler2D uAwan; uniform highp sampler2DShadow uBayang; uniform mat4 uBalik, uMatahari; uniform vec3 uKam, uLampu, uPintu, uPemain; uniform vec4 uAlas[${SOROT.length}]; uniform float uDekat[${SOROT.length}]; uniform float uT, uTebal, uBuka;
-      const int N = 26, M = 12; const float ATAP = 14.0;
+      const int N = ${hemat(15, 26)}, M = ${hemat(7, 12)}; const float ATAP = 14.0;
       float h(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       /** bentuk sorot di titik ini, terpotong benda yang menghalangi matahari */
@@ -118,7 +119,7 @@ export class Sinar extends Pass {
   atur(warna: THREE.Color, tebal: number, buka: number) { this.c.uWarna.value.copy(warna); this.u.uTebal.value = tebal; this.u.uBuka.value = buka; }
   /** di hutan tiangnya lebih tipis: banyak daun yang harus tetap terbaca. */
   redup(k: number) { this.c.uWarna.value.multiplyScalar(k); }
-  setSize(w: number, h: number) { const k = Math.min(0.5, 560 / h), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)); this.a.setSize(W, H); this.b.setSize(W, H); this.hal.uTexel.value.set(1 / W, 1 / H); this.c.uTexel.value.set(1 / W, 1 / H); }
+  setSize(w: number, h: number) { const k = Math.min(hemat(0.38, 0.5), 560 / h), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)); this.a.setSize(W, H); this.b.setSize(W, H); this.hal.uTexel.value.set(1 / W, 1 / H); this.c.uTexel.value.set(1 / W, 1 / H); }
   render(r: THREE.WebGLRenderer, masuk: THREE.WebGLRenderTarget, keluar: THREE.WebGLRenderTarget) {
     const u = this.u, k = this.kam, L = this.lampu; k.getWorldPosition(u.uKam.value); u.uBalik.value.multiplyMatrices(k.matrixWorld, k.projectionMatrixInverse); u.uMatahari.value.copy(L.shadow.matrix); u.uBayang.value = L.shadow.map?.depthTexture ?? null;
     u.uLampu.value.copy(L.position); this.c.uDekat.value.set(k.near, k.far);
