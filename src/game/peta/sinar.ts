@@ -20,12 +20,12 @@ const dasar = (x: number, z: number) => Math.max(AIR, tinggi(x, z));
 /** lembar cahaya matahari: awan besar yang lewat, dan bocoran cahaya di sela daun. */
 export class Awan {
   rt = new THREE.WebGLRenderTarget(hemat(576, 896), hemat(576, 896), { depthBuffer: false });
-  u = { uT: angin.uT, uBalik: { value: new THREE.Matrix4() }, uKelam: { value: 0.1 }, uSorot: { value: SOROT.map(([x, z, r]) => new THREE.Vector3(x, z, r)) } };
+  u = { uT: angin.uT, uBalik: { value: new THREE.Matrix4() }, uKelam: { value: 0.1 }, /** tempat yang tidak pernah tertutup awan: x, z, jari-jari, kuat. */ uTerang: { value: new THREE.Vector4(0, 0, 1, 0) }, uSorot: { value: SOROT.map(([x, z, r]) => new THREE.Vector3(x, z, r)) } };
   private scene = new THREE.Scene(); private t = 9;
   constructor() {
     const m = new THREE.Mesh(LAYAR, new THREE.ShaderMaterial({
       uniforms: this.u, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: "varying vec2 p; void main(){ p = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-      fragmentShader: `varying vec2 p; uniform float uT, uKelam; uniform mat4 uBalik; uniform vec3 uSorot[${SOROT.length}];
+      fragmentShader: `varying vec2 p; uniform float uT, uKelam; uniform vec4 uTerang; uniform mat4 uBalik; uniform vec3 uSorot[${SOROT.length}];
         float h(vec2 p){ p = fract(p * vec2(0.1031, 0.1030) + 0.137); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y); }
         // derau berulang: petak ke-n sama dengan petak ke-0, jadi bisa digeser tanpa akhir
         float n(vec2 p, float n0){ vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); vec4 q = mod(vec4(i, i + 1.0), n0); return mix(mix(h(q.xy), h(q.zy), f.x), mix(h(q.xw), h(q.zw), f.x), f.y); }
@@ -47,6 +47,7 @@ export class Awan {
             float napas = (0.88 + 0.12 * sin(6.2832 * (k * (3.0 + mod(f, 3.0)) + f * 0.37))) * mix(1.0, 0.68, smoothstep(0.42, 0.62, langit(o.xy, k)));
             t = max(t, isi * mix(0.62, 1.05, sela) * mix(0.75, 1.0, napas)); sorot = max(sorot, isi * mix(0.22, 1.0, sela) * napas);
           }
+          t = max(t, 0.94 * uTerang.w * smoothstep(uTerang.z, uTerang.z * 0.62, length(w - uTerang.xy)));
           // teduhnya kebiruan, tepi awan hangat
           vec3 c = vec3(t) * mix(vec3(0.76, 0.92, 1.14), vec3(1.0), smoothstep(uKelam, 0.95, t)); c += vec3(0.10, 0.045, -0.02) * awan * (1.0 - awan) * 4.0;
           gl_FragColor = vec4(min(c, 1.0), sorot);

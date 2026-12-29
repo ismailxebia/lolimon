@@ -16,6 +16,7 @@ import { TAMU } from "./airPergi";
 import { babak, jaga } from "./kiWana";
 import { DESA, GOA_SURUT, HULU, KATA_SURUT, KENANGA_TUNGGU, NAMA_AIR, SAWAH } from "./naskahAir";
 import type { Orang, Peta } from "./peta";
+import { MisiTitian } from "./misiTitian";
 import { LETAK_PINTU } from "./pintuAir";
 import { bawaKendi, isiKendi, PINTU, pintuTerbuka, sudah, tugasCerita, type Air3, type Langkah } from "./tahapAir";
 
@@ -28,7 +29,8 @@ export class Misi {
   kendi = buatKendi();
   /** hasil duel liar terakhir; kosong kalau pemain kabur. Diisi game. */ hasilDuel?: string;
   /** duel yang sedang berjalan adalah melawan penunggu hulu. */ private hadang = false; private kilau = 0;
-  constructor(private p: Peta) { p.scene.add(this.kendi); }
+  /** babak berikutnya: jembatan ke timur. */ titian: MisiTitian;
+  constructor(private p: Peta) { p.scene.add(this.kendi); this.titian = new MisiTitian(p, this); }
 
   private get c() { return this.p.g.store.state.cerita; }
   ada(l: Langkah) { return sudah(this.c, l); }
@@ -36,12 +38,12 @@ export class Misi {
   catat(...l: Langkah[]) { const S = this.p.g.store, c = this.c, baru = l.filter((q) => !c.langkah.includes(q)); if (baru.length) S.set({ cerita: { ...c, langkah: [...c.langkah, ...baru] } }); this.segarkan(); }
   segarkan() { this.p.g.store.set({ tugas: this.p.tujuan("Enam batu lagi. Tantang Ki Arga kalau kamu siap") }); }
   /** dipanggil setiap kali map ditinggalkan, termasuk ke layar duel; jadi `hadang` tidak dihapus di sini. */
-  pulih() { this.kendi.visible = false; }
+  pulih() { this.kendi.visible = false; this.titian.pulih(); }
 
   /* ---------- titik di map ---------- */
   /** yang bisa dikerjakan di tempat ini sekarang: letaknya, ajakannya, dan kerjanya. */
   private titik(): { di: THREE.Vector3; r: number; ajak: string; kerja: () => void }[] {
-    const c = this.c, p = this.p; if (!bawaKendi(c)) return [];
+    const c = this.c, p = this.p; if (p.di === "watu") return p.watu.titik(); if (!bawaKendi(c)) return this.titian.titik();
     if (p.di === "hutan" && !this.ada("hulu")) return [{ di: v(HULU_DI[0], tinggi(...HULU_DI), HULU_DI[1]), r: 2.4, ajak: "Isi kendi di hulu", kerja: () => void (this.ada("hadang") ? this.isi("hulu") : this.dihadang()) }];
     if (p.di === "lembah" && this.ada("wiji") && !this.ada("sawah")) return LETAK_PINTU.flatMap((q, i) => (this.ada(PINTU[i]) ? [] : [{ di: v(L.HX + q.x, q.y, q.z), r: 1.75, ajak: "Buka pintu air", kerja: () => void this.bukaPintu(i) }]));
     if (p.di === "bambu" && this.ada("ranti") && !this.ada("desa")) return [{ di: v(DESA_DI[0], tinggi(...DESA_DI), DESA_DI[1]), r: 1.9, ajak: "Isi kendi", kerja: () => void this.isi("desa") }];
@@ -49,12 +51,12 @@ export class Misi {
   }
   private dekat() { const a = this.p.pemain.pos; return this.titik().find((t) => Math.hypot(t.di.x - a.x, t.di.z - a.z) < t.r); }
   /** tulisan tombol di titik ini; kosong kalau tidak ada yang bisa dikerjakan. */
-  ajakan() { return this.p.terdekat() ? null : this.dekat()?.ajak ?? null; }
+  ajakan() { return this.p.terdekat() || this.p.g.store.state.narasi ? null : this.dekat()?.ajak ?? null; }
   sapa() { if (this.p.terdekat()) return false; const t = this.dekat(); if (!t) return false; t.kerja(); return true; }
 
   /* ---------- obrolan ---------- */
   kata(id: string): string[] | undefined {
-    const c = this.c; if (this.ada("surut")) return KATA_SURUT[id]; if (!bawaKendi(c)) return;
+    const c = this.c, t = this.p.watu.kata(id) ?? this.titian.kata(id); if (t) return t; if (this.ada("surut")) return KATA_SURUT[id]; if (!bawaKendi(c)) return;
     if (id === "kenanga") return KENANGA_TUNGGU;
     if (id === "wiji" && !this.ada("sawah")) return this.ada("wiji") ? SAWAH.tunggu : SAWAH.minta;
     if (id === "saka" && !this.ada("desa")) return this.ada("saka") ? (this.ada("ranti") ? undefined : DESA.sakaTunggu) : DESA.saka;
@@ -62,13 +64,13 @@ export class Misi {
   }
   /** obrolan selesai: permintaannya diterima. */
   sesudah(id: string) {
-    if (!bawaKendi(this.c)) return; const g = this.p.g;
+    this.p.watu.sesudah(id); this.titian.sesudah(id); if (!bawaKendi(this.c)) return; const g = this.p.g;
     if (id === "wiji" && !this.ada("wiji")) { this.catat("wiji"); g.sound.play("ok"); }
     else if (id === "saka" && !this.ada("saka")) { this.catat("saka"); g.sound.play("ok"); }
     else if (id === "ranti" && this.ada("saka") && !this.ada("ranti")) { this.catat("ranti"); g.sound.play("buff"); }
   }
   /** orang ini punya adegan sendiri sekarang, jadi obrolan biasanya tidak jalan. */
-  ambilAlih(o: Orang) { if (o.d.id !== "wiji" || !bawaKendi(this.c) || this.ada("sawah") || pintuTerbuka(this.c) < 3) return false; void this.panen(o); return true; }
+  ambilAlih(o: Orang) { if (this.titian.ambilAlih(o)) return true; if (o.d.id !== "wiji" || !bawaKendi(this.c) || this.ada("sawah") || pintuTerbuka(this.c) < 3) return false; void this.panen(o); return true; }
   /** kalimat saat batu goa diperiksa sesudah air pergi. */
   goa() { return this.ada("surut") ? GOA_SURUT : null; }
 
@@ -84,7 +86,7 @@ export class Misi {
   }
   /** kembali dari duel, pemain sudah berdiri lagi di hulu. */
   pulangDuel() {
-    const P = this.p, h = this.hasilDuel, q = P.pemain.pos; if (!this.hadang) return; this.hadang = false; if (!bawaKendi(this.c) || Math.hypot(q.x - HULU_DI[0], q.z - HULU_DI[1]) > 4) return;
+    const P = this.p, h = this.hasilDuel, q = P.pemain.pos; if (this.titian.pulangDuel() || !this.hadang) return; this.hadang = false; if (!bawaKendi(this.c) || Math.hypot(q.x - HULU_DI[0], q.z - HULU_DI[1]) > 4) return;
     if (h === "menang" || h === "tangkap") { this.catat("hadang"); void this.isi("hulu", h === "menang" ? HULU.usai : undefined); }
     else { const S = P.g.store; S.set({ narasi: HULU.gagal }); void P.g.wait(2.6).then(() => { if (S.state.narasi === HULU.gagal) S.set({ narasi: null }); }); }
   }
@@ -144,11 +146,13 @@ export class Misi {
   private terisi(ke: Air3) { this.catat(ke); this.tutup(); }
 
   /* ---------- awal dan akhir adegan kecil ---------- */
-  private mulai() { this.p.berhenti(); this.p.g.store.set({ bars: true, lewati: true, ajak: null, ajakan: null, tempat: null, papan: false }); }
-  private tutup() { const P = this.p, p = P.pemain; P.adegan++; P.penutup = undefined; this.kendi.visible = false; this.kendi.rotation.set(0, 0, 0); this.kendi.scale.setScalar(1); p.speed = 1; p.play("idle"); P.g.store.set({ bars: false, lewati: false, tempat: null, narasi: null, balon: null }); P.lepas(); this.segarkan(); }
+  mulai() { this.p.berhenti(); this.p.g.store.set({ bars: true, lewati: true, ajak: null, ajakan: null, tempat: null, papan: false }); }
+  /** `narasi` = biarkan tulisan yang sedang tampil. */
+  tutup(narasi = false) { const P = this.p, p = P.pemain; P.adegan++; P.penutup = undefined; this.kendi.visible = false; this.kendi.rotation.set(0, 0, 0); this.kendi.scale.setScalar(1); p.speed = 1; p.play("idle"); P.g.store.set({ bars: false, lewati: false, tempat: null, balon: null, ...(narasi ? {} : { narasi: null }) }); P.lepas(); this.segarkan(); }
 
   /** kilau kecil naik dari titik yang bisa dikerjakan, supaya terlihat dari jauh. */
   update(dt: number) {
+    this.titian.update();
     if (!this.p.bebas || (this.kilau += dt) < 0.16) return; this.kilau = 0; const f = this.p.kam.f;
     for (const t of this.titik()) if (Math.hypot(t.di.x - f.x, t.di.z - f.z) < 15) this.p.fx.emit({ n: 1, pos: t.di.clone().setY(t.di.y + 0.3), spread: [0.4, 0.2, 0.4], dir: v(0, 1, 0), cone: 0.15, speed: [0.35, 0.8], life: [1.0, 1.8], size: [0.09, 0.03], colors: TETES, gain: 2.2, kind: "square" });
   }

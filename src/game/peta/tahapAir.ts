@@ -2,7 +2,9 @@
 import type { UiState } from "../data";
 
 export type Air3 = "hulu" | "sawah" | "desa";
-export type Langkah = "kendi" | "hadang" | Air3 | "wiji" | "pintu0" | "pintu1" | "pintu2" | "saka" | "ranti" | "surut" | "goa";
+export type Langkah = "kendi" | "hadang" | Air3 | "wiji" | "pintu0" | "pintu1" | "pintu2" | "saka" | "ranti" | "surut" | "goa" | Titian;
+/** jembatan ke timur: diminta Kang Wiji, diajari Pak Saka, bambunya, rotannya, jembatannya jadi, lalu Watu Peta terbaca. */
+export type Titian = "jembatan" | "bilah" | "bambu" | "rotan" | "titian" | "watu";
 export type Cerita = UiState["cerita"];
 export const TIGA: Air3[] = ["hulu", "sawah", "desa"], PINTU: Langkah[] = ["pintu0", "pintu1", "pintu2"];
 
@@ -20,6 +22,13 @@ export function tugasCerita(c: Cerita, di: string): string | null {
   if (c.batu.length) {
     if (!ada("surut")) return di === "lembah" ? "Tunjukkan Batu Tirta ke Kang Wiji" : "Kabari Kang Wiji di Lembah Banyu Undak";
     if (!ada("goa")) return di === "bambu" ? "Cari suara air di balik rumpun bambu sebelah barat" : "Ikuti perginya air ke bawah Desa Bambu";
+    if (!ada("jembatan")) return di === "lembah" ? "Tanya Kang Wiji soal jalan ke timur" : "Tanya Kang Wiji di Lembah Banyu Undak, siapa tahu ia kenal batu yang lain";
+    if (!ada("titian")) {
+      if (!ada("bambu") && (di === "bambu" || ada("rotan"))) return !ada("bilah") ? (di === "bambu" ? "Minta bambu tua ke Pak Saka di dekat kincir" : "Minta bambu tua ke Pak Saka di Desa Bambu") : di === "bambu" ? "Ketuk rumpun bambu, cari yang bunyinya nyaring" : "Cari bambu tua di Desa Bambu";
+      if (!ada("rotan") && (di === "hutan" || ada("bambu"))) return di === "hutan" ? "Ambil rotan di pohon sebelah barat jalan selatan" : "Ambil rotan pengikat di Alas Wingit";
+      return !ada("bambu") ? "Kumpulkan bambu dari Desa Bambu dan rotan dari Alas Wingit" : di === "lembah" ? "Serahkan bambu dan rotan ke Kang Wiji" : "Bawa bambu dan rotan ke Kang Wiji";
+    }
+    if (!ada("watu")) return di === "watu" ? "Geser tiga batu sampai bayangannya bersambung" : di === "lembah" ? "Seberangi jembatan baru ke timur" : "Seberangi jembatan baru di Lembah Banyu Undak";
     return null;
   }
   if (!ada("kendi")) return di === "candi" ? "Temui Nyi Kenanga di depan prasasti" : "Cari Batu Sapta pertama di Candi Wening, lewat ambang batu di hutan";

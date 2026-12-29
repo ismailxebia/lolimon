@@ -94,7 +94,7 @@ async function rumpun(grup: THREE.Group, pohon: Tajuk[], rintang: Halangan, lod:
 
 /* ---------- tanah ---------- */
 /** lukisan tanah hutan; yang curam jadi batu kelabu berlumut dengan rumput menjuntai dari bibirnya. */
-function bahanLereng(map: THREE.Texture, normal: THREE.Texture) {
+export function bahanLereng(map: THREE.Texture, normal: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap: normal, normalScale: new THREE.Vector2(0.68, 0.68), roughness: 0.94 }), uTebing = { value: texCadas().map };
   m.onBeforeCompile = (s) => {
     s.uniforms.uTebing = uTebing;

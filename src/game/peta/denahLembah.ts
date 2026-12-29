@@ -19,6 +19,14 @@ export const TAMAN = { x: 8.2, z: -15.2, a: 5.6, b: 4.0 }, JUNTAI = { x: 7.2, z:
 /** ujung selatan: jalan turunan diteruskan lurus ke hilir, menuruni lereng ke Desa Bambu. `tiba` = tempat muncul saat pulang dari desa. */
 export const HILIR = { x: 0.1, z: 17.9, tiba: { x: 0.1, z: 16.1 } };
 const JALAN_HILIR: P2[] = [[0.2, 14.4], [0.2, 16.2], [0.1, 18], [-0.4, 21], [-0.2, 25], [0.8, 34]];
+/** jembatan ke timur di ujung jalan air. `jadi` = sudah dibangun; sebelum itu hanya sisa tiang lama dan airnya tidak bisa diseberangi. */
+export const TITIAN = { z: 14.6, x0: 5.85, x1: 12.75, lebar: 1.5, jadi: false };
+/** jalan di seberang kali. Dimatikan selama lembahnya ditanami, supaya susunan tanaman yang lama tidak bergeser. */
+export const TIMUR = { aktif: true, x: 16.7, z: 13.75, tiba: { x: 14.5, z: 14.25 } };
+export const JALAN_TIMUR: P2[] = [[12.3, 14.6], [14.2, 14.3], [16.4, 13.8], [18.4, 13.4], [24, 12.6], [34, 11]];
+export const diTimur = (x: number, z: number) => (x < 9 ? 9 : jarakGaris(JALAN_TIMUR, x, z));
+export const diTitian = (x: number, z: number) => TITIAN.jadi && x > TITIAN.x0 && x < TITIAN.x1 && Math.abs(z - TITIAN.z) < TITIAN.lebar / 2;
+export const lantaiTitian = (x: number) => { const t = (x - TITIAN.x0) / (TITIAN.x1 - TITIAN.x0); return 0.14 + 0.44 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))); };
 export const SAUNG = { x: -5.6, z: 15.2 };
 
 const halus = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -121,24 +129,24 @@ export function dasar(x: number, z: number) {
   return bawah;
 }
 /** pijakan. */
-export const tinggi = (x: number, z: number) => (diJembatan(x, z) ? lantai(letakJembatan(z)) : dasar(x, z));
+export const tinggi = (x: number, z: number) => (diJembatan(x, z) ? lantai(letakJembatan(z)) : diTitian(x, z) ? lantaiTitian(x) : dasar(x, z));
 
 /** yang tidak boleh dilewati walaupun tanahnya rata: sawah, pematang, dan bibir tebing. */
 export function tertutup(x: number, z: number) {
-  if (diJembatan(x, z)) return false; if (z < -8 && dasar(x, z) > 3) return jarakGaris(BIBIR_U, x, z) < 0.55 && Math.abs(x) > 0.85;
+  if (diJembatan(x, z)) return false; if (diTitian(x, z)) return Math.abs(z - TITIAN.z) > TITIAN.lebar / 2 - 0.27; if (diTimur(x, z) < 0.95 && tepiAir(x, z) > 0.2) return false; if (z < -8 && dasar(x, z) > 3) return jarakGaris(BIBIR_U, x, z) < 0.55 && Math.abs(x) > 0.85;
   if (Math.hypot(x - RATA.x, z - RATA.z) < RATA.r) return jarakGaris(BIBIR_S, x, z) < 0.45 && Math.abs(x) > 0.85;
   return dasar(x, z) > 0.24 && diTurunan(x, z).d > LEBAR + 0.02;
 }
 
 /* ---------- lukisan tanah ---------- */
-export function dekatJalan(x: number, z: number) { return Math.min(jarakGaris(JALAN_HILIR, x, z) - 0.82, diTurunan(x, z).d - LEBAR + 0.1, jarakGaris(JALAN_U, x, z) - 0.72, jarakGaris(JALAN_AIR, x, z) - 0.5); }
+export function dekatJalan(x: number, z: number) { return Math.min(jarakGaris(JALAN_HILIR, x, z) - 0.82, diTurunan(x, z).d - LEBAR + 0.1, jarakGaris(JALAN_U, x, z) - 0.72, jarakGaris(JALAN_AIR, x, z) - 0.5, TIMUR.aktif ? diTimur(x, z) - 0.72 : 9); }
 export function pasir(x: number, z: number) {
   const g = 0.12 * Math.sin(x * 1.9 + z * 1.2), lapang = Math.min(Math.hypot((x + 1.8) / 3.4, (z - 15.9) / 1.9), Math.hypot(x / 1.8, (z + 1.3) / 1.5), Math.hypot(x / 1.7, (z + 11.9) / 1.4));
   return Math.max(1 - halus(-0.2, 0.3, dekatJalan(x, z) + g), 1 - halus(0.72, 1.12, lapang + g));
 }
 export const rimbun = () => 0;
 export const gelapDepan = (x: number, z: number) => 1 - 0.24 * halus(17, 27, (x + z) * 0.7071);
-export function alas(x: number, z: number): Alas { return diJembatan(x, z) ? "kayu" : pasir(x, z) > 0.5 ? "tanah" : "rumput"; }
+export function alas(x: number, z: number): Alas { return diJembatan(x, z) || diTitian(x, z) ? "kayu" : pasir(x, z) > 0.5 ? "tanah" : "rumput"; }
 /** 1 di tengah taman bunga, 0 di luarnya; tepinya bergelombang. */
 export const taman = (x: number, z: number) => 1 - halus(0.7, 1.08, Math.hypot((x - TAMAN.x) / TAMAN.a, (z - TAMAN.z) / TAMAN.b) + 0.1 * Math.sin(x * 1.1 + z * 0.8));
 export const bibirU = BIBIR_U, bibirS = BIBIR_S;

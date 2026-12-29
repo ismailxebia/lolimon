@@ -13,6 +13,7 @@ import type { Orang, Peta } from "./peta";
 import { airPergi } from "./airPergi";
 import { PETANI, RADEN } from "./penghuniLembah";
 import { LETAK_PINTU } from "./pintuAir";
+import { Titian } from "./titian";
 import { keringPetak, PINTU, sudah } from "./tahapAir";
 import { Unggas } from "./unggas";
 
@@ -23,7 +24,7 @@ const TIRAI = [0.03, 0.05, 0.05] as const;
 export class Lembah {
   /** Kang Wiji, lalu Raden Surya yang hanya muncul di adegannya. */ orang: Orang[] = []; get raden() { return this.orang[1]; } private badan: Tokoh[] = [];
   /** 0..1 kering tiap undakan, padi yang layu, dan cahaya yang meredup; diatur adegan selama `P.penutup` ada. */ kering = new Array<number>(8).fill(0); layu = 0; murung = 0; private hijau = new THREE.Color(1, 1, 1); private kuyu = new THREE.Color(1.22, 0.98, 0.5);
-  rintang = new Halangan(L.WILAYAH, (x, z) => L.tertutup(x - L.HX, z)); isi!: IsiLembah; jembatan!: JembatanGantung; unggas!: Unggas; kupu = new KupuBanyak(20, { x: L.HX + L.TAMAN.x, z: L.TAMAN.z }); private pernah = false; private T = { kelopak: 0, kabut: 0 };
+  rintang = new Halangan(L.WILAYAH, (x, z) => L.tertutup(x - L.HX, z)); isi!: IsiLembah; jembatan!: JembatanGantung; unggas!: Unggas; titian!: Titian; kupu = new KupuBanyak(20, { x: L.HX + L.TAMAN.x, z: L.TAMAN.z }); private pernah = false; private T = { kelopak: 0, kabut: 0 };
   constructor(private p: Peta) {}
   private huni(dir: THREE.Vector3) { this.orang = [PETANI, RADEN].map((d) => this.satu(d, dir)); this.raden.a.visible = false; }
   private satu(d: typeof PETANI, dir: THREE.Vector3): Orang {
@@ -35,12 +36,12 @@ export class Lembah {
   kembali() { if (!this.orang.length) return; this.raden.a.visible = false; const o = this.orang[0]; o.sibuk = false; o.a.speed = 1; void this.p.hadapkan(o.a, o.a.pos.clone().add(v(Math.sin(o.d.hadap), 0, Math.cos(o.d.hadap))), 0.5); o.a.play(o.d.gerak!); }
   pulih() { this.murung = 0; if (this.isi) { this.kembali(); this.samakan(); } }
   /** sawah dan pintu airnya langsung menurut keadaan cerita, tanpa peralihan. */
-  samakan() { const c = this.p.g.store.state.cerita; this.kering = keringPetak(c); this.layu = sudah(c, "surut") ? 0.8 : 0; const k = keringPetak(c), tutup = k.some((q) => q > 0 && q < 1); this.isi.pintu.buka = LETAK_PINTU.map((_, i) => (tutup && !sudah(c, PINTU[i]) ? 0 : 1)); }
+  samakan() { const c = this.p.g.store.state.cerita; this.titian.susun(sudah(c, "titian") ? 1 : 0); if (L.TITIAN.jadi !== sudah(c, "titian")) { L.TITIAN.jadi = !L.TITIAN.jadi; this.rintang.perbarui({ x0: L.HX + 5, x1: L.HX + 14, z0: 13, z1: 16.2 }); } this.kering = keringPetak(c); this.layu = sudah(c, "surut") ? 0.8 : 0; const k = keringPetak(c), tutup = k.some((q) => q > 0 && q < 1); this.isi.pintu.buka = LETAK_PINTU.map((_, i) => (tutup && !sudah(c, PINTU[i]) ? 0 : 1)); }
   tampil(ya: boolean) { for (const o of this.orang) { o.sibuk = false; o.a.facing = o.d.hadap; if (ya) o.a.play(o.d.gerak!); o.a.group.visible = ya && o.a.visible; } if (ya && this.isi) this.samakan(); }
   async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
     this.huni(dir); await jeda();
     const p = this.p; this.isi = await bangunLembah(this.rintang, p.lod, p.g.camera, jeda); cermin(this.isi.air.reflektor, p.lod);
-    this.jembatan = new JembatanGantung(); this.unggas = new Unggas({ bunyi: (n, q) => p.g.sound.play(n, q), riak: (x, z, k) => this.isi.air.riak(x, z, k) }); this.isi.grup.add(this.jembatan.grup, this.unggas.grup, this.kupu.grup);
+    this.jembatan = new JembatanGantung(); this.titian = new Titian(); this.unggas = new Unggas({ bunyi: (n, q) => p.g.sound.play(n, q), riak: (x, z, k) => this.isi.air.riak(x, z, k) }); this.isi.grup.add(this.jembatan.grup, this.titian.grup, this.unggas.grup, this.kupu.grup);
     p.scene.add(this.isi.grup); this.isi.grup.visible = false; await jeda(); this.rintang.siapkan(); await jeda();
   }
 

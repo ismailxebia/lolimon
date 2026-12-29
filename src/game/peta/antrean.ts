@@ -3,7 +3,7 @@
  *  layar tunggu muncul dan sisanya diselesaikan saat itu juga (`perlu`). */
 import type { Game } from "../game";
 
-export type Bagian = "hutan" | "duel" | "candi" | "lembah" | "bambu";
+export type Bagian = "hutan" | "duel" | "candi" | "lembah" | "bambu" | "watu";
 interface Isi { id: Bagian; teks: string; langkah: number; buat: (jeda: () => Promise<void>) => Promise<void>; siap: boolean }
 const tidur = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 

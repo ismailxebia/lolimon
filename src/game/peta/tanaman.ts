@@ -83,6 +83,8 @@ export class Kartu {
   /** pangkal tanaman yang sedang disusun: [x, z, tinggi pucuk]; bawaannya tidak pernah menyingkir. */
   akar: [number, number, number] = RENDAH;
   get n() { return this.a.iPos.length / 3; }
+  /** kalikan rona semua kartunya. */
+  warnai(c: [number, number, number]) { const C = this.a.iC; for (let i = 0; i < C.length; i++) C[i] *= c[i % 3]; }
   /** buang kartu yang letaknya memenuhi `f` (koordinat dunia). */
   buang(f: (x: number, y: number, z: number) => boolean) { const P = this.a.iPos, ada: number[] = []; for (let i = 0; i < P.length / 3; i++) if (!f(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])) ada.push(i); for (const k of Object.keys(this.a) as (keyof typeof this.a)[]) { const q = this.a[k]; this.a[k] = ada.flatMap((i) => [q[i * 3], q[i * 3 + 1], q[i * 3 + 2]]); } }
   tambah(p: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3, n: THREE.Vector3, c: [number, number, number], sel: [number, number], lentur: number) {
