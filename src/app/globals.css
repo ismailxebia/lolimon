@@ -1,4 +1,6 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #07060c; color: #f7ecd2; }
-body { font-family: var(--font-body), monospace; -webkit-font-smoothing: none; user-select: none; -webkit-user-select: none; }
+/* satu huruf untuk semuanya. Geist Pixel lebih besar dan lebar daripada huruf lama; font-size-adjust menyamakan besarnya tanpa mengubah ukuran em tata letak. */
+body { font-family: var(--huruf); font-size-adjust: .425; font-synthesis: none; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+kbd, input { font: inherit; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }

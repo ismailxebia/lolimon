@@ -1,22 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Game } from "@/game/game";
 import { SUDUT, type UiState } from "@/game/data";
 import { SAPTA } from "@/game/peta/sapta";
 import Balon from "./Balon";
+import { useSentuh } from "./Kendali";
 import PilihKartu from "./PilihKartu";
 import css from "./Peta.module.css";
 
 /** Lapisan antarmuka di atas map: balon bicara, ajakan bicara, papan nama tempat, dan tujuan. */
 export default function Peta({ s, game }: { s: UiState; game: Game }) {
   const bebas = !s.balon && !s.bars;
+  const sentuh = useSentuh();
   return (
     <>
       {s.balon && <Balon key={s.balon.id} b={s.balon} game={game} />}
       {s.tempat && !s.balon && (!s.bars || s.prolog || s.lewati) && <div className={css.tempat}><h2>{s.tempat.nama}</h2><p>{s.tempat.sub}</p></div>}
-      {s.tugas && <p className={css.tugas} data-on={bebas} key={s.tugas}><i /><span>{s.tugas}{s.cerita.awal && <Sapta batu={s.cerita.batu} />}</span></p>}
-      {s.ajak && bebas && <button className={css.ajak} key={s.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajak === "Ki Arga" && !s.cerita.kosong ? "Tantang Ki Arga" : `Bicara dengan ${s.ajak}`}</button>}
+      {s.tugas && sentuh && <TugasHp key={s.tugas} s={s} teks={s.tugas} on={bebas && !s.papan && !s.trio} />}
+      {s.tugas && !sentuh && <p className={css.tugas} data-on={bebas} key={s.tugas}><i /><span>{s.tugas}{s.cerita.awal && <Sapta batu={s.cerita.batu} />}</span></p>}
+      {s.ajak && bebas && !sentuh && <button className={css.ajak} key={s.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajak === "Ki Arga" && !s.cerita.kosong ? "Tantang Ki Arga" : `Bicara dengan ${s.ajak}`}</button>}
       {!s.bars && <Kamera s={s} game={game} />}
       {s.lod && <PapanLod a={s.lod} />}
       {s.narasi && <p className={css.narasi} key={s.narasi} role="status">{s.narasi}</p>}
@@ -24,6 +27,22 @@ export default function Peta({ s, game }: { s: UiState; game: Game }) {
       {s.lewati && <button className={css.lewati} onClick={(e) => { e.currentTarget.blur(); game.peta.lewati(); }}>Lewati <kbd>Esc</kbd></button>}
       <p className={css.cara} data-on={bebas && !s.ajak}><span>WASD atau klik tanah untuk lari{s.cerita.kosong ? ", Enter untuk bicara" : ", klik monstermu untuk mengelusnya"}</span><span>Geser analog untuk lari, A untuk bicara{s.cerita.kosong ? "" : ", B untuk melihat tim"}</span></p>
     </>
+  );
+}
+
+const KECIL = "lolimon:tugas-kecil"; let kecilKini: boolean | undefined;
+const bacaKecil = () => { if (kecilKini === undefined) try { kecilKini = localStorage.getItem(KECIL) === "1"; } catch { kecilKini = false; } return kecilKini!; };
+/** tugas di layar sentuh: papan yang diciutkan dengan satu ketukan dan pilihannya diingat. Tugas baru membuka diri sebentar walaupun sedang diciutkan. */
+function TugasHp({ s, teks, on }: { s: UiState; teks: string; on: boolean }) {
+  const [kecil, setKecil] = useState(bacaKecil), [kilas, setKilas] = useState(kecil), buka = !kecil || kilas;
+  useEffect(() => { if (!on || !kilas) return; const t = setTimeout(() => setKilas(false), 5000); return () => clearTimeout(t); }, [on, kilas]);
+  const ganti = () => { kecilKini = buka; setKecil(buka); setKilas(false); try { localStorage.setItem(KECIL, buka ? "1" : "0"); } catch { /* tanpa penyimpanan: cukup diingat selama game terbuka */ } };
+  return (
+    <button type="button" className={`${css.tugas} ${css.tugasHp}`} data-on={on} data-buka={buka} data-tim={!s.cerita.kosong} aria-expanded={buka} aria-label={buka ? `Tugas: ${teks}. Ciutkan` : "Buka tugas"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }} onClick={(e) => { e.currentTarget.blur(); ganti(); }}>
+      <i aria-hidden="true" />
+      {buka ? <span>{teks}{s.cerita.awal && <Sapta batu={s.cerita.batu} />}</span> : s.cerita.awal && <span>{s.cerita.batu.length}/{SAPTA.length}</span>}
+      <em aria-hidden="true" />
+    </button>
   );
 }
 

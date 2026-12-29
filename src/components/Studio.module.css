@@ -1,9 +1,9 @@
-.akar { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 320px; background: #76828c; color: #1b1928; font-family: var(--font-body), sans-serif; font-size: 20px; }
+.akar { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 320px; background: #76828c; color: #1b1928; font-family: var(--huruf); font-size: 20px; }
 .panggung { position: relative; min-width: 0; min-height: 0; }
 .kanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 .kanvas:active { cursor: grabbing; }
 .zoom { position: absolute; bottom: 12px; left: 12px; display: flex; background: #1b1928; }
-.zoom button { min-width: 40px; height: 40px; border: 0; color: #f4f4e7; background: transparent; cursor: pointer; font: 26px/1 var(--font-body), sans-serif; touch-action: manipulation; }
+.zoom button { min-width: 40px; height: 40px; border: 0; color: #f4f4e7; background: transparent; cursor: pointer; font: 26px/1 var(--huruf); font-size-adjust: .425; touch-action: manipulation; }
 .zoom button:nth-child(2) { min-width: 62px; font-size: 20px; color: #f8ba80; }
 .zoom button:disabled { color: #84879a; cursor: default; }
 .zoom button:enabled:hover { background: #39435f; }
@@ -11,11 +11,11 @@
 .panel { background: #1b1928; color: #f4f4e7; padding: 24px; display: flex; flex-direction: column; gap: 24px; overflow-y: auto; }
 .judul { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tab { display: flex; flex-wrap: wrap; column-gap: 24px; row-gap: 4px; border-bottom: 2px solid #39435f; }
-.tab button { font: 400 34px/1 var(--font-name), sans-serif; padding: 6px 0 10px; min-height: 48px; margin-bottom: -2px; border: 0; border-bottom: 4px solid transparent; background: none; color: #97a0b8; cursor: pointer; }
+.tab button { font: 400 34px/1 var(--huruf); font-size-adjust: .425; padding: 6px 0 10px; min-height: 48px; margin-bottom: -2px; border: 0; border-bottom: 4px solid transparent; background: none; color: #97a0b8; cursor: pointer; }
 .tab button:hover { color: #f4f4e7; }
 .tab button[aria-selected="true"] { color: #f4f4e7; border-bottom-color: #c2a47b; }
 .tab button:focus-visible { outline: 2px solid #f4f4e7; outline-offset: 2px; }
-.panel h2 { margin: 0 0 8px; font: 400 20px/1 var(--font-body), sans-serif; color: #c2a47b; }
+.panel h2 { margin: 0 0 8px; font: 400 20px/1 var(--huruf); font-size-adjust: .425; color: #c2a47b; }
 .grup > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .grup button { font: inherit; line-height: 1; padding: 10px 12px; min-height: 40px; border: 0; background: #39435f; color: #f4f4e7; cursor: pointer; }
 .grup button:hover { background: #4b5880; }
@@ -29,4 +29,4 @@
   .panel { padding: 16px; gap: 12px; max-height: 46dvh; }
   .tab button { font-size: 28px; min-height: 44px; }
 }
-.monster { color: #f8ba80; font: 400 28px/1 var(--font-name), sans-serif; text-decoration: none; }
+.monster { color: #f8ba80; font: 400 28px/1 var(--huruf); font-size-adjust: .425; text-decoration: none; }

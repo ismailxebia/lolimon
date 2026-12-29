@@ -1,12 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Pixel, Jersey_10, Jersey_15, Pixelify_Sans } from "next/font/google";
+import { Geist_Pixel } from "next/font/google";
 import "./globals.css";
 
-const display = Pixelify_Sans({ variable: "--font-display", subsets: ["latin"] });
-const name = Jersey_15({ variable: "--font-name", weight: "400", subsets: ["latin"] });
-/** huruf balon percakapan. */
-const bicara = Geist_Pixel({ variable: "--font-bicara", subsets: ["latin"] });
-const body = Jersey_10({ variable: "--font-body", weight: "400", subsets: ["latin"] });
+/** satu-satunya huruf di seluruh game. */
+const huruf = Geist_Pixel({ variable: "--huruf", subsets: ["latin"], fallback: ["monospace"] });
 
 export const metadata: Metadata = {
   title: "Lolimon: Duel di Candi Arga",
@@ -18,7 +15,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${display.variable} ${name.variable} ${body.variable} ${bicara.variable}`}>
+    <html lang="id" className={huruf.variable}>
       <body>{children}</body>
     </html>
   );

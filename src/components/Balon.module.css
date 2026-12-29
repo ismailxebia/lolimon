@@ -2,7 +2,7 @@
    ukuran di sini memakai satuan yang sama (1em = 93 satuan) supaya huruf, batu, dan sudutnya selalu sebanding */
 .lapis { position: absolute; inset: 0; cursor: pointer; }
 .letak { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; --ekor: 50%; --panjang: 60px; will-change: transform; }
-.balon { position: relative; pointer-events: auto; width: max-content; min-width: min(16em, calc(100vw - 24px)); max-width: min(25em, calc(100vw - 24px)); padding: 1.16em 1.8em 1.2em; font-family: var(--font-bicara), monospace; font-weight: 400; font-synthesis: none; font-size: 1.1em; line-height: 1.25; color: #e2d6bd; -webkit-font-smoothing: antialiased; animation: buka .24s ease-out both; transform-origin: var(--ekor) 100%; }
+.balon { position: relative; pointer-events: auto; width: max-content; min-width: min(16em, calc(100vw - 24px)); max-width: min(25em, calc(100vw - 24px)); padding: 1.16em 1.8em 1.2em; font-family: var(--huruf); font-size-adjust: none; font-weight: 400; font-synthesis: none; font-size: 1.1em; line-height: 1.25; color: #e2d6bd; -webkit-font-smoothing: antialiased; animation: buka .24s ease-out both; transform-origin: var(--ekor) 100%; }
 .balon[data-sambung="true"], .balon[data-sambung="true"] .ekor { animation: none; }
 .kanvas { position: absolute; pointer-events: none; }
 .balon p { position: relative; font-size: .76em; line-height: 1.5; text-wrap: pretty; text-shadow: 0 1px 0 rgba(0,0,0,.85), 0 2px 3px rgba(0,0,0,.6); }

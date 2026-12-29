@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import type { Game } from "@/game/game";
 import { MONSTERS, monsterOf, TRAINERS, type UiState } from "@/game/data";
 import { MAKS_ISI } from "@/game/kantong";
+import { useSentuh } from "./Kendali";
 import peta from "./Peta.module.css";
 import css from "./Hutan.module.css";
 
@@ -53,6 +54,7 @@ export function LapisLiar({ s, game }: { s: UiState; game: Game }) {
 
 /** tombol kantong di map, papan tim, dan ajakan yang bukan orang. */
 export function KantongMap({ s, game }: { s: UiState; game: Game }) {
+  const sentuh = useSentuh(); // di layar sentuh tombol A yang mengajak
   const bebas = !s.balon && !s.bars && !s.papan, k = s.kantong, bawaan = s.cerita.awal ?? TRAINERS[s.trainer]?.monster ?? "singabara";
   useEffect(() => {
     const t = (e: KeyboardEvent) => { if (e.repeat || e.metaKey || e.ctrlKey) return; if (e.key.toLowerCase() === "t" && !s.balon && !s.bars) game.bukaPapan(!s.papan); else if (e.key === "Escape" && s.papan) game.bukaPapan(false); };
@@ -66,7 +68,7 @@ export function KantongMap({ s, game }: { s: UiState; game: Game }) {
   );
   return (
     <>
-      {s.ajakan && bebas && <button className={peta.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajakan}</button>}
+      {s.ajakan && bebas && !sentuh && <button className={peta.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajakan}</button>}
       {!s.balon && !s.bars && !s.cerita.kosong && <button className={css.kantong} aria-expanded={s.papan} onClick={(e) => { e.currentTarget.blur(); game.bukaPapan(!s.papan); }}><IkonKartu /><span>{k.kartu}</span><b>Tim {k.isi.length + 1}</b><kbd>T</kbd></button>}
       {s.papan && (
         <div className={css.lapis} onClick={(e) => { if (e.target === e.currentTarget) game.bukaPapan(false); }}>
