@@ -4,7 +4,7 @@ export type Side = "player" | "enemy";
 export interface Move {
   id: string;
   name: string;
-  el: "Bara" | "Surya" | "Batu" | "Bumi" | "Tinta" | "Aksara" | "Angin" | "Magma" | "Embun";
+  el: "Bara" | "Surya" | "Batu" | "Bumi" | "Tinta" | "Aksara" | "Angin" | "Magma" | "Embun" | "Kaca";
   power: number;
   /** Bila ada, jurus menghabiskan semua cap pos untuk tambahan daya per cap. */
   perCap?: number;
@@ -16,7 +16,7 @@ export interface Move {
 }
 /** warna, suara, dan ukuran tubuh: dipakai semua adegan bersama (panggil, tangkis, tumbang). */
 export interface Gaya {
-  inti: string; panas: string; pal: "api" | "batu" | "tinta" | "angin" | "magma" | "embun";
+  inti: string; panas: string; pal: "api" | "batu" | "tinta" | "angin" | "magma" | "embun" | "kaca";
   rim: [number, number, number];
   suara: string;
   /** beterbangan kertas lontar saat muncul. */
@@ -85,6 +85,17 @@ export const MONSTERS: Record<string, Monster> = {
       { id: "senandung", name: "Senandung Beku", el: "Embun", power: 70, energy: -30, desc: "Enam lengkingan berirama. Tekan mengikuti suaranya.", shout: "Nyanyikan dinginnya, Senandung Beku!" },
       { id: "tatap", name: "Tatapan Upas", el: "Embun", power: 0, energy: 25, tag: "Tenaga lawan turun", desc: "Tahan dan lepas saat emas. Tenaga lawan turun hingga 45.", shout: "Tatap matanya. Jangan berkedip." },
       { id: "badai", name: "Mahkota Upas", el: "Embun", power: 140, energy: -100, tag: "Pamungkas", desc: "Tekan berulang untuk menumbuhkan tombak es, lalu tekan tepat saat ia menukik.", shout: "Bekukan langitnya! MAHKOTA UPAS!" },
+    ],
+  },
+  walangkaca: {
+    name: "Walangkaca", title: "Sembah Kaca Patri", lv: 24, hp: 232, el: "Kaca",
+    panggil: "Walangkaca, pantulkan cahayamu!", tumbang: "Walangkaca pecah berderai. Coba rapatkan cerminnya lebih dulu.",
+    gaya: { inti: "#4cc2a8", panas: "#fff0c4", pal: "kaca", rim: [0.6, 1, 0.88], suara: "walangkaca", tubuh: { near: 0.62, blob: 2.1, height: 2.2, glow: 1.1 } },
+    moves: [
+      { id: "beling", name: "Sabit Beling", el: "Kaca", power: 46, energy: 30, desc: "Melompat, menukik, lalu menebas tembus badan lawan. Tekan tepat saat ia di puncak lompatan.", shout: "Jangan berkedip. Sabit Beling!" },
+{ id: "teratai", name: "Teratai Kaca", el: "Kaca", power: 72, energy: -30, desc: "Teratai raksasa mekar di bawah lawan. Tekan secepatnya supaya kelopaknya mengatup.", shout: "Mekarlah, lalu katupkan! Teratai Kaca!" },
+      { id: "cermin", name: "Kulit Cermin", el: "Kaca", power: 0, energy: 25, tag: "Pertahanan naik", desc: "Tahan sampai semua pecahan kembali utuh, lepas saat emas.", shout: "Yang pecah, kembalilah. Kulit Cermin." },
+      { id: "jendela", name: "Jendela Kiamat", el: "Kaca", power: 142, energy: -100, tag: "Pamungkas", desc: "Lawan diseret ke dunia cermin. Tekan berulang untuk mempercepat serangan, lalu tekan tepat di tebasan terakhir.", shout: "Tidak ada jalan keluar. JENDELA KIAMAT!" },
     ],
   },
   badawatu: {

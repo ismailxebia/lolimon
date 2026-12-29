@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import Link from "next/link";
 import type { Game } from "@/game/game";
 import { daya, MAKS_CAP, MOODS, MONSTERS, LAWAN, PICK, PILIH_TRAINER, Store, TRAINERS, monsterOf, type Mood, type Prompt, type Side, type UiState } from "@/game/data";
 import Kendali, { useSentuh } from "./Kendali";
@@ -158,7 +159,7 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
     if (!ready) return;
     const k = (e: KeyboardEvent) => {
       const n = PICK.length, at = PICK.indexOf(s.trainer), x = { ArrowLeft: -1, ArrowRight: 1, a: -1, d: 1 }[e.key], y = { ArrowUp: -1, ArrowDown: 1, w: -1, s: 1 }[e.key], baris = Math.ceil(n / KOLOM);
-      if (!PILIH_TRAINER && e.key !== "Enter") return;
+      if (e.target instanceof HTMLAnchorElement || (!PILIH_TRAINER && e.key !== "Enter")) return;
       if (x) { e.preventDefault(); pick(PICK[(at + x + n) % n]); }
       else if (y) { e.preventDefault(); pick(PICK[Math.min(n - 1, ((Math.floor(at / KOLOM) + y + baris) % baris) * KOLOM + (at % KOLOM))]); }
       else if (e.key === "Enter") { e.preventDefault(); onStart(); }
@@ -179,7 +180,11 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
               {PICK.map((id) => <button key={id} role="radio" data-tokoh={id} aria-checked={id === s.trainer} aria-label={TRAINERS[id].name} onClick={() => pick(id)}><Face id={id} mood={id === s.trainer ? "serius" : "biasa"} /></button>)}
             </div>
           </>}
-          <div className={css.mulai}><button className={css.go} onClick={onStart}>Mulai</button><button className={css.alt} onClick={onDuel}>Langsung duel</button></div>
+          <div className={css.mulai}>
+            <button className={css.go} onClick={onStart}>Mulai</button>
+            <button className={css.alt} onClick={onDuel}>Langsung duel</button>
+            <Link className={css.alt} href="/studio" prefetch={false}>Studio</Link>
+          </div>
         </>
       ) : null}
     </div>

@@ -197,6 +197,8 @@ export class Actor {
   visible = true;
   /** diatur kamera: tokoh yang memang di belakang sudut ambil aslinya tidak ikut masuk bingkai saat kamera mundur. */
   luput = false;
+  /** tetap bergerak dan difoto, tetapi badannya sendiri tidak digambar (hanya pantulannya yang dipakai adegan). */
+  gaib = false;
   speed = 1;
   /** tinggi tanah di bawah kaki; 0 di arena, mengikuti medan di map. */
   lantai = 0;
@@ -300,7 +302,7 @@ export class Actor {
   rim(r: number, g: number, b: number, a: number) { this.mat.u.uRim.value.set(r, g, b, a); }
 
   update(dt: number, cam: THREE.Camera): void {
-    this.group.visible = this.visible && !this.luput;
+    this.group.visible = this.visible && !this.luput && !this.gaib;
     if (!this.visible) return;
     const { meta, live } = this.sheet, { anims, cols, dirs, rows = dirs } = meta;
     const a = anims[this.anim];

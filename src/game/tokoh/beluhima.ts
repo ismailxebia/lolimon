@@ -76,9 +76,9 @@ type Gerak = KlipSatwa & { kaku: number; /** untuk kepakan: sayap harus tepat di
 const duaSayap = (s: Partial<Sayap>, beda: Partial<Sayap> = {}) => ({ kiri: { ...JUBAH, ...s }, kanan: { ...JUBAH, ...s, ...beda } }), halus = (k: number) => k * k * (3 - 2 * k);
 const klip = (count: number, fps: number, loop: boolean, kaku: number, f: Gerak["f"], sayap?: number): Gerak => ({ count, fps, loop, kaku, f, sayap });
 /** nilai yang melewati titik-titik kunci, melambat di tiap kunci. */
-const kunci = (u: number, K: [number, number][]) => { let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const [a, x] = K[i], [b, y] = K[i + 1]; return antara(x, y, halus(jepit((u - a) / (b - a)))); };
+export const kunci = (u: number, K: [number, number][]) => { let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const [a, x] = K[i], [b, y] = K[i + 1]; return antara(x, y, halus(jepit((u - a) / (b - a)))); };
 /** derau satu arah -1..1, mulus. */
-const usik = (x: number) => { const i = Math.floor(x), f = halus(x - i); return antara(acak(i * 1.7), acak((i + 1) * 1.7), f) * 2 - 1; };
+export const usik = (x: number) => { const i = Math.floor(x), f = halus(x - i); return antara(acak(i * 1.7), acak((i + 1) * 1.7), f) * 2 - 1; };
 /** nilai berputar yang melewati semua kuncinya tanpa pernah berhenti di tengah jalan. Kunci terakhir disambung ke yang pertama. */
 const putaran = (u: number, K: [number, number][]) => {
   const n = K.length, q = (i: number): [number, number] => { const c = Math.floor(i / n), [a, x] = K[i - c * n]; return [a + c, x]; }, v = ((u % 1) + 1) % 1; let i = -1; while (q(i + 1)[0] <= v) i++;
@@ -224,7 +224,7 @@ function lembaran() {
 /** helai ekor: [letak samping, dalam, ujung samping, ujung bawah, setengah lebar, lengkung]. Rumbai lebar dulu, lalu helai asap panjang. */
 const LAYANG = 0.17, EKOR: [number, number, number, number, number, number][] = [[0.02, -0.05, 0.16, -0.16, 0.085, 0.34], [-0.13, -0.07, -0.26, 0.16, 0.09, -0.12], [0.14, -0.07, 0.27, 0.24, 0.085, 0.1], [-0.05, -0.1, -0.12, 0.0, 0.085, -0.26], [-0.1, 0.05, -0.13, 0.36, 0.12, 0.05], [0.1, 0.05, 0.14, 0.42, 0.12, -0.05], [0, 0.07, -0.02, 0.24, 0.13, -0.08], [0, -0.14, 0.03, 0.26, 0.15, 0.06]];
 
-class Pegas { x = 0; private v = 0; constructor(private f: number, private c: number) {} ke(t: number, dt: number, kali = 1) { if (dt >= 0.5) { this.x = t; this.v = 0; return t; } const w = 6.283 * this.f * kali, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((t - this.x) * w * w - 2 * this.c * w * this.v) * h; this.x += this.v * h; } return this.x; } }
+export class Pegas { x = 0; private v = 0; constructor(private f: number, private c: number) {} ke(t: number, dt: number, kali = 1) { if (dt >= 0.5) { this.x = t; this.v = 0; return t; } const w = 6.283 * this.f * kali, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((t - this.x) * w * w - 2 * this.c * w * this.v) * h; this.x += this.v * h; } return this.x; } }
 /** tiap bagian badan mengejar kunci geraknya dengan pegas sendiri: badan berat dan lambat, kepala menyentak, ujung sayap lentur. [kecepatan, redaman] */
 const LENTUR: Record<string, [number, number]> = { x: [2, 0.8], y: [3, 0.72], z: [2.2, 0.72], yaw: [2.6, 0.55], pitch: [2.4, 0.58], roll: [2.4, 0.52], hp: [4.4, 0.68], hy: [3.9, 0.74], hr: [3.7, 0.66], kx: [4.6, 0.72], ky: [4.6, 0.72], kz: [3.6, 0.72], tenang: [2, 1], lebar: [3.6, 0.42], kaki: [2.6, 0.5], seret: [1.8, 0.55] }, LENTUR_SAYAP: Record<keyof Sayap, [number, number]> = { angkat: [3.1, 0.52], siku: [2.7, 0.46], sapu: [2.7, 0.55], kipas: [2.9, 0.62], condong: [2.8, 0.5], puntir: [3, 0.6], ikut: [3, 0.8] };
 const NS = Object.keys(LENTUR_SAYAP) as (keyof Sayap)[];

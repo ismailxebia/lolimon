@@ -151,6 +151,12 @@
 .go:hover { background: #d8571f; }
 .go:active { transform: translateY(2px); }
 .mulai { display: flex; align-items: center; gap: 28px; }
+.mulai a { text-decoration: none; }
+@media (max-width: 480px) and (orientation: portrait) {
+  .title .mulai { gap: 19px; font-size: clamp(14px, 4.15vw, 17px); white-space: nowrap; }
+  .title .mulai .go { padding-inline: .68em; }
+  .title .mulai .alt { padding-inline: .45em; }
+}
 .end { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, rgba(14,8,18,.72) 45%); display: flex; flex-direction: column; align-items: center; gap: .7em; text-align: center; padding: 12vh 5vw 12.5vh; animation: fade .6s; }
 .end h2 { font-family: var(--huruf); font-size-adjust: .48; font-weight: 700; font-size: clamp(48px, 6.4vw, 92px); line-height: .9; color: #ffe9a6; text-shadow: 4px 4px 0 #a3321c, 8px 8px 0 var(--ink); }
 .end h2[data-r="lose"] { color: #cfd8dc; text-shadow: 4px 4px 0 #33405a, 8px 8px 0 var(--ink); }
@@ -247,6 +253,13 @@
 .cut[data-el="Embun"] { --c: #4fb8e0; --d: #2c2a63; }
 .card[data-el="Embun"] { border-color: #6fd6f2; }
 .card[data-big="true"][data-el="Embun"] { color: #f2fdff; font-size: clamp(30px, 8.2vw, 136px); text-shadow: 4px 4px 0 #3b7fc0, -3px 0 0 #1d1a3e, 0 -3px 0 #1d1a3e, 8px 8px 0 #1d1a3e; }
+.mon[data-el="Kaca"] b { color: #a4f0da; }
+.menu button[data-el="Kaca"] { --c: #6fd8c0; }
+.menu button[data-ult="true"][data-el="Kaca"]:not([aria-disabled="true"]) { background: #3a2a70; }
+.plate[data-el="Kaca"] .en i { background: #74dcc4; }
+.cut[data-el="Kaca"] { --c: #3fae9c; --d: #3a2464; }
+.card[data-el="Kaca"] { border-color: #6fd8c0; }
+.card[data-big="true"][data-el="Kaca"] { color: #fffdf5; font-size: clamp(30px, 8.2vw, 136px); text-shadow: 4px 4px 0 #7a5cc4, -3px 0 0 #251640, 0 -3px 0 #251640, 8px 8px 0 #251640; }
 
 /* layar sentuh: tombol kecil cukup besar untuk jari, dan tidak masuk ke poni layar */
 [data-sentuh="true"] .tools button { padding: .42em .7em .46em; }

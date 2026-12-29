@@ -39,7 +39,7 @@ export class Lembah {
   async masuk() {
     const p = this.p;
     await p.hutan.tirai(() => {
-      p.pindah("lembah"); this.unggas.pulih(); p.hutan.taruh(L.HX + L.TIBA.x, L.TIBA.z, 0); p.hutan.sebut("Lembah Banyu Undak", "Di seberang jembatan gantung", p.g.store.state.cerita.kosong ? "Cari Ki Wana di hutan, di bawah pohon terbesar" : p.tujuan("Seberangi jembatan gantung dan turuni lembah"));
+      p.pindah("lembah"); this.unggas.pulih(); p.hutan.taruh(L.HX + L.TIBA.x, L.TIBA.z, 0); p.hutan.sebut("Lembah Banyu Undak", "Di seberang jembatan gantung", p.g.store.state.cerita.kosong ? "Cari Ki Wana di hutan, di bawah pohon terbesar" : p.tujuan("Turuni lembah, lalu ikuti jalan ke selatan menuju Desa Bambu"));
       if (this.pernah) { p.lepas(); return; }
       // kunjungan pertama: kamera naik dari sawah ke jembatan, lalu ke pemain
       this.pernah = true; const id = p.adegan; p.kam.f.set(L.HX - 2, 2.6, 5.4); p.kam.h = 19.5; p.arahan = { f: () => v(L.HX + 1.5, 4.4, -5.2), h: 18.5, ikut: true, cepat: 0.85, tajam: true };

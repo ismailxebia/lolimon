@@ -1,0 +1,173 @@
+/** Isi Desa Bambu: lereng berteras yang dinding curamnya batu berlumut, rumpun bambu, kali di bawah, anak kali yang turun bertingkat dari gunung,
+ *  batu pijak, dan tanaman. Dimuat saat antrean map mencapai desa. Perbedaan mutu tidak mengubah denah penghalang. */
+import * as THREE from "three";
+import { hemat, HP } from "../mutu";
+import { rng } from "../textures";
+import { buatAir, type Air } from "./air";
+import { alam, angin, tembus } from "./angin";
+import { bahan, Bak } from "./bangun";
+import { texBambu, texRanting } from "./bambuCat";
+import { bangunRumah, buluh } from "./bambuRumah";
+import { texBatu, texTeratai } from "./cat";
+import { AIR, type Halangan } from "./denah";
+import * as B from "./denahBambu";
+import { tajuk } from "./hutanBangun";
+import { catHutan } from "./hutanCat";
+import { texCadas } from "./lembahCat";
+import { menyingkir, type Lod } from "./lod";
+import { kisiHemat, petakkan, tanpaPantul } from "./ringan";
+import { bahanBatu, bongkah, Kartu, kartuMaterial, kebun, RONA } from "./tanaman";
+
+const V = THREE.Vector3, W = (x: number) => x + B.HX;
+type Tajuk = { x: number; z: number; r: number };
+type Jeda = () => Promise<void>;
+const jepit = (a: number, b: number, x: number) => Math.max(a, Math.min(b, x));
+
+/* ---------- bambu ---------- */
+/** [x, z, tinggi]. Yang tinggi berdiri di utara dan barat, di belakang desa dilihat kamera. Yang di kaki dinding teras pendek: pucuknya hanya mengintip dari bibir teras di atasnya. */
+const RUMPUN: [number, number, number][] = [
+  [-13.6, -14.6, 7.4], [-5.0, -16.6, 7.8], [1.6, -16.8, 7.2], [7.6, -18.6, 7.0], [-11.8, -17.0, 8.2], [11.0, -19.9, 7.0], [17.4, -17.6, 6.4], [17.6, -13.2, 4.8],
+  [-15.8, -9.6, 7.2], [-16.4, -5.2, 7.6], [-16.2, -0.6, 7.0], [-16.4, 4.0, 6.6], [-16.0, 8.6, 6.0],
+  [3.2, -5.8, 4.3], [6.0, -4.9, 4.1], [-6.3, -6.6, 4.0], [-11.0, -6.8, 3.8], [2.6, 4.6, 3.8], [5.8, 5.0, 3.6], [-5.9, 4.1, 3.7], [-15.2, 3.2, 4.0],
+];
+/** akar bersama untuk batang dan rimbunannya; cabang mengikuti buku bambu, ranting memakai angin, bayang, dan LOD bawaan hutan. */
+async function rumpun(grup: THREE.Group, pohon: Tajuk[], rintang: Halangan, lod: Lod, jeda: Jeda) {
+  const tex = texBambu(true), batang = Bak.dari(tex), daun = new Kartu(), tempat = [...RUMPUN], dekat = tempat.length, acak = rng(981);
+  for (let i = 0; i < 26; i++) tempat.push([-24 + (i % 13) * 3.6 + acak() * 1.4, -20.6 - Math.floor(i / 13) * 3.6 - acak() * 1.8, 7.2 + acak() * 2.6]);
+  for (let i = 0; i < 9; i++) tempat.push([-19 - acak() * 2.4, -15 + i * 2.9, 6.6 + acak() * 2.4]);
+  for (let i = 0; i < tempat.length; i++) {
+    const [x, z, h] = tempat[i], rd = rng(540 + i), X = W(x), akrab = i < dekat;
+    if (B.tepiAir(x, z) < 0.8 || B.dekatJalan(x, z) < 1.1) continue;
+    pohon.push({ x, z, r: 2.1 }); if (akrab) rintang.tambahBulat(X, z, 0.62);
+    // tinggi untuk aturan menyingkir dikurangi: rumpun baru menipis kalau benar-benar menutupi pemain
+    const akar: [number, number, number] = [X, z, B.dasar(x, z) + h - 2.2]; daun.akar = akar;
+    const ii = batang.geos.length, n = akrab ? hemat(6, 8) : hemat(4, 6);
+    for (let j = 0; j < n; j++) {
+      const a = i + j * 2.4, k = j / n, dx = Math.cos(a), dz = Math.sin(a), px = X + dx * k * 0.66, pz = z + dz * k * 0.66, py = B.dasar(px - B.HX, pz) - 0.2;
+      const H = h * (1 - k * 0.37) * (0.82 + rd() * 0.24), r = (0.066 + 0.0065 * h) * (0.85 + 0.35 * rd()) * (1 - k * 0.36), ex = dx * H * (0.045 + 0.2 * k), ez = dz * H * (0.045 + 0.2 * k);
+      buluh(batang, [px, py, pz], [px + ex, py + H, pz + ez], r, 0.62 + rd() * 0.73, r * 0.46);
+      for (let t = H; t > H * 0.36; t -= 0.75) {
+        const f = t / H, g = 0.43 + f * 0.56, s = (0.9 + rd() * 0.8) * (0.56 + f * 0.72) * (0.62 + h * 0.055), tanda = rd() < 0.5 ? -1 : 1;
+        daun.tambah(new V(px + ex * f, py + t, pz + ez * f), new V(0.77 * s, 0, -0.77 * s), new V(tanda * 0.44 * s, 0.79 * s, -tanda * 0.44 * s), new V(-0.22, 0.88, 0.4).normalize(), [g * (0.76 + rd() * 0.45), g, g * 0.8], [0, 0], 0.48 + f * 0.32);
+      }
+    }
+    for (let j = ii; j < batang.geos.length; j++) { const g = batang.geos[j], attr = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3); for (let p = 0; p < attr.count; p++) attr.setXYZ(p, ...akar); g.setAttribute("aAkar", attr); }
+    if (i % 10 === 0) await jeda();
+  }
+  const jala = batang.jala(menyingkir(tembus(alam(bahan(tex), 0.13), true)));
+  grup.add(tanpaPantul(petakkan(jala, 14), (b) => b.max.z < -8), daun.jala(kartuMaterial(texRanting(), 1, 1, true), true, true, lod));
+}
+
+/* ---------- tanah ---------- */
+/** lukisan tanah hutan; yang curam jadi batu kelabu berlumut dengan rumput menjuntai dari bibirnya. */
+function bahanLereng(map: THREE.Texture, normal: THREE.Texture) {
+  const m = new THREE.MeshStandardMaterial({ map, normalMap: normal, normalScale: new THREE.Vector2(0.68, 0.68), roughness: 0.94 }), uTebing = { value: texCadas().map };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTebing = uTebing;
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vMw, vMn;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMw = (modelMatrix * vec4(position, 1.0)).xyz; vMn = normal;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+      uniform sampler2D uTebing; varying vec3 vMw, vMn;
+      float hM(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y); }
+      float nM(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hM(i), hM(i + vec2(1, 0)), f.x), mix(hM(i + vec2(0, 1)), hM(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+      { vec3 n_ = normalize(vMn), P = (floor(vMw * 32.0) + 0.5) / 32.0; vec2 u_ = abs(n_.x) > abs(n_.z) ? vMw.zy : vMw.xy; float d1 = nM(P.xz * 2.1 + P.y * 1.7), d2 = nM(vec2((P.x - P.z) * 5.0, P.y * 7.0)), helai = nM(vec2((P.x - P.z) * 10.0, P.y * 2.2)), b = nM(P.xz * 0.45 + 7.0);
+        float curam = smoothstep(0.84, 0.66, n_.y + (d2 - 0.5) * 0.14 + (b - 0.5) * 0.16);
+        vec3 batu = texture2D(uTebing, u_ * 0.125).rgb * mix(vec3(0.86, 0.88, 0.94), vec3(1.34, 1.31, 1.24), smoothstep(-0.2, 0.6, n_.y + (d1 - 0.5) * 0.4));
+        vec3 rumput = mix(vec3(0.060, 0.155, 0.040), vec3(0.27, 0.45, 0.090), floor(clamp(helai * 0.5 + d2 * 0.3 + n_.y * 0.35 - 0.1, 0.0, 1.0) * 5.0) / 5.0);
+        batu = mix(batu, rumput, smoothstep(0.50, 0.60, d1 * 0.42 + helai * 0.36 + n_.y * 0.44 + (b - 0.5) * 0.4 - 0.06));
+        diffuseColor.rgb = mix(diffuseColor.rgb, batu, curam); diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(-0.46, -0.74, P.y); }`);
+  };
+  m.customProgramCacheKey = () => "lerengBambu"; return m;
+}
+/** satu kisi untuk seluruh lereng. Di luar lukisan tanahnya kisi merenggang dan gambarnya dilipat, jadi gunungnya tidak berujung di layar. */
+async function tanah(grup: THREE.Group, rintang: Halangan, pohon: Tajuk[], jeda: Jeda) {
+  const cat = await catHutan(rintang, pohon, jeda, B), w = B.X1 - B.X0, d = B.Z1 - B.Z0, n = hemat(4, 6), luar = 24, nx = w * n + luar * 2, nz = d * n + luar * 2;
+  const g = new THREE.PlaneGeometry(1, 1, nx, nz), { position: p, uv } = g.attributes, jarak = (i: number, L: number) => (i < 0 ? i * 1.5 : i > L * n ? L + (i - L * n) * 1.5 : i / n);
+  const lipat = (s: number, k = 3) => k - Math.abs((s % (2 * k)) - k), catDi = (s: number, L: number, k = 3) => (s < 0 ? lipat(-s) : s > L ? L - lipat(s - L, k) : s) / L;
+  for (let j = 0; j <= nz; j++) { if (j % 30 === 0) await jeda(); const v = jarak(j - luar, d), z = B.Z0 + v; for (let i = 0; i <= nx; i++) { const u = jarak(i - luar, w), x = B.X0 + u, a = j * (nx + 1) + i; p.setXYZ(a, W(x), B.dasar(x, z), z); uv.setXY(a, catDi(u, w), 1 - catDi(v, d, 1.8)); } }
+  g.computeVertexNormals(); kisiHemat(g, nx + 1, nz + 1, hemat(0.04, 0.024));
+  const m = new THREE.Mesh(g, bahanLereng(cat.map, cat.normal)); m.castShadow = m.receiveShadow = true;
+  grup.add(tanpaPantul(petakkan(m, hemat(10, 16)), (b) => b.max.z < -6)); await jeda();
+}
+
+/* ---------- anak kali ---------- */
+/** pita air yang turun bertingkat: genangan pendek yang rata, lalu jatuh sambil berbuih. Tepinya mengikuti tanah yang sebenarnya dan berbuih seperti kali besar; di muara pitanya larut ke permukaan kali. */
+function anakKali(A: Air) {
+  const P = B.ANAK, p: number[] = [], sifat: number[] = [], dalam: number[] = [], id: number[] = [], N = 14, titik: [number, number, number, number, number, number][] = []; let l = 0;
+  for (let i = 1; i < P.length; i++) { const [a, b, h] = P[i - 1], [c, d, k] = P[i], L = Math.hypot(c - a, d - b), n = Math.max(1, Math.round(L / 0.14)); for (let q = 0; q < n; q++) { const t = q / n; titik.push([a + (c - a) * t, b + (d - b) * t, h + (k - h) * t, l + L * t, (c - a) / L, (d - b) / L]); } l += L; }
+  let arus = 0, s0 = 0; // panjang menurut arus: di jatuhan airnya merenggang, jadi polanya melaju lebih cepat tanpa terlipat
+  titik.forEach(([x, z, y, s], i) => {
+    // arah dirata-ratakan supaya pitanya tidak patah di belokan
+    let u = 0, w = 0; for (let q = -5; q <= 5; q++) { const o = titik[jepit(0, titik.length - 1, i + q)]; u += o[4]; w += o[5]; } const L = Math.hypot(u, w), m = B.muka(y), jatuh = jepit(0, 1, (B.muka(y + 0.05) - B.muka(y - 0.05)) * 7 - 0.3), sesudah = jepit(0, 1, (B.muka(y + 0.16) - m) * 2.2); arus += (s - s0) * (1 - 0.5 * jatuh); s0 = s;
+    for (let q = 0; q <= N; q++) { const e = (q / N) * 2 - 1, r = 1.32 * (1 + 0.95 * B.muara(z)), X = x - (w / L) * e * r, Z = z + (u / L) * e * r; p.push(W(X), m + 0.014 + 0.012 * Math.sin(e * 9 + s * 3) * jatuh, Z); sifat.push(e * r, arus, jatuh, sesudah); dalam.push(m - B.dasar(X, Z), 1 - THREE.MathUtils.smoothstep(z, 9.7, 11.5)); }
+    if (i) for (let q = 0; q < N; q++) { const a = (i - 1) * (N + 1) + q; id.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("aSifat", new THREE.Float32BufferAttribute(sifat, 4)); g.setAttribute("aDalam", new THREE.Float32BufferAttribute(dalam, 2)); g.setIndex(id);
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: { uT: angin.uT, uGel: A.uGel, uSurya: A.uSurya, uDalam: A.uDalam, uDangkal: A.uDangkal },
+    vertexShader: "attribute vec4 aSifat; attribute vec2 aDalam; varying vec4 s; varying vec2 vD; void main(){ s = aSifat; vD = aDalam; vec4 a = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * a; }",
+    fragmentShader: `varying vec4 s; varying vec2 vD; uniform float uT; uniform sampler2D uGel; uniform vec3 uSurya, uDalam, uDangkal;
+      void main(){ vec2 p = (floor(s.xy * 32.0) + 0.5) / 32.0; float j = s.z, st = dot(uSurya, vec3(0.3, 0.5, 0.2));
+        float a = texture2D(uGel, vec2(p.x * 0.34 + 0.1, p.y * 0.24 - uT * 0.08)).b, b = texture2D(uGel, vec2(p.x * mix(0.7, 1.2, j) + a * 0.06, p.y * 0.46 - uT * 0.16)).b, r = texture2D(uGel, vec2(p.x * 0.9 - a * 0.08, p.y * 0.7 - uT * 0.19)).a;
+        float k = a * 0.44 + b * 0.5 + r * 0.14 + j * 0.05 + s.w * (0.02 + 0.24 * b);
+        vec3 c = mix(uDalam * 0.85 + vec3(0.02, 0.05, 0.05), mix(uDangkal, uDalam * 2.0, 0.35) * st * 0.9, smoothstep(0.40, 0.64, k)); c = mix(c, mix(vec3(st), uSurya, 0.3) * vec3(0.95, 1.03, 1.06), smoothstep(0.68, 0.84, k) * 0.9); c += uSurya * smoothstep(0.88, 0.98, k) * 0.3;
+        // buih di tepi, menjilat naik turun; di garis tanah airnya menipis sampai hilang
+        float tepi = vD.x + (b - 0.5) * 0.10 + 0.015 * sin(uT * 0.9 + s.y * 1.7), buih = (1.0 - smoothstep(0.035, 0.10, tepi)) * (0.55 + 0.45 * r); c = mix(c, mix(vec3(st), uSurya, 0.25) * vec3(0.97, 1.05, 1.1), buih * 0.85);
+        gl_FragColor = vec4(c, clamp(0.7 + smoothstep(0.5, 0.8, k) * 0.28 + buih * 0.25, 0.0, 0.97) * smoothstep(-0.03, 0.02, vD.x) * vD.y); }` });
+  const jala = new THREE.Mesh(g, m); jala.renderOrder = 1; jala.layers.set(1); return jala;
+}
+
+/* ---------- batu ---------- */
+/** batu pijak di jalan yang menurun, batu kaki dinding teras, dan batu tepi air. Tiap butir memilih bentuknya menurut jarak. */
+function batuan(grup: THREE.Group, lod: Lod) {
+  const rd = rng(6501), R = (a: number, b: number) => a + rd() * (b - a), o = new THREE.Object3D(), batu: { m: THREE.Matrix4; c: THREE.Color }[][] = [[], []], pijak: { m: THREE.Matrix4; c: THREE.Color }[] = [], atas = new V(0, 1, 0), nn = new V(), q0 = new THREE.Quaternion();
+  const taruh = (x: number, z: number, r: number, tanam = 0.12) => { o.position.set(W(x), B.dasar(x, z) + r * tanam, z); o.rotation.set(R(-0.18, 0.18), rd() * 6.3, R(-0.18, 0.18)); o.scale.set(r * R(1.2, 1.6), r * R(1.0, 1.35), r * R(1.1, 1.45)); o.updateMatrix(); const c = R(0.9, 1.35); batu[batu[0].length > batu[1].length ? 1 : 0].push({ m: o.matrix.clone(), c: new THREE.Color(c, c, c * R(0.94, 1.03)) }); };
+  // tepi kali dan anak kali
+  for (let i = 0, n = 0; i < 4200 && n < 210; i++) { const x = R(-20, 20), z = R(-20, 17), a = B.tepiAir(x, z); if (a < -0.5 || a > 0.42 || B.dekatJalan(x, z) < 0.15 || Math.hypot(x - B.KINCIR.x, z - B.KINCIR.z) < 1.7 || B.diTitian(x, z) || (z > 8.6 && B.tepiAnak(x, z) < -0.1)) continue; n++; taruh(x, z, 0.13 + rd() ** 2 * 0.52); }
+  // ambang batu melintang di tiap jatuhan anak kali
+  { let lalu = 1e9; for (let z = -20; z < 9; z += 0.05) { const i = B.ANAK.findIndex((q) => q[1] > z), [a, b] = B.ANAK[i - 1], [c, d] = B.ANAK[i], x = a + ((c - a) * (z - b)) / (d - b), y = B.anak(x, z).y; if (y < lalu - 0.02 && lalu < 1e8 && Math.abs(z - B.KINCIR.z) > 1.7) for (const e of [-1.0, -0.66, -0.2, 0.4, 0.7, 1.05]) if (rd() < 0.62) taruh(x + e + R(-0.1, 0.1), z + R(-0.12, 0.12), R(0.2, 0.36), 0.35); lalu = Math.min(lalu, y); if (y < lalu + 0.02) z += 0.12; } }
+  // runtuhan di dinding teras dan kakinya
+  for (let i = 0, n = 0; i < 9000 && n < 190; i++) { const x = R(-17, 17), z = R(-10, 6), c = B.curam(x, z); if (c < 0.75 || B.dekatJalan(x, z) < 0.3 || B.tepiAir(x, z) < 0.5) continue; n++; taruh(x, z, 0.16 + rd() ** 2 * 0.62, -0.05); }
+  for (let i = 0, n = 0; i < 1600 && n < 60; i++) { const x = R(-18, 18), z = R(-19, 18), a = B.dekatJalan(x, z); if (a < 0.1 || a > 1.6 || B.tepiAir(x, z) < 0.5) continue; n++; taruh(x, z, 0.08 + rd() ** 3 * 0.3); }
+  batu.forEach((isi, k) => grup.add(lod.sebar([2, 1, 0].map((q) => bongkah(108 + k * 7, 0.72, q)), bahanBatu(), isi)));
+  // lempeng pijak: rapat di jalan yang menurun, jarang di jalan yang rata
+  let ke = 0; for (const [P, w] of B.JALAN) for (let i = 1; i < P.length; i++) {
+    const [a, b, h] = P[i - 1], [c, d, k] = P[i], L = Math.hypot(c - a, d - b), ux = (c - a) / L, uz = (d - b) / L, turun = Math.abs(k - h) / L; if (b < -21) continue;
+    for (let q = 0.2; q < L; q += turun > 0.12 ? R(0.46, 0.6) : R(0.9, 1.5)) { ke++; const g = (ke % 2 ? 1 : -1) * R(0.08, 0.36) * w, u = R(0.44, 0.64), x = a + ux * q - uz * g, z = b + uz * q + ux * g, e = 0.2, y = B.dasar(x, z); if (B.diTitian(x, z) || B.tepiAir(x, z) < 0.3) continue;
+      nn.set(B.dasar(x - e, z) - B.dasar(x + e, z), 2 * e, B.dasar(x, z - e) - B.dasar(x, z + e)).normalize(); o.position.set(W(x), y + u * 0.02, z); o.quaternion.setFromUnitVectors(atas, nn).multiply(q0.setFromAxisAngle(atas, rd() * 6.3)); o.scale.set(u * R(1.1, 1.45), u * 0.28, u * R(0.85, 1.05)); o.updateMatrix(); const t = R(1.25, 1.6); pijak.push({ m: o.matrix.clone(), c: new THREE.Color(t, t * 0.92, t * 0.78) }); } }
+  grup.add(lod.sebar([2, 1, 0].map((q) => bongkah(21, 0.55, q)), alam(new THREE.MeshStandardMaterial({ map: texBatu().map, roughness: 0.95, vertexColors: true }), 0.12, true), pijak));
+  // teratai di dua teluk yang tenang
+  const pad: THREE.Matrix4[] = []; for (let i = 0; i < 400 && pad.length < 34; i++) { const kiri = i % 2, x = (kiri ? -7 : 6.4) + R(-2.4, 2.4), z = (kiri ? 13.6 : 13.7) + R(-1.2, 1.2); if (B.tepiAir(x, z) > -0.3 || B.tepiAir(x, z) < -1.5) continue; o.position.set(W(x), AIR + 0.02 + pad.length * 0.0005, z); o.rotation.set(-Math.PI / 2, 0, rd() * 6.28); o.scale.setScalar(R(0.3, 0.7)); o.updateMatrix(); pad.push(o.matrix.clone()); }
+  const teratai = new THREE.InstancedMesh(new THREE.PlaneGeometry(), new THREE.MeshLambertMaterial({ map: texTeratai(), alphaTest: 0.5 }), pad.length); pad.forEach((m, i) => teratai.setMatrixAt(i, m)); teratai.receiveShadow = true; teratai.layers.set(1); grup.add(teratai);
+}
+
+/* ---------- semuanya ---------- */
+export async function bangunBambu(rintang: Halangan, lod: Lod, kamera: THREE.PerspectiveCamera, jeda: Jeda) {
+  const grup = new THREE.Group(), rumput = new THREE.Group(), pohon: Tajuk[] = [], bangunan = bangunRumah(grup, rintang); await jeda();
+  await rumpun(grup, pohon, rintang, lod, jeda);
+  const K = kebun(rintang, 9901, (z, x) => B.gelapDepan(x - B.HX, z)), { R } = K, rona = [RONA.hijau, RONA.muda, RONA.zaitun, RONA.kuning, RONA.teduh];
+  const kosong = (x: number, z: number, r: number) => !B.diSerambi(x, z) && !rintang.kotak.some((b) => W(x) > b.x0 - r && W(x) < b.x1 + r && z > b.z0 - r && z < b.z1 + r);
+  // rimba di punggung gunung: makin tinggi makin jauh, menutup seluruh cakrawala
+  for (let i = 0; i < 34; i++) { const x = -40 + (i % 17) * 5 + R(-1.4, 1.4), z = -27 - Math.floor(i / 17) * 7 + R(-1.6, 1.6); if (B.tepiAir(x, z) < 1.4 || B.dekatJalan(x, z) < 2) continue; tajuk(K, W(x), z, R(8, 12), rona[(i * 3) % 5]); if (i % 12 === 0) await jeda(); }
+  for (let i = 0; i < 12; i++) tajuk(K, W(-25 - (i % 3) * 4 + R(-1, 1)), -18 + i * 2.7, R(7, 10), rona[(i + 1) % 5]);
+  for (let i = 0; i < 7; i++) tajuk(K, W(24 + (i % 2) * 4 + R(-1, 1)), -20 + i * 3, R(6, 8.5), rona[(i + 2) % 5]);
+  for (const [x, z, h, w] of [[-8.2, -17.9, 7.4, RONA.jingga], [-15.6, -12.4, 6.0, RONA.muda], [13.9, -21.6, 7.0, RONA.hijau], [18.4, -9.0, 4.6, RONA.zaitun], [-17.4, 11.6, 5.2, RONA.hijau], [18.2, -3.6, 3.8, RONA.kuning]] as const) { pohon.push({ x, z, r: h * 0.36 }); K.pohon(W(x), z, h, h * 0.36, w, hemat(80, 105)); }
+  await jeda();
+  // semak: di dinding teras dan sela-sela, pendek dan tidak pernah menindih jalan
+  for (let i = 0, n = 0; i < 6000 && n < hemat(70, 86); i++) { const x = R(-17, 17), z = R(-17, 10.5), c = B.curam(x, z), r = c > 0.7 ? R(0.3, 0.62) : R(0.34, 0.78); if (!kosong(x, z, r * 0.7) || B.dekatJalan(x, z) < r + 0.32 || B.tepiAir(x, z) < r * 0.6 || (c < 0.5 && i % 4)) continue; n++; K.semak(W(x), z, r, rona[n % 5], n % 7 === 0 ? "pink" : n % 9 === 0 ? "putih" : n % 2 ? "runcing" : "daun", false); }
+  for (let i = 0, n = 0; i < 1200 && n < hemat(66, 84); i++) { const x = R(-20, 24), z = R(14.4, 28); if (B.tepiAir(x, z) < 0.7 || B.dekatJalan(x, z) < 1.6 || (z < 18.6 && Math.abs(x - 1) < 6)) continue; n++; K.semak(W(x), z, R(0.55, 1.2), rona[n % 5], n % 6 === 0 ? "pink" : "daun", false); }
+  // kebun kecil di pekarangan: baris sayur di tanah gembur
+  for (const [cx, cz] of [[-12.4, -13.6], [4.4, -1.6], [-5.6, 5.6]]) for (let a = 0; a < 3; a++) for (let b = 0; b < 5; b++) K.helai(W(cx + b * 0.34 - 0.7), cz + a * 0.44, 0.34, b % 5 === 2 ? 7 : 3, [1.0, 1.08, 0.72]);
+  await jeda();
+  for (let i = 0, n = 0; i < 26000 && n < hemat(3300, 4700); i++) {
+    if (i % 1600 === 0) await jeda(); const x = R(-19, 19), z = R(-19.5, 23), d = B.tepiAir(x, z), t = B.dekatJalan(x, z); if (t < 0.02 || d < -0.2 || !kosong(x, z, 0.05)) continue;
+    const c = B.curam(x, z); if (c > 1.1 && i % 3) continue; if (B.tepiAnak(x, z) < 0.45 && (B.tepiAnak(x, z) < 0.05 || i % 3)) continue; n++; const pt = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.6) * Math.cos(z * 0.8 + x * 0.23), bunga = t < 0.9 && Math.sin(x * 1.8 + z) > 0.4 && i % 6 === 0;
+    K.helai(W(x), z, d < 0.4 ? R(0.6, 1.0) : R(0.3, 0.54) * (0.8 + pt * 0.4), d < 0.4 ? (i % 3 ? 8 : 9) : bunga ? (i % 4 ? 6 : 4) : i % 4, [0.84 + pt * 0.12, 0.9 + pt * 0.1, 0.78]);
+  }
+  const hidup = new THREE.Group(); K.selesai(hidup, rumput, lod);
+  if (HP) for (const o of [...hidup.children]) { if (!(o instanceof THREE.Mesh) || !o.geometry.hasAttribute("aAkar")) continue; hidup.remove(o); hidup.add(tanpaPantul(petakkan(o, 12), (b) => b.max.z < -8)); }
+  rumput.traverse((o) => o.layers.set(1)); grup.add(hidup, rumput); batuan(grup, lod); await jeda();
+  await tanah(grup, rintang, pohon, jeda);
+  const air = buatAir(kamera, { nama: "AirBambu", lx: W(-32), lz: 8, lw: 64, lh: 11, dasar: (x, z) => B.dasar(x - B.HX, z), darat: () => false, juram: [W(60), -90], arus: "vec2(-0.40, 0.04)", terjun: false, bidang: [120, 7.6, W(0), 13] });
+  grup.add(air.grup, anakKali(air)); return { ...bangunan, grup, air };
+}
+export type IsiBambu = Awaited<ReturnType<typeof bangunBambu>>;

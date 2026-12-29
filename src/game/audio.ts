@@ -127,6 +127,17 @@ export class Sound {
         for (const [d, f, l, k] of [[0, 392, 0.17, 0.5], [0.27, 440, 0.62, 0.72]]) { this.tone(t + d, l, "sine", f * 0.93, f * 0.84, k, 0.05); this.tone(t + d, l * 0.9, "triangle", f * 0.94, f * 0.85, k * 0.24, 0.05); this.noise(t + d, l, "bandpass", f * 1.6, f * 1.3, k * 0.2, 5, 0.06); }
         for (let i = 0; i < 5; i++) this.tone(t + 0.5 + i * 0.07, 0.34, "sine", 2100 + ((i * 7) % 5) * 330, 2060 + ((i * 7) % 5) * 330, 0.05, 0.003);
         break;
+      // Walangkaca: bibir gelas yang digosok, lalu sabitnya beradu cepat.
+      case "walangkaca":
+        for (const [f, d] of [[784, 0], [1175, 0.06], [1571, 0.13]]) this.tone(t + d, 0.95, "sine", f, f * 1.012, 0.15, 0.16);
+        for (let i = 0; i < 7; i++) { const q = t + 0.24 + i * 0.045; this.noise(q, 0.02, "bandpass", 5200 + (i % 3) * 700, 4200, 0.4, 5, 0.001); this.bilah(q, 2900 + (i % 2) * 640, 0.045, 0.12, 1.4, this.sfx); } break;
+      /** keping jatuh ke lantai batu: makin keras makin terang. */
+      case "denting": { const f = 1900 + Math.random() * 3200; this.bilah(t, f, 0.035 + 0.075 * p, 0.14 + 0.34 * p, 1.3, this.sfx); this.tone(t, 0.2 + 0.2 * p, "sine", f * 1.51, f * 1.5, 0.03 * p + 0.01, 0.001); this.noise(t, 0.012, "highpass", 6200, 4600, 0.22 * p + 0.04, 0.8, 0.001); break; }
+      /** keping terpasang di tempatnya; nadanya naik mengikuti pelog. */
+      case "susun": { const n = Math.floor(p * 13), f = 523 * Math.pow(2, Math.floor(n / 7)) * Math.pow(2, PELOG[n % 7] / 1200); this.bilah(t, f, 0.16, 0.7, 1.6, this.sfx); this.tone(t, 0.5, "sine", f * 2, f * 2, 0.05, 0.003); break; }
+      case "gelas": for (const [r, k] of [[1, 0.16], [1.5, 0.1], [2.01, 0.07]]) this.tone(t, p, "sine", 440 * r, 523 * r, k, p * 0.45); break;
+      case "gongKaca": this.gong(t, 0.9); for (const [i, n] of [0, 2, 4, 6].entries()) this.bilah(t + i * 0.03, 1046 * Math.pow(2, PELOG[n] / 1200), 0.13, 2.4, 1.8, this.sfx); break;
+      case "dengung": this.tone(t, p, "sawtooth", 92, 118, 0.09, p * 0.25); this.noise(t, p, "bandpass", 1900, 2600, 0.12, 2.5, p * 0.25); break;
       // satu dekut bernada, makin tinggi tiap ketukan
       case "dekut": { const f = 330 * (1 + p * 0.34); this.tone(t, 0.26, "sine", f, f * 0.9, 0.8, 0.018); this.tone(t, 0.22, "triangle", f * 1.005, f * 0.9, 0.24, 0.02); this.noise(t, 0.2, "bandpass", f * 1.7, f * 1.4, 0.24, 5, 0.02); this.tone(t + 0.02, 0.4, "sine", f * 6, f * 5.96, 0.06, 0.004); break; }
       // es pecah: denting pendek bernada acak di atas desis kaca

@@ -16,6 +16,9 @@ export const UTARA = 6, SELATAN = 4.96, UNDAK = SELATAN / 7;
 export const JEMBATAN = { x: 0, w: 1.7, z0: -10.9, z1: -2.5, lentur: 0.62 };
 /** taman bunga di dataran utara, timur jembatan; di bibir tebingnya bunga menjuntai ke jurang. */
 export const TAMAN = { x: 8.2, z: -15.2, a: 5.6, b: 4.0 }, JUNTAI = { x: 7.2, z: -11.7 };
+/** ujung selatan: jalan turunan diteruskan lurus ke hilir, menuruni lereng ke Desa Bambu. `tiba` = tempat muncul saat pulang dari desa. */
+export const HILIR = { x: 0.1, z: 17.9, tiba: { x: 0.1, z: 16.1 } };
+const JALAN_HILIR: P2[] = [[0.2, 14.4], [0.2, 16.2], [0.1, 18], [-0.4, 21], [-0.2, 25], [0.8, 34]];
 export const SAUNG = { x: -5.6, z: 15.2 };
 
 const halus = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -128,7 +131,7 @@ export function tertutup(x: number, z: number) {
 }
 
 /* ---------- lukisan tanah ---------- */
-export function dekatJalan(x: number, z: number) { return Math.min(diTurunan(x, z).d - LEBAR + 0.1, jarakGaris(JALAN_U, x, z) - 0.72, jarakGaris(JALAN_AIR, x, z) - 0.5); }
+export function dekatJalan(x: number, z: number) { return Math.min(jarakGaris(JALAN_HILIR, x, z) - 0.82, diTurunan(x, z).d - LEBAR + 0.1, jarakGaris(JALAN_U, x, z) - 0.72, jarakGaris(JALAN_AIR, x, z) - 0.5); }
 export function pasir(x: number, z: number) {
   const g = 0.12 * Math.sin(x * 1.9 + z * 1.2), lapang = Math.min(Math.hypot((x + 1.8) / 3.4, (z - 15.9) / 1.9), Math.hypot(x / 1.8, (z + 1.3) / 1.5), Math.hypot(x / 1.7, (z + 11.9) / 1.4));
   return Math.max(1 - halus(-0.2, 0.3, dekatJalan(x, z) + g), 1 - halus(0.72, 1.12, lapang + g));

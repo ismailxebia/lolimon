@@ -1,9 +1,9 @@
-/** ANTREAN MAP: yang dimuat di depan hanya kampung dan situs prolog. Hutan, alat duel, candi, dan lembah menyusul di sini, berurutan karena yang belakang menumpang yang depan.
+/** ANTREAN MAP: yang dimuat di depan hanya kampung dan situs prolog. Hutan, alat duel, candi, lembah, dan Desa Bambu menyusul di sini, berurutan karena yang belakang menumpang yang depan.
  *  Dibangun diam-diam selagi pemain di layar judul. Selama bermain antreannya berhenti supaya gambarnya tidak tersendat; kalau pemain sampai di sebuah pintu lebih dulu,
  *  layar tunggu muncul dan sisanya diselesaikan saat itu juga (`perlu`). */
 import type { Game } from "../game";
 
-export type Bagian = "hutan" | "duel" | "candi" | "lembah";
+export type Bagian = "hutan" | "duel" | "candi" | "lembah" | "bambu";
 interface Isi { id: Bagian; teks: string; langkah: number; buat: (jeda: () => Promise<void>) => Promise<void>; siap: boolean }
 const tidur = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 

@@ -83,7 +83,7 @@ class MiringHemat extends Pass {
 }
 
 const grade = /* glsl */ `
-uniform vec4 uFlash; uniform float uImpact, uSat, uVig, uLines, uT, uAsp; uniform vec3 uShadow, uHigh; uniform vec2 uLc; uniform vec4 uSinar; uniform float uKontras;
+uniform vec4 uFlash; uniform float uTinta, uImpact, uSat, uVig, uLines, uT, uAsp; uniform vec3 uShadow, uHigh; uniform vec2 uLc; uniform vec4 uSinar; uniform float uKontras;
 // kompresi per kanal: palet sprite utuh di bawah 0.6, api bergeser ke kuning (bukan pink)
 vec3 curve(vec3 c){ const float a = 0.6; vec3 x = max(c - a, 0.0); return min(c, vec3(a)) + (1.0 - a) * (1.0 - exp(-x / 0.95)); }
 vec3 film(vec3 c){ float m = max(max(c.r, c.g), max(c.b, 1e-4)); vec3 hue = c * (curve(vec3(m)).r / m); return mix(hue, curve(c), 0.24 + 0.5 * smoothstep(1.6, 7.0, m)); }
@@ -106,9 +106,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     float ln = step(0.72, s) * smoothstep(len, len + 0.25, r) * smoothstep(0.5, 0.1, abs(fract(a * 130.0) - 0.5));
     c = mix(c, vec3(1.0, 0.97, 0.9), ln * uLines);
   }
+  if (uTinta > 0.0) { // dunia tinta: hitam pekat, putih kapur, dan satu-satunya warna adalah merah darah
+    float merah = smoothstep(3.6, 5.0, inputColor.r / (max(inputColor.g, inputColor.b) + 0.004)) * smoothstep(0.012, 0.03, inputColor.r), L = dot(inputColor.rgb, vec3(0.3, 0.5, 0.2)); vec3 k = L > 0.3 ? vec3(0.97, 0.96, 0.93) : L > 0.12 ? vec3(0.46, 0.46, 0.48) : L > 0.045 ? vec3(0.1, 0.1, 0.11) : vec3(0.0015, 0.0015, 0.002);
+    k = mix(k, inputColor.rgb * vec3(1.12, 0.9, 1.0), step(0.5, merah)); c = mix(c, k, uTinta);
+  }
   if (uImpact > 0.5) {
     float b = step(0.36, l);
     c = uImpact < 1.5 ? vec3(b) : mix(vec3(1.0, 0.95, 0.85), vec3(0.09, 0.02, 0.05), b);
+    if (uImpact > 2.5) c = l > 0.62 ? vec3(1.0, 0.96, 0.95) : l > 0.3 ? vec3(0.86, 0.04, 0.13) : vec3(0.012, 0.004, 0.012); // kilat hitam: semua gelap, hanya tepi yang menyala
   }
   c = mix(c, uFlash.rgb, uFlash.a);
   c += (fract(sin(dot(uv + fract(uT), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.008;
@@ -119,7 +124,7 @@ class GradeEffect extends Effect {
     super("GradeEffect", grade, {
       blendFunction: BlendFunction.NORMAL,
       uniforms: new Map<string, THREE.Uniform>([
-        ["uFlash", new THREE.Uniform(new THREE.Vector4(1, 1, 1, 0))], ["uImpact", new THREE.Uniform(0)], ["uSat", new THREE.Uniform(1.1)], ["uVig", new THREE.Uniform(0.62)],
+        ["uFlash", new THREE.Uniform(new THREE.Vector4(1, 1, 1, 0))], ["uTinta", new THREE.Uniform(0)], ["uImpact", new THREE.Uniform(0)], ["uSat", new THREE.Uniform(1.1)], ["uVig", new THREE.Uniform(0.62)],
         ["uLines", new THREE.Uniform(0)], ["uT", new THREE.Uniform(0)], ["uAsp", new THREE.Uniform(1)], ["uLc", new THREE.Uniform(new THREE.Vector2(0.5, 0.5))],
         ["uKontras", new THREE.Uniform(0.35)], ["uSinar", new THREE.Uniform(new THREE.Vector4(1, 0.8, 0.5, 0))], ["uShadow", new THREE.Uniform(new THREE.Color(0.012, 0.008, 0.035))], ["uHigh", new THREE.Uniform(new THREE.Color(0.03, 0.014, -0.015))],
       ]),
@@ -134,7 +139,7 @@ export class Post {
   private lens = new LensEffect();
   private grade = new GradeEffect();
   /** nilai yang diubah oleh adegan. */
-  blur = 0; ca = 0; lines = 0; impact = 0; sat = 1.1; vig = 0.62;
+  blur = 0; ca = 0; lines = 0; impact = 0; /** 1 = hitam putih, hanya merah darah yang berwarna. */ tinta = 0; sat = 1.1; vig = 0.62;
   center = new THREE.Vector2(0.5, 0.5);
   flash = new THREE.Vector4(1, 1, 1, 0);
   shock = { x: 0.5, y: 0.5, r: 0, k: 0 };
@@ -203,7 +208,7 @@ export class Post {
     if (this.khusus) this.khusus.enabled = !!this.rona && on2;
     const N = this.rona ?? this.bawaan; G.get("uShadow")!.value.copy(N.gelap); G.get("uHigh")!.value.copy(N.terang); G.get("uSinar")!.value.copy(N.sinar); this.bloom.intensity = N.bloom; G.get("uKontras")!.value = N.kontras;
     G.get("uFlash")!.value.copy(this.flash);
-    G.get("uImpact")!.value = this.impact;
+    G.get("uImpact")!.value = this.impact; G.get("uTinta")!.value = this.tinta;
     G.get("uSat")!.value = this.sat;
     G.get("uVig")!.value = this.vig;
     G.get("uLines")!.value = this.lines;

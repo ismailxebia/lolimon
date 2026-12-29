@@ -15,6 +15,9 @@ import { Gelanggang } from "./gelanggang";
 import { jurusLiar, kaburLiar, munculLiar, usaiLiar } from "./liar";
 import { bersihkanSegel, panaskanTangkap, tangkapLiar } from "./tangkap";
 import { panaskanBulan, Rembulan } from "./bulan";
+import { panaskanPecahan } from "./pecahan";
+import { panaskanKilat } from "./duniaCermin";
+import { Walangkaca } from "./tokoh/walangkaca";
 import { panaskanEmbun, pulihkan, sapuEmbun } from "./embun";
 import { lepasHangat, pasangHangat } from "./hangat";
 import { HP, Pengatur } from "./mutu";
@@ -56,6 +59,8 @@ export class Game {
   lion!: Actor; rhino!: Actor; raka!: Actor; arga!: Actor;
   time = 0;
   paused = false;
+  /** semua benda arena selain lampu; dan tanda bahwa adegan sedang di dunia lain (arena dilepas dari panggung). */
+  candi: THREE.Object3D[] = []; dunia = false;
   private tasks = new Set<Task>();
   private slowS = 1; private slowT = 0; private stopT = 0;
   private trauma = 0; private rumbleK = 0;
@@ -113,7 +118,7 @@ export class Game {
     const sheets = await unduh; if (this.dead) return; Object.assign(sheets, badan);
     const menyusul = (id: string, buat: () => Sheet) => Object.defineProperty(sheets, id, { configurable: true, enumerable: false, get: () => { const s = buat(); Object.defineProperty(sheets, id, { configurable: true, enumerable: true, writable: true, value: s }); return s; } });
     if (!this.studio) await this.lapor("Mendirikan gerbang candi", 0.46);
-    this.arena = buildArena(this.scene, sheets); const candi = this.scene.children.filter((o) => !(o instanceof THREE.Light));
+    this.arena = buildArena(this.scene, sheets); const candi = (this.candi = this.scene.children.filter((o) => !(o instanceof THREE.Light)));
     if (!this.studio) {
       for (const id of Object.keys(KARAKTER)) if (!badan[id]) menyusul(id, () => rakit(id));
       // monster imut yang mengekor di kampung; dirender dengan cara yang sama
@@ -121,6 +126,7 @@ export class Game {
     }
     // monster duel yang badannya 3D langsung; sisi lawan punya badan sendiri supaya dua yang sejenis bisa berhadapan
     for (const id of !this.studio ? ["beluhima", "beluhima~lawan"] : this.studio === "beluhima" ? ["beluhima"] : []) menyusul(id, () => { const m = new Beluhima(this.renderer); m.pose("idle", 0, 1); m.render(0, 0.1, 0); this.tokoh.push(m); return { meta: m.meta, color: m.color, aux: m.aux, live: m }; });
+    if (this.studio === "walangkaca") menyusul("walangkaca", () => { const m = new Walangkaca(this.renderer); m.pose("idle", 0, 1); m.render(0, 0.1, 0); this.tokoh.push(m); return { meta: m.meta, color: m.color, aux: m.aux, live: m }; });
     this.sheets = sheets;
     this.fx = new Fx(this.scene, this.arena.rockMat);
     this.vfx = new Vfx(this.fx, this.scene);
@@ -146,12 +152,13 @@ export class Game {
         for (const id of Object.keys(MONSTERS)) void sheets[id]?.siap?.(); await this.gelanggang!.bangun(jeda); void sheets.beluhima; await jeda(); void sheets["beluhima~lawan"]; await jeda();
         await this.rakitShader(this.gelanggang!.grup, this.scene); await jeda(); panaskan(this); await jeda(); panaskanKitab(this); await jeda(); panaskanTangkap(this); await jeda(); panaskanEmbun(this); await jeda(); panaskanBulan(this); await jeda();
       });
-      this.peta.daftarkan("candi"); this.peta.daftarkan("lembah");
+      this.peta.daftarkan("candi"); this.peta.daftarkan("lembah"); this.peta.daftarkan("bambu");
     } else if (this.studio === "beluhima") { pasangHangat(this.renderer); panaskanEmbun(this); panaskanBulan(this); }
+    else if (this.studio === "walangkaca") { pasangHangat(this.renderer); panaskanPecahan(this); }
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.rakaDir = this.raka.facing; this.poseTitle(true);
     this.cam.cut(this.titleShot);
-    this.resize();
+    this.resize(); if (this.studio === "walangkaca") panaskanKilat(this);
     window.addEventListener("resize", this.ukurUlang);
     window.addEventListener("pointermove", this.onMove);
     window.addEventListener("pointerup", this.onUp);
@@ -188,7 +195,7 @@ export class Game {
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("wheel", this.onWheel);
     this.sound.dispose();
-    for (const t of this.tokoh) t.buang(); this.peta?.candi.buang(); this.peta?.lembah.buang();
+    for (const t of this.tokoh) t.buang(); this.peta?.candi.buang(); this.peta?.lembah.buang(); this.peta?.bambu.buang();
     this.post?.composer.dispose(); lepasHangat();
     this.renderer.dispose();
   }
@@ -408,7 +415,7 @@ export class Game {
     for (let i = 0; i < 3; i++) for (const a of this.pemeran) {
       q.set(a.pos.x, a.pos.y + a.height * 0.5, a.pos.z).sub(r.pos);
       const z0 = q.dot(maju), z = z0 + (m - 1) * D;
-      if (a.luput || !a.visible) continue; // yang sedang disembunyikan tidak ikut dihitung
+      if (a.luput || a.gaib || !a.visible) continue; // yang sedang disembunyikan tidak ikut dihitung
       const x = (Math.abs(q.dot(kanan)) - a.height * 0.4) / (z * tan * asp), y = (Math.abs(q.dot(atas)) - a.height * 0.5) / (z * tan), w = 1 - Math.min(1, Math.max(0, (Math.max(x, y) - 0.85) / 0.3));
       const h = 2 * z * tan, t = luas(h);
       if (t > h && w > 0) m += (((t - h) / (2 * tan)) * w) / D;
@@ -535,6 +542,7 @@ export class Game {
     this.post.render(this.time, real, this.cur.focus + this.tambah, this.cur.range + this.tambah * 0.35, this.cur.bokeh);
   }
   private ambient(dt: number) {
+    if (this.dunia) return;
     this.emberT += dt;
     while (this.emberT > 0.045) {
       this.emberT -= 0.045;
@@ -654,7 +662,7 @@ export class Game {
     if (m.id === "auman") S.set({ [side]: { ...S.state[side], atk: 4 } });
     if (side === "enemy" && this.lion.name === "sarpana" && S.state.player.def > 0)
       S.set({ player: { ...S.state.player, def: S.state.player.def - 1 } });
-    if (m.id === "sisik") S.set({ [side]: { ...S.state[side], def: Math.max(S.state[side].def, q === "perfect" ? 2 : 1) } });
+    if (m.id === "sisik" || m.id === "cermin") S.set({ [side]: { ...S.state[side], def: Math.max(S.state[side].def, q === "perfect" ? 2 : 1) } });
     if (m.id === "kulit") S.set({ [side]: { ...S.state[side], def: 3 } });
     if (m.id === "tatap") {
       const f = S.state[foeSide], n = Math.min(f.energy, q === "perfect" ? 45 : q === "good" ? 30 : 18), mon = this.actors(foeSide).mon;
@@ -690,9 +698,9 @@ export class Game {
     return Math.random() < 0.5 ? M[0] : M[1];
   }
   private reset() {
-    for (const a of [this.lion, this.rhino]) { a.visible = true; a.mat.u.uDissolve.value = 0; a.play("idle", { restart: true }); }
+    for (const a of [this.lion, this.rhino]) { a.visible = true; a.gaib = false; a.scale = 1; a.shakeX = 0; a.pos.copy(a.home); a.mat.u.uDissolve.value = 0; a.rim(0, 0, 0, 0); a.play("idle", { restart: true }); }
     this.rembulan.padam(); sapuEmbun(this); this.arena.gloom = 0; this.arena.runes.value = 0; this.post.kaca.hidup = false;
-    this.post.vig = 0.62;
+    this.post.vig = 0.62; this.post.impact = this.post.lines = this.post.tinta = 0;
     this.ask = undefined; this.reacting = false; this.tangkas.reset();
     this.raka.pos.copy(this.raka.home); this.arga.pos.copy(this.arga.home);
     this.raka.face(new V(0.6, 0, -3.3)); this.arga.face(new V(-0.8, 0, 3.3));

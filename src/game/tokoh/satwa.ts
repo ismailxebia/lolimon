@@ -84,19 +84,19 @@ const S = 3, layarV = "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }
 const lin = (s: string) => { const c = new THREE.Color(s); return [c.r, c.g, c.b]; };
 export interface Ukuran { w: number; h: number; ox: number; oy: number; ppu: number; besar: number }
 /** `cat` = GLSL yang mengisi `m` (bahan), `t` (tahap 0..7), dan boleh `discard`. Tersedia: pola, u (samping -1..1), v (pangkal ke ujung), L (letak asal), n (arah di layar), c (terang), uT, uA (angka bebas). */
-function mBentuk(z: Ukuran, tulang: number, cat: string) {
-  const f = (x: number) => x.toFixed(4), pm = z.ppu * z.besar;
+function mBentuk(z: Ukuran, tulang: number, cat: string, bebas = false) {
+  const f = (x: number) => x.toFixed(4), pm = bebas ? "uZ.z" : f(z.ppu * z.besar), letak = bebas ? "uZ.xy" : `vec2(${f(z.ox)}, ${f(z.h - z.oy)})`;
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide,
-    uniforms: { uB: { value: Array.from({ length: tulang }, () => new THREE.Matrix4()) }, uKanan: { value: new THREE.Vector3() }, uAtas: { value: new THREE.Vector3() }, uKam: { value: new THREE.Vector3() }, uT: { value: 0 }, uA: { value: new THREE.Vector4() } },
+    uniforms: { uB: { value: Array.from({ length: tulang }, () => new THREE.Matrix4()) }, uKanan: { value: new THREE.Vector3() }, uAtas: { value: new THREE.Vector3() }, uKam: { value: new THREE.Vector3() }, uT: { value: 0 }, uA: { value: new THREE.Vector4() }, ...(bebas ? { uZ: { value: new THREE.Vector3() } } : {}) },
     vertexShader: /* glsl */ `
-      in vec2 aUv; in vec4 aInfo, aPita; in float aTulang; uniform mat4 uB[${tulang}]; uniform vec3 uKanan, uAtas, uKam;
+      in vec2 aUv; in vec4 aInfo, aPita; in float aTulang; uniform mat4 uB[${tulang}]; uniform vec3 uKanan, uAtas, uKam;${bebas ? " uniform vec3 uZ;" : ""}
       out vec2 vU; out vec3 vN, vL; out float vD; flat out vec4 vI;
       void main(){
         mat4 M = uB[int(aTulang)]; vec3 p = (M * vec4(position, 1.0)).xyz, n = normalize(mat3(M) * normal);
         if (aPita.w != 0.0) { vec3 s = cross(aPita.xyz, uKam); p += s / max(length(s), 0.05) * aPita.w; n = normalize(uKam + uAtas * 0.35 + s * sign(aPita.w) * 0.6); }
-        vU = aUv; vI = aInfo; vL = position; vN = vec3(dot(n, uKanan), dot(n, uAtas), dot(n, uKam)); vD = dot(p, uKam) * ${f(pm)};
-        gl_Position = vec4((vec2(dot(p, uKanan), dot(p, uAtas)) * ${f(pm)} + vec2(${f(z.ox)}, ${f(z.h - z.oy)})) / vec2(${f(z.w)}, ${f(z.h)}) * 2.0 - 1.0, -vD / 500.0, 1.0);
+        vU = aUv; vI = aInfo; vL = position; vN = vec3(dot(n, uKanan), dot(n, uAtas), dot(n, uKam)); vD = dot(p, uKam) * ${pm};
+        gl_Position = vec4((vec2(dot(p, uKanan), dot(p, uAtas)) * ${pm} + ${letak}) / vec2(${f(z.w)}, ${f(z.h)}) * 2.0 - 1.0, -vD / ${bebas ? "4000.0" : "500.0"}, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       precision highp float; uniform float uT; uniform vec4 uA; in vec2 vU; in vec3 vN, vL; in float vD; flat in vec4 vI;
@@ -135,6 +135,8 @@ function mTinta(bahan: Bahan[]) {
   });
 }
 
+/** `foto`: bidik titik milik satu tulang dari sudut mana pun; `rapat` = piksel per satuan badan. */
+export interface Cuplik { warna: THREE.Texture; arah: THREE.Texture; /** g = nomor bagian badan. */ bagian: THREE.Texture; foto(yaw: number, pitch: number, tulang: number, titik: V3, rapat: number, geser?: [number, number]): void; buang(): void }
 export interface Rangka { /** satu matriks tiap tulang; tulang 0 = badan model apa adanya. */ tulang: THREE.Matrix4[]; angka: THREE.Vector4 }
 export interface KlipSatwa { count: number; fps: number; loop: boolean }
 /** satu satwa: jaring bertulang + lembaran + perendernya. Dipakai Actor lewat antarmuka `Hidup`. */
@@ -142,7 +144,7 @@ export abstract class Satwa implements Hidup {
   readonly meta: SheetMeta; protected R: Rangka; protected T = 0;
   private g: THREE.WebGLRenderTarget; private p: THREE.WebGLRenderTarget; private out: THREE.WebGLRenderTarget; private bay: THREE.WebGLRenderTarget;
   private jaring = new THREE.Scene(); private layar = new THREE.Scene(); private bidang: THREE.Mesh; private kam = new THREE.Camera(); private bentuk: THREE.ShaderMaterial; private pilih = mPilih(); private tinta: THREE.ShaderMaterial; private geo: THREE.BufferGeometry[];
-  constructor(private r: THREE.WebGLRenderer, private z: Ukuran, bahan: Bahan[], tulang: number, cat: string, geo: THREE.BufferGeometry[], klip: Record<string, KlipSatwa>) {
+  constructor(private r: THREE.WebGLRenderer, private z: Ukuran, bahan: Bahan[], tulang: number, private cat: string, geo: THREE.BufferGeometry[], klip: Record<string, KlipSatwa>) {
     this.R = { tulang: Array.from({ length: tulang }, () => new THREE.Matrix4()), angka: new THREE.Vector4() }; this.geo = geo;
     this.bentuk = mBentuk(z, tulang, cat); this.tinta = mTinta(bahan); this.bentuk.uniforms.uB.value = this.R.tulang; this.bentuk.uniforms.uA.value = this.R.angka;
     for (const q of geo) { const m = new THREE.Mesh(q, this.bentuk); m.frustumCulled = false; this.jaring.add(m); } this.jaring.matrixWorldAutoUpdate = false;
@@ -165,6 +167,25 @@ export abstract class Satwa implements Hidup {
   private gambar(a: number, pitch: number, ke: THREE.WebGLRenderTarget) {
     const c = Math.cos(a), s = Math.sin(a), cp = Math.cos(pitch), sp = Math.sin(pitch), u = this.bentuk.uniforms, R = this.r; u.uKanan.value.set(c, 0, s); u.uKam.value.set(-s * cp, sp, c * cp); u.uAtas.value.set(s * sp, cp, -c * sp);
     R.setRenderTarget(this.g); R.render(this.jaring, this.kam); for (const [m, t] of [[this.pilih, this.p], [this.tinta, ke]] as const) { this.bidang.material = m; R.setRenderTarget(t); R.render(this.layar, this.kam); }
+  }
+  /** bidikan dekat: badan yang sama difoto ulang dengan kisi piksel sendiri, jadi sebesar apa pun di layar pikselnya tetap halus. */
+  cuplik(w: number, h: number): Cuplik {
+    const r = this.r, m = mBentuk({ ...this.z, w, h }, this.R.tulang.length, this.cat, true), u = m.uniforms, buat = (x: number, y: number, dalam: boolean) => { const t = new THREE.WebGLRenderTarget(x, y, { count: 2, depthBuffer: dalam, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false }); t.textures[1].type = THREE.HalfFloatType; return t; };
+    const g = buat(w * S, h * S, true), p = buat(w, h, false), out = new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: false, generateMipmaps: false, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }); out.textures[0].colorSpace = THREE.SRGBColorSpace;
+    u.uB.value = this.R.tulang; u.uA.value = this.R.angka; const K = u.uKanan.value as THREE.Vector3, A = u.uAtas.value as THREE.Vector3, D = u.uKam.value as THREE.Vector3, q = new THREE.Vector3();
+    return {
+      warna: out.textures[0], arah: out.textures[1], bagian: p.textures[0],
+      foto: (yaw, pitch, tulang, titik, rapat, geser = [0, 0]) => {
+        const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), pm = rapat * this.z.besar; K.set(c, 0, s); D.set(-s * cp, sp, c * cp); A.set(s * sp, cp, -c * sp); q.set(...titik).applyMatrix4(this.R.tulang[tulang]);
+        u.uT.value = this.T; u.uZ.value.set(Math.round(w / 2 + geser[0] * w - q.dot(K) * pm), Math.round(h / 2 + geser[1] * h - q.dot(A) * pm), pm);
+        const rt = r.getRenderTarget(), auto = r.autoClear, bay = r.shadowMap.autoUpdate, warna = new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(warna); r.setClearColor(0, 0); r.autoClear = true; r.shadowMap.autoUpdate = false;
+        const J = this.jaring.children as THREE.Mesh[], a0 = this.pilih.uniforms.a.value, b0 = this.pilih.uniforms.b.value, a1 = this.tinta.uniforms.a.value, b1 = this.tinta.uniforms.b.value; for (const o of J) o.material = m; r.setRenderTarget(g); r.render(this.jaring, this.kam); for (const o of J) o.material = this.bentuk;
+        this.pilih.uniforms.a.value = g.textures[0]; this.pilih.uniforms.b.value = g.textures[1]; this.tinta.uniforms.a.value = p.textures[0]; this.tinta.uniforms.b.value = p.textures[1];
+        for (const [x, t] of [[this.pilih, p], [this.tinta, out]] as const) { this.bidang.material = x; r.setRenderTarget(t); r.render(this.layar, this.kam); }
+        this.pilih.uniforms.a.value = a0; this.pilih.uniforms.b.value = b0; this.tinta.uniforms.a.value = a1; this.tinta.uniforms.b.value = b1; r.setRenderTarget(rt); r.setClearColor(warna, al); r.autoClear = auto; r.shadowMap.autoUpdate = bay;
+      },
+      buang: () => { for (const t of [g, p, out]) t.dispose(); m.dispose(); },
+    };
   }
   /** potret rapat untuk pahatan Kartu Suci (tools/kartu): arah permukaan, dalamnya (piksel), bagian, dan warna. Baris atas dulu. */
   cetakan(yaw: number, pitch: number, kali: number, bahan: Bahan[], cat: string) {

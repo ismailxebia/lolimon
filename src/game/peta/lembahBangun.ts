@@ -151,7 +151,7 @@ export async function bangunLembah(rintang: Halangan, lod: Lod, kamera: THREE.Pe
   const semak = ["daun", "runcing", "pink", "daun", "putih", "runcing"] as const;
   for (let i = 0, n = 0; i < 900 && n < 20; i++) { const x = R(-21, 21), z = R(-13.5, 0.5), utara = L.diUtara(x, z), j = utara ? bibirU(x, z) : bibirS(x, z); if (!(utara || L.diSelatan(x, z)) || j > 1.1 || j < 0.3 || Math.abs(x) < 2 || L.sawah(x, z) || L.dekatJalan(x, z) < 0.6 || L.dasar(x, z) < 1) continue; n++; K.semak(W(x), z, R(0.3, 0.6), hias[n % 7], semak[n % 6], false); }
   for (let i = 0, n = 0; i < 900 && n < 19; i++) { const x = R(-19, 21), z = R(-2, 20); if (L.diJembatan(x, z) || L.dasar(x, z) > 0.4 || L.tepiAir(x, z) < 0.7 || L.dekatJalan(x, z) < 0.7 || L.pasir(x, z) > 0.1 || Math.hypot(x - L.SAUNG.x, z - L.SAUNG.z) < 2.6 || !jauhDari(x, z, 0.5) || L.sawah(x, z)) continue; n++; K.semak(W(x), z, R(0.34, 0.7), hias[n % 7], semak[(n * 5) % 6]); }
-  for (let i = 0, n = 0; i < 500 && n < 17; i++) { const x = R(-20, 34), z = R(4, 34), d = (x + z) * 0.7071; if (!(z > 20 || x > 17.5) || d < 11 || d > 34 || L.tepiAir(x, z) < 0.6) continue; n++; K.semak(W(x), z, R(0.6, 1.1), hias[n % 7], n % 4 === 0 ? "pink" : "daun", false); }
+  for (let i = 0, n = 0; i < 500 && n < 17; i++) { const x = R(-20, 34), z = R(4, 34), d = (x + z) * 0.7071; if (!(z > 20 || x > 17.5) || d < 11 || d > 34 || L.tepiAir(x, z) < 0.6) continue; n++; K.semak(W(L.dekatJalan(x, z) < 1.1 ? x - 3.4 : x), z, R(0.6, 1.1), hias[n % 7], n % 4 === 0 ? "pink" : "daun", false); }
   hiasTebing(K, tebing, hias);
   await jeda();
 
@@ -202,6 +202,8 @@ export async function bangunLembah(rintang: Halangan, lod: Lod, kamera: THREE.Pe
   // pagar bambu di tikungan yang menghadap lereng
   const bambu = new THREE.MeshLambertMaterial({ color: "#c2a552" }), pagar = (P: [number, number][]) => { const q: V3[] = P.map(([x, z]) => [W(x), L.dasar(x, z), z]); q.forEach((a, i) => { batang([a[0], a[1] - 0.1, a[2]], [a[0], a[1] + 0.72, a[2]], 0.045, bambu); if (i) for (const h of [0.34, 0.6]) batang([q[i - 1][0], q[i - 1][1] + h, q[i - 1][2]], [a[0], a[1] + h, a[2]], 0.03, bambu); }); };
   pagar([[-9.6, 4.5], [-10.15, 5.3], [-10.2, 6.2], [-9.8, 7.1], [-9.0, 8.1]]);
+  // papan nama di tepi jalan yang turun ke Desa Bambu
+  rambu(W(-1.35), 17.3, true, kayu, grup); rintang.tambahBulat(W(-1.35), 17.3, 0.12);
   rambu(W(-1.75), -14.3, true, kayu, grup); rintang.tambahBulat(W(-1.75), -14.3, 0.12);
   { // saung: panggung kayu beratap jerami, tempat petani berteduh
     const { x, z } = L.SAUNG, y = L.dasar(x, z), X = W(x); kayu.balok([X, y + 0.46, z], [2.5, 0.1, 1.9], 1.1); for (const a of [-1, 1]) { for (const b of [-1, 1]) { kayu.balok([X + a * 1.12, y + 1.05, z + b * 0.82], [0.13, 2.3, 0.13], 0.95); kali.balok([X + a * 1.12, y + 0.02, z + b * 0.82], [0.32, 0.24, 0.32], 1); } kayu.balok([X + a * 1.12, y + 2.18, z], [0.12, 0.12, 2.1], 0.9); kayu.balok([X, y + 2.18, z + a * 0.82], [2.6, 0.12, 0.12], 0.9); }
