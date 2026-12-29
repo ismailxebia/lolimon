@@ -20,5 +20,8 @@ export function lepasHangat() { const asli = proto.buangAsli; if (asli) { proto.
  *  baru benar-benar menyelesaikan program saat pertama kali dipakai menggambar. `buat` menaruh bendanya di adegan dan mengembalikan pembersihnya. */
 export function gambarDulu(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, sasaran: THREE.WebGLRenderTarget, buat: () => () => void) {
   const ada = new Set(scene.children), bersih = buat(), baru = scene.children.filter((o) => !ada.has(o)); for (const o of baru) o.traverse((q) => { q.visible = true; q.frustumCulled = false; });
-  const lama = renderer.getRenderTarget(); renderer.setRenderTarget(sasaran); renderer.render(scene, camera); renderer.setRenderTarget(lama); bersih();
+  const lama = renderer.getRenderTarget(); renderer.setRenderTarget(sasaran);
+  // semua program mulai dirakit bersamaan; tanpa ini satu per satu saling menunggu
+  for (const o of baru) renderer.compile(o, camera, scene);
+  renderer.render(scene, camera); renderer.setRenderTarget(lama); bersih();
 }

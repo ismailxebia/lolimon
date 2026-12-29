@@ -6,6 +6,7 @@ import { daya, MAKS_CAP, MOODS, MONSTERS, LAWAN, PICK, PILIH_TRAINER, Store, TRA
 import Kendali, { useSentuh } from "./Kendali";
 import { AksiLiar, KantongMap, LapisLiar } from "./Hutan";
 import LayarPenuh from "./LayarPenuh";
+import { Muat, Susun } from "./Muat";
 import Peta from "./Peta";
 import Tangkas from "./Tangkas";
 import css from "./Battle.module.css";
@@ -38,7 +39,7 @@ export default function Battle() {
       <canvas ref={canvas} className={css.canvas} />
       {game && <AdeganDuel s={s} game={game} />}
       {s.phase === "menu" && game && <Menu s={s} game={game} />}
-      {(s.phase === "loading" || s.phase === "title") && <Title s={s} game={game} onStart={() => game?.masukPeta()} onDuel={() => void game?.start()} />}
+      {s.phase === "title" && game && <Title s={s} game={game} onStart={() => game?.masukPeta()} onDuel={() => void game?.start()} />}
       {s.phase === "peta" && game && <><Peta s={s} game={game} /><KantongMap s={s} game={game} /></>}
       {sentuh && game && <Kendali s={s} game={game} />}
       {s.liar && game && s.phase !== "peta" && <LapisLiar s={s} game={game} />}
@@ -49,6 +50,8 @@ export default function Battle() {
           <div><button autoFocus className={css.go} onClick={() => void game?.start(true)}>Tarung lagi</button><button className={css.alt} onClick={() => game?.masukPeta(s.phase as "win" | "lose")}>Balik ke kampung</button><button className={css.alt} onClick={() => game?.toTitle()}>{KE_JUDUL}</button></div>
         </div>
       )}
+      <Muat on={s.phase === "loading" || (s.phase === "title" && !game)} teks={s.tahap} k={s.progress} />
+      {s.susun && <Susun {...s.susun} />}
       {s.phase === "error" && <div className={css.end}><h2 data-r="lose">Gagal memuat</h2><p>Game ini butuh WebGL 2. {err}</p></div>}
       <div className={css.tools}>
         {game && s.phase !== "title" && s.phase !== "peta" && <>
@@ -178,7 +181,7 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
           </>}
           <div className={css.mulai}><button className={css.go} onClick={onStart}>Mulai</button><button className={css.alt} onClick={onDuel}>Langsung duel</button></div>
         </>
-      ) : <div className={css.load}><i style={{ width: `${s.progress * 100}%` }} /></div>}
+      ) : null}
     </div>
   );
 }

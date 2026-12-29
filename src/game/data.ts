@@ -149,6 +149,10 @@ export const SUDUT = { min: 15, max: 45, awal: 22 };
 export interface UiState {
   phase: "loading" | "title" | "peta" | "scene" | "menu" | "win" | "lose" | "error";
   progress: number;
+  /** yang sedang dimuat, untuk layar muat. */
+  tahap: string;
+  /** layar tunggu di pintu map yang belum selesai dibangun. */
+  susun: { teks: string; k: number } | null;
   hud: boolean;
   bars: boolean;
   player: Fighter;
@@ -205,7 +209,7 @@ export const freshFighters = (trainer = "damar", id = monsterId("player", traine
   return { player, enemy: segar(monsterOf("enemy", trainer).hp, 20) };
 };
 export class Store {
-  state: UiState = { phase: "loading", progress: 0, hud: false, bars: false, ...freshFighters(), trainer: "damar", line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], balon: null, ajak: null, ajakan: null, kantong: { kartu: 0, isi: [], aktif: -1 }, liar: null, akhir: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, prolog: false, cerita: { kosong: false, awal: null, batu: [] }, trio: null, kamera: SUDUT.awal, lurus: false, lod: null, sound: true, fast: false, turn: 1 };
+  state: UiState = { phase: "loading", progress: 0, tahap: "Membuka peta", susun: null, hud: false, bars: false, ...freshFighters(), trainer: "damar", line: null, cutin: null, prompt: null, streak: 0, card: null, popups: [], balon: null, ajak: null, ajakan: null, kantong: { kartu: 0, isi: [], aktif: -1 }, liar: null, akhir: null, papan: false, tempat: null, tugas: null, narasi: null, lewati: false, prolog: false, cerita: { kosong: false, awal: null, batu: [] }, trio: null, kamera: SUDUT.awal, lurus: false, lod: null, sound: true, fast: false, turn: 1 };
   private subs = new Set<() => void>();
   subscribe = (f: () => void) => { this.subs.add(f); return () => void this.subs.delete(f); };
   get = () => this.state;

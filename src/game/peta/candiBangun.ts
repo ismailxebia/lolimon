@@ -22,9 +22,16 @@ export const putaran = (p: [number, number][], seg = 8) => new THREE.LatheGeomet
 /** arah muka: 0 = selatan (+z), 1 = timur (+x), 2 = utara, 3 = barat. */
 const PUTARAN = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 
+const lukis = () => ({ andesit: texAndesit(), halus: texHalus(), sulur: texSulur(), padma: texPadma(), ukir: texUkir(), stupa: texStupa(), undak: texUndak() });
+/** dilukis sekali, dipakai candi, situs, dan ambang di hutan. */
+let texBersama: ReturnType<typeof lukis> | undefined;
+const bahanCandi = (x: ReturnType<typeof lukis>["halus"], k: number) => tembus(alam(bahan(x), k));
+/** bahan batu yang dipakai lebih dari satu map. */
+export async function batuBersama(): Promise<BahanBatu> { const B = new Batu(await bacaRelief()); return { pahat: B.pahat, andesit: bahanCandi(B.tex.andesit, 0.36), halus: bahanCandi(B.tex.halus, 0.3), relief: tembus(bahan(B.pahat.map, { side: THREE.DoubleSide })) }; }
+
 /** semua bahan batu candi. Tiap bahan satu jala, jadi seluruh bangunan hanya beberapa perintah gambar. */
 export class Batu {
-  tex = { andesit: texAndesit(), halus: texHalus(), sulur: texSulur(), padma: texPadma(), ukir: texUkir(), stupa: texStupa(), undak: texUndak() };
+  tex = (texBersama ??= lukis());
   andesit = Bak.dari(this.tex.andesit); halus = Bak.dari(this.tex.halus); sulur = Bak.dari(this.tex.sulur); padma = Bak.dari(this.tex.padma); ukir = Bak.dari(this.tex.ukir); stupa = Bak.dari(this.tex.stupa); undak = Bak.dari(this.tex.undak); relief = new Bak(LEMBAR.w, LEMBAR.h);
   constructor(readonly pahat: Pahatan) {}
   /** sabuk ukir keliling: gambarnya pas setinggi sabuknya. */
@@ -184,9 +191,9 @@ function texAksara() {
   return finish(w, h, d, true, false);
 }
 
-export interface IsiCandi { grup: THREE.Group; batu: BahanBatu; air: Air; dian: THREE.Vector3[]; palang: THREE.Object3D; pijar: { value: number }; /** baris aksara yang sedang dibaca, 0..6; di luar itu tidak ada. */ telunjuk: { value: number }; kabut: ReturnType<typeof kabutLembah>; kuntum: THREE.Vector3[] }
-export async function bangunCandi(rintang: Halangan, L: Lod, kamera: THREE.PerspectiveCamera, jeda: () => Promise<void>): Promise<IsiCandi> {
-  const grup = new THREE.Group(), rumputGrup = new THREE.Group(), B = new Batu(await bacaRelief()), K = kebun(rintang, 5201, (z, x) => C.gelapDepan(x - C.HX, z)), { R, rd } = K, T = RONA, dian: THREE.Vector3[] = [], kuntum: THREE.Vector3[] = [], ty = C.TERAS.t; await jeda();
+export interface IsiCandi { grup: THREE.Group; air: Air; dian: THREE.Vector3[]; palang: THREE.Object3D; pijar: { value: number }; /** baris aksara yang sedang dibaca, 0..6; di luar itu tidak ada. */ telunjuk: { value: number }; kabut: ReturnType<typeof kabutLembah>; kuntum: THREE.Vector3[] }
+export async function bangunCandi(rintang: Halangan, L: Lod, kamera: THREE.PerspectiveCamera, m: BahanBatu, jeda: () => Promise<void>): Promise<IsiCandi> {
+  const grup = new THREE.Group(), rumputGrup = new THREE.Group(), B = new Batu(m.pahat), K = kebun(rintang, 5201, (z, x) => C.gelapDepan(x - C.HX, z)), { R, rd } = K, T = RONA, dian: THREE.Vector3[] = [], kuntum: THREE.Vector3[] = [], ty = C.TERAS.t; await jeda();
   const kotak = (x: number, z: number, w: number, d: number) => rintang.tambahKotak(W(x), z, w, d), bulat = (x: number, z: number, r: number) => rintang.tambahBulat(W(x), z, r);
 
   /* ---- teras, pilar, galeri ---- */
@@ -259,13 +266,12 @@ export async function bangunCandi(rintang: Halangan, L: Lod, kamera: THREE.Persp
   /* ---- lantai, air, dan jala ---- */
   const tanah = await catCandi(rintang, pohonDi, jeda), lantai = new THREE.Mesh(bidang(C), new THREE.MeshStandardMaterial({ map: tanah.map, normalMap: tanah.normal, normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.92 })); lantai.receiveShadow = true;
   K.selesai(grup, rumputGrup, L); rumputGrup.traverse((q) => q.layers.set(1)); grup.add(lantai, rumputGrup);
-  const pasang = (bk: Bak, m: THREE.Material) => { if (bk.geos.length) grup.add(bk.jala(m)); }, t = B.tex, batu = (x: (typeof t)["halus"], k: number) => tembus(alam(bahan(x), k));
-  const mAnd = batu(t.andesit, 0.36), mHal = batu(t.halus, 0.3), mRel = tembus(bahan(B.pahat.map, { side: THREE.DoubleSide }));
+  const pasang = (bk: Bak, m: THREE.Material) => { if (bk.geos.length) grup.add(bk.jala(m)); }, t = B.tex, batu = bahanCandi, mAnd = m.andesit, mHal = m.halus, mRel = m.relief;
   pasang(B.andesit, mAnd); pasang(B.halus, mHal); pasang(B.sulur, batu(t.sulur, 0.2)); pasang(B.padma, batu(t.padma, 0.24)); pasang(B.ukir, batu(t.ukir, 0.24)); pasang(B.stupa, batu(t.stupa, 0.3)); pasang(B.undak, batu(t.undak, 0.24)); pasang(B.relief, mRel);
   const palang = new THREE.Group(); palang.add(pb.jala(mAnd), ph.jala(mHal)); grup.add(palang);
   const k = C.KOLAM, air = buatAir(kamera, { nama: "AirCandi", lx: W(-k.x - k.a) - 0.5, lz: k.z - k.b - 0.5, lw: (k.x + k.a) * 2 + 1, lh: k.b * 2 + 1, dasar: (x, z) => dasarKolam(x - C.HX, z), darat: (x, z) => C.tepiAir(x - C.HX, z) > -0.22 && z > k.z - k.b + 0.3, juram: [k.x, k.z - k.b + 0.4], kembar: C.HX, arus: "vec2(0.0, 0.10)", terjun: false, bidang: [(k.x + k.a) * 2, k.b * 2, C.HX, k.z] }); air.grup.add(airBerundak(air)); grup.add(air.grup);
   const kabut = kabutLembah(); grup.add(kabut.grup);
-  return { grup, batu: { pahat: B.pahat, andesit: mAnd, halus: mHal, relief: mRel }, air, dian, palang, pijar, telunjuk, kabut, kuntum };
+  return { grup, air, dian, palang, pijar, telunjuk, kabut, kuntum };
 }
 /** lampu batu bersumbu: tiang kecil, cawan, dan apinya digambar tiap frame. */
 function dianBatu(B: Batu, x: number, y: number, z: number, S = 1) { B.susun(x, z, y - 0.04, [[0.66 * S, 0.2 * S, "h"], [0.5 * S, 0.12 * S, "a"], [0.3 * S, 0.5 * S, "h"], [0.44 * S, 0.1 * S, "h"]]); B.halus.bentuk(putaran([[0, 0], [0.16, 0], [0.13, 0.08], [0.3, 0.24], [0.34, 0.3], [0.24, 0.3], [0, 0.22]], 8), mtx([x, y + 0.88 * S, z], [0, 0, 0], S), 1.12); }

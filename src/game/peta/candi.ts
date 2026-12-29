@@ -46,11 +46,15 @@ export class Candi {
   /** dipanggil tiap pindah tempat. Yang sedang dimainkan pemain tidak muncul dua kali. */
   tampil(ya: boolean) { for (const [i, o] of this.orang.entries()) { o.a.visible = !(o.d.id === "kenanga" && this.p.g.store.state.trainer === "kenanga"); o.sibuk = false; o.a.facing = o.d.hadap; o.a.speed = 1; o.a.pos.set(C.HX + PENGHUNI[i].x, tinggi(C.HX + PENGHUNI[i].x, o.d.z), o.d.z); o.a.lantai = o.a.pos.y; if (ya) o.a.play(o.d.gerak!, { fase: PENGHUNI[i].fase }); o.a.group.visible = ya && o.a.visible; } }
   async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
-    const p = this.p; this.huni(dir); this.isi = await bangunCandi(this.rintang, p.lod, p.g.camera, jeda);
+    const p = this.p; this.huni(dir); this.isi = await bangunCandi(this.rintang, p.lod, p.g.camera, p.batu, jeda);
     cermin(this.isi.air.reflektor, p.lod);
-    p.scene.add(this.isi.grup); this.isi.grup.visible = false;
+    p.scene.add(this.isi.grup); this.isi.grup.visible = false; this.tampil(false);
+  }
+  /** sisi hutannya, dibangun bersama hutan. */
+  pasangAmbang() {
+    const p = this.p;
     // jalan belakang: reruntuhan kecil di hutan menjadi ambang yang bisa dilewati. Kotak penghalangnya diganti dua kaki dan dinding belakang.
-    this.pintu = ambang(this.isi.batu); p.hutan.isi.grup.add(this.pintu.grup); const k = p.hutan.rintang.kotak, A = H.AMBANG, i = k.findIndex((q) => Math.abs((q.x0 + q.x1) / 2 - H.HX - 10.3) < 0.01 && Math.abs((q.z0 + q.z1) / 2 + 9.5) < 0.01); if (i >= 0) k.splice(i, 1);
+    this.pintu = ambang(p.batu); p.hutan.isi.grup.add(this.pintu.grup); const k = p.hutan.rintang.kotak, A = H.AMBANG, i = k.findIndex((q) => Math.abs((q.x0 + q.x1) / 2 - H.HX - 10.3) < 0.01 && Math.abs((q.z0 + q.z1) / 2 + 9.5) < 0.01); if (i >= 0) k.splice(i, 1);
     for (const [x0, x1, z0, z1] of [[8.75, A.x - A.w, -10.3, -8.72], [A.x + A.w, 11.86, -10.3, -8.72], [8.75, 11.86, -10.5, -9.85]]) k.push({ x0: H.HX + x0, x1: H.HX + x1, z0, z1 });
   }
 
@@ -64,10 +68,10 @@ export class Candi {
       // kunjungan pertama: kamera turun pelan dari puncak pilar ke pemain
       this.pernah = true; const id = p.adegan, awal = v(C.HX, 6.2, -6.4); p.kam.f.copy(awal); p.kam.h = 17; p.arahan = { f: () => v(C.HX, 3.6, -5.2), h: 15.6, ikut: true, cepat: 0.7, tajam: true };
       void p.g.wait(2.3).then(() => { if (id === p.adegan) p.lepas(); });
-    }, TIRAI);
+    }, TIRAI, "candi");
   }
-  private async keHutan() { const p = this.p; await p.hutan.tirai(() => { p.pindah("hutan"); p.hutan.taruh(H.HX + H.AMBANG.x, -7.7, 0); p.lepas(); p.hutan.sebut("Alas Wingit", "Hutan di barat kampung", p.tujuan("Cari monster liar di rumput tinggi")); }, TIRAI); }
-  private async keKampung() { const p = this.p; await p.hutan.tirai(() => { p.pindah("kampung"); p.hutan.taruh(7.5, -10.5, 0); p.lepas(); p.hutan.sebut("Kampung Lereng Arga", "Kaki gerbang candi", "Gerbang terbuka. Candi Wening bisa dikunjungi kapan saja"); }, TIRAI); }
+  private async keHutan() { const p = this.p; await p.hutan.tirai(() => { p.pindah("hutan"); p.hutan.taruh(H.HX + H.AMBANG.x, -7.7, 0); p.lepas(); p.hutan.sebut("Alas Wingit", "Hutan di barat kampung", p.tujuan("Cari monster liar di rumput tinggi")); }, TIRAI, "duel"); }
+  private async keKampung() { const p = this.p; await p.hutan.tirai(() => { p.pindah("kampung"); p.hutan.taruh(7.5, -10.5, 0); p.lepas(); p.hutan.sebut("Kampung Lereng Arga", "Kaki gerbang candi", "Gerbang terbuka. Candi Wening bisa dikunjungi kapan saja"); }, TIRAI, "duel"); }
 
   /* ---------- yang bisa dibaca ---------- */
   private get diPrasasti() { return Math.hypot(this.p.pemain.pos.x - C.HX - C.PRASASTI.x, (this.p.pemain.pos.z - C.PRASASTI.z) * 0.9) < 1.6; }

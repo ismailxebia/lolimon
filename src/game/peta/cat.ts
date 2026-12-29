@@ -14,13 +14,16 @@ const KAYU = pal("#2b1c1c", "#472f28", "#664536", "#875e45", "#a67b5a", "#c39c74
 
 /** petak acak (voronoi) yang bisa disambung: [jarak ke pusat, selisih ke tetangga, nomor petak, dx, dy]. */
 const vo: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+const laci: { kunci: number[]; p: Float64Array }[] = [];
 function petak(x: number, y: number, cw: number, ch: number, nx: number, ny: number, s: number, acak = 0.8) {
-  const gx = Math.floor(x / cw), gy = Math.floor(y / ch);
-  let a = 1e9, b = 1e9;
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const u = mod(gx + i, nx), v = mod(gy + j, ny), px = (gx + i + 0.5 + (h2(u, v, s) - 0.5) * acak) * cw, py = (gy + j + 0.5 + (h2(u, v, s + 1) - 0.5) * acak) * ch, dx = x - px, dy = (y - py) * (cw / ch), d = Math.sqrt(dx * dx + dy * dy);
-    if (d < a) { b = a; a = d; vo[2] = h2(u, v, s + 2); vo[3] = dx; vo[4] = dy; } else if (d < b) b = d;
+  const gx = Math.floor(x / cw), gy = Math.floor(y / ch), k = cw / ch, P = laci[s & 255] ??= { kunci: [], p: new Float64Array(27) }, p = P.p, K = P.kunci;
+  // piksel yang bersebelahan hampir selalu di petak yang sama: sembilan pusat di sekitarnya cukup dihitung sekali
+  if (K[0] !== gx || K[1] !== gy || K[2] !== s || K[3] !== cw || K[4] !== ch || K[5] !== nx || K[6] !== ny || K[7] !== acak) {
+    P.kunci = [gx, gy, s, cw, ch, nx, ny, acak]; let n = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const u = mod(gx + i, nx), v = mod(gy + j, ny); p[n++] = (gx + i + 0.5 + (h2(u, v, s) - 0.5) * acak) * cw; p[n++] = (gy + j + 0.5 + (h2(u, v, s + 1) - 0.5) * acak) * ch; p[n++] = h2(u, v, s + 2); }
   }
+  let a = 1e9, b = 1e9;
+  for (let n = 0; n < 27; n += 3) { const dx = x - p[n], dy = (y - p[n + 1]) * k, d = Math.sqrt(dx * dx + dy * dy); if (d < a) { b = a; a = d; vo[2] = p[n + 2]; vo[3] = dx; vo[4] = dy; } else if (d < b) b = d; }
   vo[0] = a; vo[1] = b - a;
 }
 

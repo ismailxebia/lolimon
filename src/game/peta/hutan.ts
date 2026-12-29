@@ -11,6 +11,7 @@ import { GAPURA, Halangan, kini, tepiAir, tinggi } from "./denah";
 import * as H from "./denahHutan";
 import { bangunHutan, gapura, type IsiHutan } from "./hutanBangun";
 import { bangunKebun, KupuBanyak, WANA } from "./kebunWana";
+import type { Bagian } from "./antrean";
 import { bertemu } from "./kiWana";
 import { kebun } from "./tanaman";
 import type { Orang, Peta } from "./peta";
@@ -63,9 +64,9 @@ export class Hutan {
 
   /* ---------- pindah tempat ---------- */
   /** layar menutup jadi hijau tua, tempat berganti, lalu terbuka lagi. */
-  async tirai(ganti: () => void, [r, gr, b]: readonly [number, number, number] = [0.012, 0.035, 0.034]) {
+  async tirai(ganti: () => void, [r, gr, b]: readonly [number, number, number] = [0.012, 0.035, 0.034], perlu?: Bagian) {
     if (this.pindahT) return; const { g } = this.p, f = g.post.flash, id = ++this.p.adegan; this.pindahT = true; this.p.berhenti(); g.sound.play("whoosh", 0.7);
-    await g.tween(0.34, (k) => f.set(r, gr, b, k), ease.out, true); if (id === this.p.adegan) ganti(); await g.wait(0.12, true);
+    await g.tween(0.34, (k) => f.set(r, gr, b, k), ease.out, true); if (perlu) await this.p.antrean.perlu(perlu); if (id === this.p.adegan) ganti(); await g.wait(0.12, true);
     void g.tween(0.7, (k) => f.set(r, gr, b, (1 - k) ** 1.4), ease.lin, true); this.pindahT = false;
   }
   /** sebut nama tempat sekejap di atas layar. */
@@ -74,7 +75,7 @@ export class Hutan {
   /** dari gapura kampung masuk ke hutan. */
   async masuk() {
     await this.tirai(() => { this.p.pindah("hutan"); this.taruh(H.HX + H.TIBA.x, H.TIBA.z, -Math.PI / 2); this.sisa = 6; this.goyang.t = 0; this.goyang.jeda = 3.5; this.p.lepas();
-      this.sebut("Alas Wingit", "Hutan di barat kampung", this.kosong ? "Ikuti jalan setapak ke pohon terbesar dan temui Ki Wana" : this.p.tujuan("Cari monster liar di rumput tinggi")); if (this.kosong) for (const id of TRIO) siapkanRelief(id, this.p.g.renderer); });
+      this.sebut("Alas Wingit", "Hutan di barat kampung", this.kosong ? "Ikuti jalan setapak ke pohon terbesar dan temui Ki Wana" : this.p.tujuan("Cari monster liar di rumput tinggi")); if (this.kosong) for (const id of TRIO) siapkanRelief(id, this.p.g.renderer); }, undefined, "duel");
   }
   /** kembali ke perkemahan kampung. */
   async keluar() { await this.tirai(() => { this.p.pindah("kampung"); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", this.kosong ? "Cari Ki Wana di hutan, lewat gapura di barat" : this.p.tujuan("Tantang Ki Arga di gerbang candi")); }); }

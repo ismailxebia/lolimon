@@ -5,6 +5,7 @@ import { hemat } from "../mutu";
 import { jarakGaris, type P2 } from "./denah";
 import * as L from "./denahLembah";
 import { texCadas } from "./lembahCat";
+import { petakkan } from "./ringan";
 
 const V = THREE.Vector3, W = (x: number) => x + L.HX;
 const halus = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -17,7 +18,7 @@ function bongkahan(u: number, v: number, c: number) {
   return { t, celah: b - a };
 }
 export interface Birai { p: THREE.Vector3; keluar: THREE.Vector3 }
-export interface Tebing { mesh: THREE.Mesh; /** tempat datar di muka tebing yang bisa ditumbuhi. */ birai: Birai[]; /** titik muka tebing di garis bibir ke-i, `d` satuan di bawah bibir. */ muka: (i: number, d: number) => THREE.Vector3; /** garis bibirnya: letak setempat, arah keluar, dan tinggi dindingnya. */ bibir: { x: number; z: number; nx: number; nz: number; h: number }[] }
+export interface Tebing { mesh: THREE.Object3D; /** tempat datar di muka tebing yang bisa ditumbuhi. */ birai: Birai[]; /** titik muka tebing di garis bibir ke-i, `d` satuan di bawah bibir. */ muka: (i: number, d: number) => THREE.Vector3; /** garis bibirnya: letak setempat, arah keluar, dan tinggi dindingnya. */ bibir: { x: number; z: number; nx: number; nz: number; h: number }[] }
 
 /** `atas` = tinggi tanah di bibirnya; `dalam` = benar kalau titiknya di atas dataran. */
 function muka(garis: P2[], atas: (x: number, z: number) => number, dalam: (x: number, z: number) => boolean, benih: number) {
@@ -55,7 +56,7 @@ function muka(garis: P2[], atas: (x: number, z: number) => number, dalam: (x: nu
 }
 
 const lin = (h: string) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
-/** batu hangat; rumput menutupi yang datar dan menjuntai tak rata dari bibir, lumut di celah, kakinya gelap dan basah. */
+/** batu kelabu, bukan tanah; rumput menutupi yang datar dan menjuntai tak rata dari bibir, lumut di celah, kakinya gelap dan basah. */
 export function bahanTebing() {
   const t = texCadas(), m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.93, vertexColors: true });
   m.onBeforeCompile = (s) => {
@@ -66,8 +67,8 @@ export function bahanTebing() {
       float nM(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hM(i), hM(i + vec2(1, 0)), f.x), mix(hM(i + vec2(0, 1)), hM(i + vec2(1, 1)), f.x), f.y); }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
       { vec3 n_ = normalize(vMn), P = (floor(vMw * 32.0) + 0.5) / 32.0; vec2 u_ = vec2(P.x - P.z, P.y); float a = nM(u_ * 0.7 + 3.0), b = nM(u_ * vec2(3.2, 2.4)), c = nM(u_ * vec2(8.0, 6.5) + 9.0), h = hM(floor(vMw.xy * 32.0) + floor(vMw.z * 32.0) * 3.0);
-        // batu: sisi yang menghadap langit pucat hangat, sisi bawah teduh kebiruan
-        diffuseColor.rgb *= mix(vec3(1.02, 1.0, 1.06), vec3(1.78, 1.62, 1.36), smoothstep(-0.45, 0.6, n_.y + (b - 0.5) * 0.3)) * (0.86 + a * 0.34);
+        // batu: sisi yang menghadap langit pucat, sisi bawah teduh kebiruan
+        diffuseColor.rgb *= mix(vec3(1.02, 1.0, 1.06), vec3(1.60, 1.57, 1.50), smoothstep(-0.45, 0.6, n_.y + (b - 0.5) * 0.3)) * (0.86 + a * 0.34);
         float jumbai = 0.03 + 0.12 * a + 0.26 * c * b, datar = n_.y + (b - 0.5) * 0.35 + (a - 0.5) * 0.3, r = max(smoothstep(jumbai + 0.03, jumbai - 0.03, vTr), smoothstep(0.70, 0.78, datar));
         float t = b * 0.34 + c * 0.42 + h * 0.3 + n_.y * 0.2 - 0.14; vec3 rumput = t < 0.24 ? ${lin("#33603a")} : t < 0.42 ? ${lin("#4a7d3c")} : t < 0.62 ? ${lin("#669a42")} : t < 0.82 ? ${lin("#8cb24b")} : ${lin("#b3c95e")};
         float lumut = smoothstep(0.74, 0.86, a * 0.62 + b * 0.36 + n_.y * 0.34 + (1.0 - vColor.g) * 0.12);
@@ -80,6 +81,6 @@ export function bahanTebing() {
 /** tebing utara dan sisi timur punggung selatan. Sisi yang membelakangi kamera di kedua arah pandang tidak digambar. */
 export function buatTebing(): Tebing[] {
   const bahan = bahanTebing(), iS = L.bibirS.findIndex(([x]) => x > 1.2);
-  return [muka(L.bibirU, () => L.UTARA, L.diUtara, 5), muka(L.bibirS.slice(iS), (x, z) => L.punggung(x, z), L.diSelatan, 31)].map(({ g, ...q }) => { const mesh = new THREE.Mesh(g, bahan); mesh.castShadow = mesh.receiveShadow = true; return { mesh, ...q }; });
+  return [muka(L.bibirU, () => L.UTARA, L.diUtara, 5), muka(L.bibirS.slice(iS), (x, z) => L.punggung(x, z), L.diSelatan, 31)].map(({ g, ...q }) => { const mesh = new THREE.Mesh(g, bahan); mesh.castShadow = mesh.receiveShadow = true; return { mesh: petakkan(mesh, 20), ...q }; });
 }
 export const jarakBibir = (x: number, z: number) => Math.min(jarakGaris(L.bibirU, x, z), jarakGaris(L.bibirS, x, z));

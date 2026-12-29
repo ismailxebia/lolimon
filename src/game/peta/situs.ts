@@ -26,7 +26,7 @@ export class Situs {
   private T = { api: 0, kunang: 0, debu: 0, lampu: 0, uap: 0 };
   constructor(private p: Peta) {}
   async bangun(jeda: () => Promise<void>) {
-    this.isi = await bangunSitus(this.rintang, this.p.lod, this.p.candi.isi.batu, jeda); const g = this.isi.grup; this.kartu.lapisan(1); this.kartu.isi("beluhima", "#5fd2f2", "#dffaff"); this.portal.mesh.position.set(W(S.PINTU.x), 2.35, S.PINTU.z + 1.5); this.portal.mesh.rotation.y = 0.35;
+    this.isi = await bangunSitus(this.rintang, this.p.lod, this.p.batu, jeda); const g = this.isi.grup; this.kartu.lapisan(1); this.kartu.isi("beluhima", "#5fd2f2", "#dffaff"); this.portal.mesh.position.set(W(S.PINTU.x), 2.35, S.PINTU.z + 1.5); this.portal.mesh.rotation.y = 0.35;
     g.add(this.kartu.grup, this.portal.mesh); g.visible = false; this.p.scene.add(g); await jeda();
     const t = (this.arkeolog = new Arkeolog(this.p.g.renderer)); this.lembar = { meta: t.meta, color: t.color, aux: t.aux, live: t }; this.pulih();
   }

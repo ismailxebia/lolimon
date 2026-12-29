@@ -25,7 +25,7 @@ import { Tangkas } from "./tangkas";
 import { panaskan } from "./tinta";
 import { panaskanKitab } from "./kitab";
 import { Peta } from "./peta/peta";
-import type { Hasil } from "./peta/warga";
+import { WARGA, type Hasil } from "./peta/warga";
 
 const V = THREE.Vector3;
 export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov?: number; roll?: number; focus?: THREE.Vector3; range?: number; bokeh?: number; /** Kerapatan sprite yang disorot pada bidikan dekat. */ ppu?: number }
@@ -62,7 +62,7 @@ export class Game {
   private from?: Resolved; private shotFn!: ShotFn; private shotT = 0; private blendT = 1; private blendD = 0; private blendE: Ease = ease.io;
   private cur!: Resolved;
   private mouse = new THREE.Vector2(); private mouseS = new THREE.Vector2();
-  private raf = 0; private last = 0; private dead = false;
+  private raf = 0; private last = 0; dead = false;
   private popId = 0;
   private pick?: (m: Move) => void;
   private dpr = 1; private slowFrames = 0;
@@ -96,21 +96,31 @@ export class Game {
     this.scene.fog = new THREE.FogExp2(0x2a2230, 0.011);
   }
 
+  /** kemajuan layar muat: `teks` menyebut apa yang sedang dikerjakan, `ke` = letak bilah saat tahap ini selesai. */
+  private tahap = { ke: 0 };
+  private async lapor(teks: string, ke: number) { this.store.set({ tahap: teks, progress: Math.max(this.store.state.progress, this.tahap.ke) }); this.tahap = { ke }; await this.napas(); }
+  private napas = async () => { const p = this.store.state.progress; this.store.set({ progress: p + Math.max(0, this.tahap.ke - p) * 0.16 }); await new Promise((ok) => setTimeout(ok)); };
   async init() {
-    aturKantong(this.store, muatKantong());
-    const sheets = await loadSheets((p) => this.store.set({ progress: p * 0.5 }), this.studio, this.renderer, [monsterId("player", this.store.state.trainer)]);
-    if (this.dead) return;
+    aturKantong(this.store, muatKantong()); const trainer = this.store.state.trainer;
+    // unduhan berjalan sendiri selagi badan tokoh dirakit
+    const unduh = loadSheets((p) => { if (this.studio) this.store.set({ progress: p * 0.5 }); }, this.studio, this.renderer, [monsterId("player", trainer)]); unduh.catch(() => {});
+    const badan: Record<string, Sheet> = {}, rakit = (id: string): Sheet => { const t = buatTokoh(this.renderer, KARAKTER[id]); this.tokoh.push(t); return { meta: t.meta, color: t.color, aux: t.aux, live: t }; };
+    // trainer 3D dirender langsung; sisanya memakai lembar sprite. Yang belum tampil di kampung dirakit saat dibutuhkan
+    const perlu = Object.keys(KARAKTER).filter((id) => id === trainer || id === "kiarga" || (!this.studio && WARGA.some((w) => w.id === id)));
+    if (!this.studio) await this.lapor("Membangunkan warga kampung", 0.3);
+    for (const id of perlu) { badan[id] = rakit(id); if (!this.studio) await this.napas(); }
+    if (!this.studio) await this.lapor("Mengunduh gambar monster dan warga", 0.42);
+    const sheets = await unduh; if (this.dead) return; Object.assign(sheets, badan);
+    const menyusul = (id: string, buat: () => Sheet) => Object.defineProperty(sheets, id, { configurable: true, enumerable: false, get: () => { const s = buat(); Object.defineProperty(sheets, id, { configurable: true, enumerable: true, writable: true, value: s }); return s; } });
+    if (!this.studio) await this.lapor("Mendirikan gerbang candi", 0.46);
     this.arena = buildArena(this.scene, sheets); const candi = this.scene.children.filter((o) => !(o instanceof THREE.Light));
-    // trainer 3D dirender langsung; sisanya memakai lembar sprite
-    for (const [id, k] of Object.entries(KARAKTER)) {
-      if (this.studio && id !== this.store.state.trainer && id !== "kiarga") continue;
-      const t = buatTokoh(this.renderer, k);
-      this.tokoh.push(t); sheets[id] = { meta: t.meta, color: t.color, aux: t.aux, live: t };
+    if (!this.studio) {
+      for (const id of Object.keys(KARAKTER)) if (!badan[id]) menyusul(id, () => rakit(id));
+      // monster imut yang mengekor di kampung; dirender dengan cara yang sama
+      for (const [id, j] of Object.entries(IMUT)) menyusul(`${id}-imut`, () => { const m = new Makhluk(this.renderer, j); this.tokoh.push(m); return { meta: m.meta, color: m.color, aux: m.aux, live: m }; });
     }
-    // monster imut yang mengekor di kampung; dirender dengan cara yang sama
-    if (!this.studio) for (const [id, j] of Object.entries(IMUT)) { const m = new Makhluk(this.renderer, j); this.tokoh.push(m); sheets[`${id}-imut`] = { meta: m.meta, color: m.color, aux: m.aux, live: m }; }
     // monster duel yang badannya 3D langsung; sisi lawan punya badan sendiri supaya dua yang sejenis bisa berhadapan
-    for (const id of !this.studio ? ["beluhima", "beluhima~lawan"] : this.studio === "beluhima" ? ["beluhima"] : []) { const m = new Beluhima(this.renderer); m.pose("idle", 0, 1); m.render(0, 0.1, 0); this.tokoh.push(m); sheets[id] = { meta: m.meta, color: m.color, aux: m.aux, live: m }; }
+    for (const id of !this.studio ? ["beluhima", "beluhima~lawan"] : this.studio === "beluhima" ? ["beluhima"] : []) menyusul(id, () => { const m = new Beluhima(this.renderer); m.pose("idle", 0, 1); m.render(0, 0.1, 0); this.tokoh.push(m); return { meta: m.meta, color: m.color, aux: m.aux, live: m }; });
     this.sheets = sheets;
     this.fx = new Fx(this.scene, this.arena.rockMat);
     this.vfx = new Vfx(this.fx, this.scene);
@@ -127,18 +137,22 @@ export class Game {
     this.post.warp = { scene: this.vfx.warp, on: () => this.vfx.warping > 0 };
     this.vfx.warm(this.lion);
     if (!this.studio) {
-      panaskan(this); panaskanKitab(this);
-      // map dibangun bertahap supaya bilah muat tetap bergerak
-      let langkah = 0; const jeda = async () => { this.store.set({ progress: Math.min(0.98, 0.5 + ++langkah * 0.0155) }); await new Promise((ok) => setTimeout(ok)); };
-      this.peta = new Peta(this, sheets); await this.peta.bangun(jeda); if (this.dead) return;
-      this.gelanggang = new Gelanggang(this, candi); await this.gelanggang.bangun(jeda); if (this.dead) return;
-      this.peta.panaskan(); await jeda(); pasangHangat(this.renderer); panaskanTangkap(this); await jeda(); panaskanEmbun(this); panaskanBulan(this); await jeda();
+      this.peta = new Peta(this, sheets); await this.peta.bangun(this.napas, (teks, ke) => this.lapor(teks, ke)); if (this.dead) return;
+      await this.lapor("Menyalakan matahari dan bayangan", 0.99); pasangHangat(this.renderer); await this.peta.panaskan(); if (this.dead) return;
+      // sisanya menyusul selagi pemain di layar judul
+      this.gelanggang = new Gelanggang(this, candi); const A = this.peta.antrean;
+      this.peta.daftarkan("hutan", async () => { for (const id of Object.keys(IMUT)) { void sheets[`${id}-imut`]; await this.napasLatar(); } });
+      A.tambah("duel", "Menata gelanggang dan jurus", 18, async (jeda) => {
+        for (const id of Object.keys(MONSTERS)) void sheets[id]?.siap?.(); await this.gelanggang!.bangun(jeda); void sheets.beluhima; await jeda(); void sheets["beluhima~lawan"]; await jeda();
+        await this.rakitShader(this.gelanggang!.grup, this.scene); await jeda(); panaskan(this); await jeda(); panaskanKitab(this); await jeda(); panaskanTangkap(this); await jeda(); panaskanEmbun(this); await jeda(); panaskanBulan(this); await jeda();
+      });
+      this.peta.daftarkan("candi"); this.peta.daftarkan("lembah");
     } else if (this.studio === "beluhima") { pasangHangat(this.renderer); panaskanEmbun(this); panaskanBulan(this); }
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.rakaDir = this.raka.facing; this.poseTitle(true);
     this.cam.cut(this.titleShot);
     this.resize();
-    window.addEventListener("resize", this.resize);
+    window.addEventListener("resize", this.ukurUlang);
     window.addEventListener("pointermove", this.onMove);
     window.addEventListener("pointerup", this.onUp);
     window.addEventListener("pointercancel", this.onCancel);
@@ -152,12 +166,19 @@ export class Game {
     this.store.set({ phase: "title", progress: 1 });
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
+    if (this.peta) void this.peta.antrean.mulai().catch((e) => { console.error(e); if (!this.dead) this.store.set({ phase: "error" }); });
+  }
+  private napasLatar = () => new Promise<void>((ok) => setTimeout(ok, 14));
+  /** merakit shader sekelompok benda untuk sasaran gambar yang benar-benar dipakai, lalu menunggu kartu grafis selesai tanpa membekukan halaman. */
+  async rakitShader(benda: THREE.Object3D, adegan: THREE.Scene) {
+    const r = this.renderer, lama = r.getRenderTarget(); r.setRenderTarget(this.post.composer.inputBuffer); let siap: Promise<unknown>; try { siap = r.compileAsync(benda, this.camera, adegan); } finally { r.setRenderTarget(lama); }
+    await Promise.race([siap, new Promise((ok) => setTimeout(ok, 15000))]);
   }
   dispose() {
     this.dead = true;
     this.run++;
     cancelAnimationFrame(this.raf);
-    window.removeEventListener("resize", this.resize);
+    window.removeEventListener("resize", this.ukurUlang);
     window.removeEventListener("pointermove", this.onMove);
     window.removeEventListener("pointerup", this.onUp);
     window.removeEventListener("pointercancel", this.onCancel);
@@ -167,7 +188,7 @@ export class Game {
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("wheel", this.onWheel);
     this.sound.dispose();
-    for (const t of this.tokoh) t.buang(); this.peta?.candi.buang();
+    for (const t of this.tokoh) t.buang(); this.peta?.candi.buang(); this.peta?.lembah.buang();
     this.post?.composer.dispose(); lepasHangat();
     this.renderer.dispose();
   }
@@ -274,9 +295,9 @@ export class Game {
   }
   /** monster pemain mengikuti trainernya; muncul dari kepulan warnanya sendiri. */
   private pasangMonster(diam = false) {
-    const id = monsterId("player", this.store.state.trainer), a = this.lion, padat = this.sheets[id].padat;
+    const id = monsterId("player", this.store.state.trainer), a = this.lion, siap = this.sheets[id].siap;
     if (a.name === id) return;
-    if (padat && !diam) return void padat.siap().then(() => { if (!this.dead && this.store.state.phase === "title" && monsterId("player", this.store.state.trainer) === id) this.pasangMonster(true); });
+    if (siap && !diam) return void siap().then(() => { if (!this.dead && this.store.state.phase === "title" && monsterId("player", this.store.state.trainer) === id) this.pasangMonster(true); });
     const w = MONSTERS[id].gaya;
     a.swap(id, this.sheets[id], w.tubuh);
     a.play("roar", { restart: true });
@@ -287,6 +308,9 @@ export class Game {
     this.fx.gather(a.center, 26, 2.2, [w.panas, w.inti], 0.1);
     void this.wait(1.6).then(() => { if (a.playing === "roar" && this.store.state.phase === "title") a.play("idle"); });
   }
+  /** mengganti ukuran kanvas mengosongkan isinya, jadi hanya boleh tepat sebelum menggambar. Kalau sesudahnya, satu frame hitam sempat tampil di layar. */
+  private perluUkur = false;
+  private ukurUlang = () => { if (this.paused) this.resize(); else this.perluUkur = true; };
   private resize = () => {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
     if (HP) this.dpr = this.pengatur.rasio(w, h);
@@ -470,11 +494,12 @@ export class Game {
     const raw = Math.max(0, now - this.last) / 1000;
     this.last = now;
     if (this.paused) return;
+    if (this.perluUkur) { this.perluUkur = false; this.resize(); }
     this.tick(Math.min(raw, HP ? 1 / 12 : 1 / 20)); // HP yang melambat tetap berjalan pada kecepatan waktu yang benar
-    if (HP) { if (this.pengatur.catat(raw)) this.resize(); return; }
+    if (HP) { if (this.pengatur.catat(raw)) this.perluUkur = true; return; }
     // turunkan resolusi bila perangkat kewalahan
     if (raw < 0.25) this.slowFrames = raw > 1 / 42 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5);
-    if (this.slowFrames > 70 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr - 0.3); this.slowFrames = 0; this.resize(); }
+    if (this.slowFrames > 70 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr - 0.3); this.slowFrames = 0; this.perluUkur = true; }
   };
   pengatur = new Pengatur();
   private bayangKe = 0; private bayangDi = ""; private bayangPos = new V();
@@ -712,8 +737,8 @@ export class Game {
   liar?: Liar; private asal = { pos: new V(), hadap: 0 }; private lanjut?: () => void;
   /** kedua monster di panggung memakai lembar yang benar untuk duel berikutnya. */
   private samakan() { for (const side of ["player", "enemy"] as const) { const a = this.actors(side).mon, id = monsterId(side, this.store.state.trainer); if (a.name !== id) { a.swap(id, this.lembarSisi(side, id), MONSTERS[id].gaya.tubuh); a.play("idle"); } } this.lepasLembar(); }
-  /** HP: muat lembar monster yang akan bertarung sebelum tampil. Komputer sudah memegang semuanya sejak awal. */
-  siapkanLembar(lawan: string) { const S = [this.sheets[lawan], this.sheets[monsterId("player", this.store.state.trainer)]].filter((s) => s?.padat); return S.length ? Promise.race([Promise.all(S.map((s) => s.padat!.siap())), new Promise((ok) => setTimeout(ok, 12000))]) : undefined; }
+  /** muat lembar monster yang akan bertarung sebelum tampil. */
+  siapkanLembar(lawan: string) { const S = [this.sheets[lawan], this.sheets[monsterId("player", this.store.state.trainer)]].filter((s) => s?.siap); return S.length ? Promise.race([Promise.all(S.map((s) => s.siap!())), new Promise((ok) => setTimeout(ok, 12000))]) : undefined; }
   /** HP: kosongkan memori kartu grafis dari monster yang tidak sedang di panggung. */
   private lepasLembar() { for (const [id, s] of Object.entries(this.sheets)) if (s.padat && id in MONSTERS && id !== LAWAN && id !== this.lion.name && id !== this.rhino.name) s.padat.lepas(); }
   /** hutan dilipat lagi: candi, Ki Arga, dan lawannya kembali. */

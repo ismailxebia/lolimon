@@ -39,18 +39,25 @@ export const TANGGA1: Kotak = { x0: 2.4, x1: 4.4, z0: -2.7, z1: 0.5 };
 export const TANGGA2: Kotak = { x0: 6.4, x1: 8.8, z0: -6.9, z1: -3.5 };
 const di = (k: Kotak, x: number, z: number, m = 0) => x > k.x0 - m && x < k.x1 + m && z > k.z0 - m && z < k.z1 + m;
 
+/** garis patah dalam bentuk siap hitung: tiap ruas [x, z, arah x, arah z, 1/panjang²]. Garisnya tetap selama game, jadi disusun sekali. Fungsi di bawah dipanggil jutaan kali saat map dibangun. */
+const ruas = new WeakMap<P2[], Float64Array>();
+function susunRuas(p: P2[]) {
+  const n = p.length, o = new Float64Array(n * 5); // ruas ke-0 = penutup, dari titik terakhir ke titik pertama
+  for (let i = 0; i < n; i++) { const [a, b] = p[i ? i - 1 : n - 1], [c, d] = p[i], u = c - a, v = d - b; o.set([a, b, u, v, u * u + v * v], i * 5); }
+  ruas.set(p, o); return o;
+}
 export function dalam(p: P2[], x: number, z: number) {
-  let o = false;
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) o = !o; }
-  return o;
+  const o = ruas.get(p) ?? susunRuas(p); let di = false;
+  for (let i = 0; i < o.length; i += 5) { const b = o[i + 1], d = p[i / 5][1]; if (d > z !== b > z) { const [a, e] = p[i / 5], c = o[i]; if (x < ((c - a) * (z - e)) / (b - e) + a) di = !di; } }
+  return di;
 }
 export function jarakGaris(p: P2[], x: number, z: number, tutup = false) {
-  let m = 1e9;
-  for (let i = tutup ? 0 : 1, j = tutup ? p.length - 1 : 0; i < p.length; j = i++) {
-    const [a, b] = p[j], [c, d] = p[i], u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v)));
-    m = Math.min(m, Math.hypot(x - a - u * t, z - b - v * t));
+  const o = ruas.get(p) ?? susunRuas(p); let m = 1e18;
+  for (let i = tutup ? 0 : 5; i < o.length; i += 5) {
+    const a = x - o[i], b = z - o[i + 1], u = o[i + 2], v = o[i + 3]; let t = (a * u + b * v) / o[i + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const e = a - u * t, f = b - v * t, q = e * e + f * f; if (q < m) m = q;
   }
-  return m;
+  return Math.sqrt(m);
 }
 /** jarak ke tepi air: negatif di dalam air. Tepi selatan kanal berkelok sedikit. */
 export function tepiAir(x: number, z: number) {
@@ -132,9 +139,10 @@ export class Halangan {
   tambahBulat(x: number, z: number, r: number, hidup = false) { const b: Bulat = { x, z, r, hidup }; this.bulat.push(b); return b; }
   /** boleh berdiri di sini dari ketinggian y? */
   bisa(x: number, z: number, y: number, r = 0.26) {
-    const t = this.t; if (x < t.kiri || x > t.kanan || z > t.depan || z < t.belakang || this.tutup?.(x, z)) return false;
+    const t = this.t; if (x < t.kiri || x > t.kanan || z > t.depan || z < t.belakang) return false;
     for (const k of this.kotak) if (di(k, x, z, r)) return false;
     for (const b of this.bulat) if (Math.hypot(b.x - x, b.z - z) < b.r + r) return false;
+    if (this.tutup?.(x, z)) return false;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * 6.2832, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = tinggi(px, pz);
       if (Math.abs(h - y) > 0.36 || h < -0.3) return false;

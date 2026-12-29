@@ -35,6 +35,8 @@ function lapisKonsep(K: Karakter): Kisi[] {
   // kaki jauh digambar lebih tinggi karena perspektif; di badan 3D keduanya sama tinggi
   return [kep, badan, kisi(K.gambar.lenganDekat), kisi(K.gambar.lenganJauh), saring(k, (r) => r <= 56), kanan, kiri.map((_, r) => kiri[r >= 60 ? Math.max(0, r - K.kakiJauhNaik) : r])];
 }
+/** letak di sekitar satu piksel, terdekat dulu. */
+const SEKITAR = Array.from({ length: 13 * 25 }, (_, n) => [Math.floor(n / 25) - 6, (n % 25) - 12]).sort(([a, b], [c, d]) => b * b + a * a * 2.5 - (d * d + c * c * 2.5));
 /** buang garis tepi dari gambar (shader yang menggambarnya) dan isi lubang dengan huruf terdekat. */
 function kupas(g: Kisi, l: number, utuh: Kisi, GARIS: Set<string>) {
   const buang = (x: string) => GARIS.has(x) || (l >= L.pinggul && x === "e");
@@ -49,8 +51,8 @@ function kupas(g: Kisi, l: number, utuh: Kisi, GARIS: Set<string>) {
   const src = h.map((b) => [...b]);
   for (let r = 0; r < BAR; r++) for (let c = 0; c < KOL; c++) {
     if (h[r][c]) continue;
-    let best = "", bd = 1e9;
-    for (let j = -6; j <= 6; j++) for (let i = -12; i <= 12; i++) { const q = src[r + j]?.[c + i]; if (!q || q === "_") continue; const e = i * i + j * j * 2.5; if (e < bd) { bd = e; best = q; } }
+    let best = "";
+    for (const [j, i] of SEKITAR) { const q = src[r + j]?.[c + i]; if (q && q !== "_") { best = q; break; } }
     h[r][c] = best || g[r][c];
   }
   return { h, garis };
@@ -66,7 +68,8 @@ const baca = (t: [number, number, number][], r: number): [number, number] => {
 const N = 96, rad = Math.PI / 180, az = (j: number) => (j / N) * Math.PI * 2; // sudut 0 = depan, 90 = kiri tokoh
 interface Irisan { cx: number; cz: number; R: number[] }
 /** batas terjauh irisan ke arah layar dir (+1 kanan, -1 kiri) bila dilihat dari sudut a. */
-const batas = (q: Irisan, a: number, dir: number) => { let m = -1e9; for (let j = 0; j < N; j++) m = Math.max(m, dir * ((q.cx + q.R[j] * Math.sin(az(j))) * Math.cos(a) + (q.cz + q.R[j] * Math.cos(az(j))) * Math.sin(a))); return dir * m; };
+const SIN = Array.from({ length: N }, (_, j) => Math.sin(az(j))), COS = Array.from({ length: N }, (_, j) => Math.cos(az(j)));
+const batas = ({ cx, cz, R }: Irisan, a: number, dir: number) => { const c = Math.cos(a), s = Math.sin(a); let m = -1e9; for (let j = 0; j < N; j++) { const k = dir * ((cx + R[j] * SIN[j]) * c + (cz + R[j] * COS[j]) * s); if (k > m) m = k; } return dir * m; };
 /** dorong permukaan di dekat siluet supaya tepinya jatuh tepat pada tepi gambar. */
 function pas(q: Irisan, a: number, lo: number, hi: number, cermin: boolean, pakai = [true, true]) {
   const dorong = (pusat: number, d: number) => { for (let j = 0; j < N; j++) { let s = Math.abs(az(j) - pusat) % (Math.PI * 2); if (s > Math.PI) s = Math.PI * 2 - s; const w = s < 0.62 ? Math.cos((s / 0.62) * (Math.PI / 2)) ** 2 : 0; q.R[j] = Math.max(0.4, q.R[j] + d * w); } };

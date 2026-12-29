@@ -8,14 +8,24 @@ export interface AnimMeta { start: number; count: number; fps: number; loop: boo
 export interface SheetMeta { w: number; h: number; ox: number; oy: number; cols: number; dirs: number; rows?: number; ppu: number; anims: Record<string, AnimMeta> }
 /** badan 3D yang dirender ke tekstur tiap frame: tokoh (tokoh/piksel.ts) atau monster imut (tokoh/makhluk.ts). */
 export interface Hidup { readonly bayangan: THREE.Texture; pose(klip: string, t: number, dt: number, kedip?: boolean, pos?: THREE.Vector3, hadap?: number): void; render(yaw: number, pitch: number, cahaya?: number): void }
-export interface Sheet { meta: SheetMeta; color: THREE.Texture; aux: THREE.Texture; /** pengganti lembar gambar. */ live?: Hidup; /** lembar versi HP: `color` berisi nomor, warnanya di tabel. */ padat?: Padat }
+export interface Sheet { meta: SheetMeta; color: THREE.Texture; aux: THREE.Texture; /** pengganti lembar gambar. */ live?: Hidup; /** lembar versi HP: `color` berisi nomor, warnanya di tabel. */ padat?: Padat; /** lembarnya baru dimuat saat dipanggil; tanpa ini lembarnya sudah lengkap. */ siap?: () => Promise<void> }
 
 const loader = new THREE.TextureLoader();
+function aturLembar(color: THREE.Texture, aux: THREE.Texture) {
+  color.colorSpace = THREE.SRGBColorSpace; color.magFilter = color.minFilter = THREE.LinearFilter; color.wrapS = color.wrapT = THREE.ClampToEdgeWrapping;
+  aux.colorSpace = THREE.NoColorSpace; aux.magFilter = aux.minFilter = THREE.NearestFilter; color.generateMipmaps = aux.generateMipmaps = false;
+}
+/** lembar yang isinya menyusul; begitu tiba langsung dinaikkan ke kartu grafis supaya kemunculan pertamanya tidak tersendat. */
+function menyusul(meta: SheetMeta, n: string, r?: THREE.WebGLRenderer): Sheet {
+  const color = new THREE.Texture(), aux = new THREE.Texture(); aturLembar(color, aux); let janji: Promise<void> | undefined;
+  const isi = (t: THREE.Texture, url: string) => new Promise<void>((ok, gagal) => { const i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; r?.initTexture(t); ok(); }; i.onerror = () => gagal(new Error(`${url} gagal dimuat`)); i.src = url; });
+  return { meta, color, aux, siap: () => (janji ??= Promise.all([isi(color, `/sprites/${n}.png`), isi(aux, `/sprites/${n}.aux.png`)]).then(() => {}).catch((e) => { janji = undefined; console.warn(e); })) };
+}
 export async function loadSheets(onProgress: (p: number) => void, studio?: string, r?: THREE.WebGLRenderer, awal: string[] = []): Promise<Record<string, Sheet>> {
   const meta: Record<string, SheetMeta> = await (await fetch("/sprites/meta.json")).json();
   // Lembar monster uji berukuran besar. Muat hanya petarung yang bisa tampil.
   const pemain = studio ? [studio] : Object.values(TRAINERS).map(t => t.monster ?? "singabara");
-  const names = Object.keys(meta).filter(n => !(n in MONSTERS) || n === LAWAN || LIAR_SAJA.includes(n) || pemain.includes(n));
+  const names = Object.keys(meta).filter(n => !(!studio && n in KARAKTER) && !(n in MONSTERS) || n === LAWAN || LIAR_SAJA.includes(n) || pemain.includes(n));
   let done = 0;
   const tick = <T,>(v: T) => { onProgress(++done / (names.length * 2)); return v; };
   const out: Record<string, Sheet> = {}, faces: Promise<void>[] = [], padat = HP && !!r && bisaPadat();
@@ -24,14 +34,11 @@ export async function loadSheets(onProgress: (p: number) => void, studio?: strin
   await Promise.all(names.map(async (n) => {
     // HP: tokoh 3D tidak butuh lembarnya, dan monster yang belum tampil dimuat nanti saat dipanggil
     if (padat && n in KARAKTER) return void tick(tick(0));
-    if (padat && n !== "arca" && n !== "kala") { const m = meta[n], p = buatPadat(r, n, m.w * m.cols, m.h * (m.rows ?? m.dirs)); out[n] = { meta: m, color: p.nomor, aux: p.aux, padat: p }; if (!(n in MONSTERS) || n === LAWAN || awal.includes(n)) await p.siap(); return void tick(tick(0)); }
+    if (padat && n !== "arca" && n !== "kala") { const m = meta[n], p = buatPadat(r, n, m.w * m.cols, m.h * (m.rows ?? m.dirs)); out[n] = { meta: m, color: p.nomor, aux: p.aux, padat: p, siap: p.siap }; if (!(n in MONSTERS) || n === LAWAN || awal.includes(n)) await p.siap(); return void tick(tick(0)); }
+    // komputer: monster yang tidak tampil di layar judul (lembarnya sampai 24 MB) diunduh belakangan
+    if (!studio && n in MONSTERS && n !== LAWAN && !awal.includes(n)) { out[n] = menyusul(meta[n], n, r); return void tick(tick(0)); }
     const [color, aux] = await Promise.all([loader.loadAsync(`/sprites/${n}.png`).then(tick), loader.loadAsync(`/sprites/${n}.aux.png`).then(tick)]);
-    color.colorSpace = THREE.SRGBColorSpace;
-    color.magFilter = color.minFilter = THREE.LinearFilter;
-    aux.colorSpace = THREE.NoColorSpace;
-    aux.magFilter = aux.minFilter = THREE.NearestFilter;
-    color.generateMipmaps = aux.generateMipmaps = false;
-    color.wrapS = color.wrapT = THREE.ClampToEdgeWrapping;
+    aturLembar(color, aux);
     out[n] = { meta: meta[n], color, aux };
   }));
   await Promise.all(faces);
@@ -247,7 +254,7 @@ export class Actor {
   /** ganti karakter tanpa membuat ulang aktor; ukuran lembar boleh berbeda. */
   swap(name: string, sheet: Sheet, tubuh?: { near: number; blob: number; height: number; glow?: number }) {
     const old = this.sheet, { cols, dirs, rows = dirs, w, h } = sheet.meta;
-    this.name = name; this.sheet = sheet; this.dir = 0;
+    this.name = name; this.sheet = sheet; this.dir = 0; void sheet.siap?.();
     if (tubuh) { this.height = tubuh.height; this.mat.u.uNear.value = tubuh.near; this.mat.u.uGlow.value = tubuh.glow ?? 1.6; this.blob.scale.setScalar(tubuh.blob); }
     this.mat.map = sheet.color; this.mat.u.uAux.value = sheet.aux;
     this.mat.u.uSheet.value.set(w * cols, h * rows); this.mat.u.uCell.value.set(0, 0, 1 / cols, 1 / rows);

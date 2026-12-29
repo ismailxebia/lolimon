@@ -6,13 +6,14 @@ import { buatAir, type Air } from "./air";
 import { alam, angin, tembus } from "./angin";
 import { Bak, bahan } from "./bangun";
 import { texBatu, texKali, texKayu } from "./cat";
-import { ARAH, DEPAN, jarakGaris, tinggi, type Halangan } from "./denah";
+import { ARAH, DEPAN, jarakGaris, tinggi, type Halangan, type P2 } from "./denah";
 import * as H from "./denahHutan";
 import * as L from "./denahLembah";
 import { tajuk } from "./hutanBangun";
 import { catHutan, texPapan } from "./hutanCat";
 import { texCadas, texJerami, texPadi } from "./lembahCat";
 import type { Lod } from "./lod";
+import { kisiHemat, petakkan, satukan, tanpaPantul } from "./ringan";
 import { buatTebing, type Tebing } from "./tebingLembah";
 import { bahanBatu, bongkah, Kartu, kartuMaterial, kebun, RONA, type Rgb } from "./tanaman";
 
@@ -24,13 +25,13 @@ const LAHAN = { ...L, tepiAir: L.tepiAir };
 /* ---------- tanah ---------- */
 /** satu kisi rapat untuk seluruh medan; yang curam dilukis batu atau tanah menurut arah permukaannya, jadi tebing dan undakan tidak butuh bentuk terpisah. */
 async function medan(jeda: () => Promise<void>) {
-  const S = hemat(0.27, 0.2), n = Math.round((L.X1 - L.X0) / S), garis = (a: number, b: number, k: number) => Array.from({ length: k }, (_, i) => a + ((b - a) * i) / k), lipat = (t: number) => { const q = ((t % 6) + 6) % 6; return q < 3 ? q : 6 - q; };
+  const S = hemat(0.3, 0.25), n = Math.round((L.X1 - L.X0) / S), garis = (a: number, b: number, k: number) => Array.from({ length: k }, (_, i) => a + ((b - a) * i) / k), lipat = (t: number) => { const q = ((t % 6) + 6) % 6; return q < 3 ? q : 6 - q; };
   const luar = (a: number, n = 26) => garis(a - 26, a, n), gx = [...luar(L.X0, 62), ...garis(L.X0, L.X1, n), ...garis(L.X1, L.X1 + 26, 26), L.X1 + 26], gz = [...luar(L.Z0), ...garis(L.Z0, L.Z1, n), ...garis(L.Z1, L.Z1 + 26, 26), L.Z1 + 26], m = gx.length, p = new Float32Array(m * gz.length * 3), uv = new Float32Array(m * gz.length * 2), jenis = new Float32Array(m * gz.length), id: number[] = [];
   for (let j = 0; j < gz.length; j++) {
     if (j % 16 === 0) await jeda(); const z = gz[j], w = z < L.Z0 ? L.Z0 + lipat(L.Z0 - z) : z > L.Z1 ? L.Z1 - lipat(z - L.Z1) : z;
     for (let i = 0; i < m; i++) { const x = gx[i], k = j * m + i, u = x < L.X0 ? L.X0 + lipat(L.X0 - x) : x > L.X1 ? L.X1 - lipat(x - L.X1) : x; p.set([W(x), L.dasar(x, z), z], k * 3); uv.set([(u - L.X0) / (L.X1 - L.X0), 1 - (w - L.Z0) / (L.Z1 - L.Z0)], k * 2); jenis[k] = z > -2 && L.diSelatan(x, z) && jarakGaris(L.bibirS, x, z) > 0.2 ? 1 : 0; if (i < m - 1 && j < gz.length - 1) id.push(k, k + m, k + 1, k + 1, k + m, k + m + 1); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("aTanah", new THREE.BufferAttribute(jenis, 1)); g.setIndex(id); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("aTanah", new THREE.BufferAttribute(jenis, 1)); g.setIndex(id); g.computeVertexNormals(); return kisiHemat(g, m, gz.length, hemat(0.036, 0.028));
 }
 function bahanMedan(map: THREE.Texture, normal: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap: normal, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 0.95 }), uTebing = { value: texCadas().map };
@@ -43,7 +44,7 @@ function bahanMedan(map: THREE.Texture, normal: THREE.Texture) {
       float nM(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hM(i), hM(i + vec2(1, 0)), f.x), mix(hM(i + vec2(0, 1)), hM(i + vec2(1, 1)), f.x), f.y); }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
       { vec3 n_ = normalize(vMn), P = (floor(vMw * 32.0) + 0.5) / 32.0; vec2 u_ = abs(n_.x) > abs(n_.z) ? vMw.zy : vMw.xy; float d1 = nM(P.xz * 2.1 + P.y * 1.7), d2 = nM(vec2(u_.x * 5.0, u_.y * 7.0)), curam = smoothstep(0.86, 0.70, n_.y + (d2 - 0.5) * 0.10);
-        vec3 batu = texture2D(uTebing, u_ * vec2(0.125)).rgb; batu *= mix(vec3(0.70, 0.74, 0.78), vec3(1.3, 1.2, 1.02), smoothstep(-0.6, 5.2, P.y));
+        vec3 batu = texture2D(uTebing, u_ * vec2(0.125)).rgb; batu *= mix(vec3(0.66, 0.70, 0.76), vec3(1.16, 1.13, 1.08), smoothstep(-0.6, 5.2, P.y));
         // tanah undakan: cokelat lembap dengan rumput merambat dari atas
         vec3 tanah = mix(vec3(0.20, 0.115, 0.055), vec3(0.42, 0.26, 0.125), floor((d2 * 0.6 + d1 * 0.25 + nM(P.xz * 11.0 + P.y * 13.0) * 0.3) * 5.0) / 5.0);
         // rumput pematang menjuntai dari atas dinding, panjangnya tak rata; kakinya disapu lumut
@@ -100,30 +101,32 @@ type Kebun = ReturnType<typeof kebun>;
 function hiasTebing(K: Kebun, tebing: Tebing[], hias: Rgb[]) {
   const { R, rd } = K, T = RONA, x = new V(), jumbai = (p: THREE.Vector3, s: number, jenis: number, g: number) => { const a = R(-0.5, 0.5) - ARAH; x.set(Math.cos(a) * s, 0, Math.sin(a) * s); K.daunRumput(p, x, s, jenis, [g * 0.95, g, g * 0.82]); };
   tebing.forEach((t, ke) => {
-    const B = t.birai, jml = Math.min(hemat(420, 760), Math.round(B.length * 0.7)); for (let i = 0; i < jml; i++) { const b = B[Math.floor(rd() * B.length)], p = b.p.clone().addScaledVector(b.keluar, R(-0.1, 0.06)); p.y -= 0.05; jumbai(p, R(0.28, 0.5), i % 13 === 0 ? 6 : i % 9 === 0 ? 7 : Math.floor(rd() * 4), R(0.7, 0.98)); }
-    for (let i = 0; i < Math.min(hemat(26, 44), B.length / 8); i++) { const b = B[Math.floor(rd() * B.length)], r = R(0.2, 0.42), w = hias[i % 7]; K.gumpal(b.p.clone().addScaledVector(b.keluar, 0.05).setY(b.p.y + r * 0.4), r, 0.75, Math.round(10 + r * 30), w, () => (i % 4 === 0 && rd() < 0.4 ? [i % 8 ? 2 : 3, 0] : K.lebar()), 0.55, 0.7); }
+    const B = t.birai, jml = Math.min(hemat(200, 320), Math.round(B.length * 0.5)); for (let i = 0; i < jml; i++) { const b = B[Math.floor(rd() * B.length)], p = b.p.clone().addScaledVector(b.keluar, R(-0.1, 0.06)); p.y -= 0.05; jumbai(p, R(0.28, 0.5), i % 13 === 0 ? 6 : i % 9 === 0 ? 7 : Math.floor(rd() * 4), R(0.7, 0.98)); }
+    for (let i = 0; i < Math.min(hemat(14, 20), B.length / 8); i++) { const b = B[Math.floor(rd() * B.length)], r = R(0.2, 0.42), w = hias[i % 7]; K.gumpal(b.p.clone().addScaledVector(b.keluar, 0.05).setY(b.p.y + r * 0.4), r, 0.75, Math.round(10 + r * 30), w, () => (i % 4 === 0 && rd() < 0.4 ? [i % 8 ? 2 : 3, 0] : K.lebar()), 0.55, 0.7); }
     // rumput dan bunga kecil di sepanjang bibir, sebagian condong ke jurang
-    for (let i = 0; i < hemat(ke ? 380 : 800, ke ? 760 : 1700); i++) { const b = t.bibir[Math.floor(rd() * t.bibir.length)], q = rd() * 1.25 - 0.55, x0 = b.x - b.nx * q, z0 = b.z - b.nz * q; if (b.h < 1.4 || L.dekatJalan(x0, z0) < 0.1 || (Math.abs(b.x) < 1.2 && !ke)) continue; const g = R(0.76, 1.02); if (q > 0.05) K.helai(W(x0), z0, R(0.3, 0.52), i % 12 === 0 ? 6 : i % 15 === 0 ? 11 : i % 9 === 0 ? 7 : i % 4, [g, g, g * 0.84]); else { const p = t.muka(t.bibir.indexOf(b), rd() ** 1.3 * 0.85); p.y -= 0.14; jumbai(p, R(0.3, 0.5), i % 14 === 0 ? 6 : i % 4, g); } }
+    for (let i = 0; i < hemat(ke ? 200 : 420, ke ? 300 : 680); i++) { const b = t.bibir[Math.floor(rd() * t.bibir.length)], q = rd() * 1.25 - 0.55, x0 = b.x - b.nx * q, z0 = b.z - b.nz * q; if (b.h < 1.4 || L.dekatJalan(x0, z0) < 0.1 || (Math.abs(b.x) < 1.2 && !ke)) continue; const g = R(0.76, 1.02); if (q > 0.05) K.helai(W(x0), z0, R(0.3, 0.52), i % 12 === 0 ? 6 : i % 15 === 0 ? 11 : i % 9 === 0 ? 7 : i % 4, [g, g, g * 0.84]); else { const p = t.muka(t.bibir.indexOf(b), rd() ** 1.3 * 0.85); p.y -= 0.14; jumbai(p, R(0.3, 0.5), i % 14 === 0 ? 6 : i % 4, g); } }
     // sulur: mengikuti lekuk batunya, menipis ke ujung
-    const n = t.bibir.length; for (let i = 0; i < (ke ? 14 : 46); i++) { const k = 2 + Math.floor(rd() * (n - 4)), b = t.bibir[k]; if (b.h < 2.4 || (Math.abs(b.x) < 1.6 && ke === 0)) continue; const P = R(0.6, Math.min(3.2, b.h * 0.55)), w = i % 3 ? T.muda : T.hijau; for (let d = 0.04; d < P; d += 0.15) { const g = R(0.78, 1.12) * (1 - (d / P) * 0.3), p = t.muka(k, d); p.x += b.nx * 0.09 + Math.sin(d * 3 + i) * 0.07; p.z += b.nz * 0.09; K.kartu(p, R(0.26, 0.42) * (1 - (d / P) * 0.4), new V(b.nx, 0.5, b.nz).normalize(), [w[0] * g, w[1] * g, w[2] * g], K.lebar(), 0.25 + d * 0.2, 0.5); } }
+    const n = t.bibir.length; for (let i = 0; i < (ke ? 8 : 24); i++) { const k = 2 + Math.floor(rd() * (n - 4)), b = t.bibir[k]; if (b.h < 2.4 || (Math.abs(b.x) < 1.6 && ke === 0)) continue; const P = R(0.6, Math.min(3.2, b.h * 0.55)), w = i % 3 ? T.muda : T.hijau; for (let d = 0.04; d < P; d += 0.19) { const g = R(0.78, 1.12) * (1 - (d / P) * 0.3), p = t.muka(k, d); p.x += b.nx * 0.09 + Math.sin(d * 3 + i) * 0.07; p.z += b.nz * 0.09; K.kartu(p, R(0.26, 0.42) * (1 - (d / P) * 0.4), new V(b.nx, 0.5, b.nz).normalize(), [w[0] * g, w[1] * g, w[2] * g], K.lebar(), 0.25 + d * 0.2, 0.5); } }
     if (ke) return;
-    // juntaian bunga di bawah taman: lebat di bibir, terurai jadi untaian ke bawah
-    for (const [cx, lebar, panjang, sel, jml] of [[L.JUNTAI.x, 2.1, 3.7, 2, 460], [10.6, 1.0, 2.1, 3, 130], [-8.4, 1.3, 2.4, 2, 170], [-14.4, 1.0, 1.9, 3, 110]] as const) for (let i = 0; i < jml; i++) {
+    // juntaian bunga di bawah taman: beberapa untaian saja, supaya batunya tetap terlihat
+    for (const [cx, lebar, panjang, sel, jml] of [[L.JUNTAI.x, 1.3, 2.7, 2, 110], [-8.4, 0.9, 1.9, 2, 48], [-14.4, 0.8, 1.6, 3, 36]] as const) for (let i = 0; i < jml; i++) {
       const u = (rd() + rd()) - 1, tx = cx + u * lebar; let k = 0, m = 9; t.bibir.forEach((b, q) => { const e = Math.abs(b.x - tx) + (b.z > -8.5 ? 9 : 0); if (e < m) { m = e; k = q; } });
       const untai = 0.45 + 0.55 * Math.abs(Math.sin(k * 1.7 + cx)), d = rd() ** 1.25 * panjang * (1 - u * u * 0.7) * untai, b = t.bibir[k], p = t.muka(k, d), g = R(0.86, 1.12) * (1 - (d / panjang) * 0.12); p.x += b.nx * R(0.06, 0.2); p.z += b.nz * R(0.06, 0.2);
       const bunga = rd() < 0.62, w: Rgb = bunga ? (sel === 2 ? [1.7, 1.3, 1.65] : [1.45, 1.4, 1.25]) : [1.2, 1.25, 0.9]; K.kartu(p, R(0.42, 0.64) * (1 - (d / panjang) * 0.3), new V(b.nx * 0.8, 0.6, b.nz * 0.8).normalize(), [w[0] * g, w[1] * g, w[2] * g], bunga ? [sel, 0] : K.lebar(), 0.3 + d * 0.16, 0.7); }
   });
 }
-/** taman bunga di bekas aliran hulu: hamparan lavender, bunga kecil warna-warni, dan bunga matahari di belakang, berkelompok mengikuti gelombang. */
+/** taman bunga di bekas aliran hulu: beberapa rumpun saja, berjarak satu sama lain dengan rumput di antaranya. Bunga matahari di belakang, lavender dan bunga kecil di depan. */
 function tamanBunga(K: Kebun) {
-  const { R, rd } = K, t = L.TAMAN, n0 = hemat(700, 1250);
-  for (let i = 0, n = 0; i < 9000 && n < n0; i++) { const x = t.x + R(-1.12, 1.12) * t.a, z = t.z + R(-1.12, 1.12) * t.b, k = L.taman(x, z); if (k < 0.05 || rd() > 0.35 + k * 0.65 || L.dekatJalan(x, z) < 0.35 || jarakGaris(L.bibirU, x, z) < 0.25) continue; n++;
-    const f = Math.sin(x * 0.9 + Math.sin(z * 0.8) * 1.4) + Math.cos(z * 1.1 - x * 0.35), g = R(0.88, 1.08), r = rd();
-    if (f > 0.75) K.helai(W(x), z, R(0.5, 0.74), r < 0.8 ? 11 : 1, [g, g, g]); else if (f > -0.35) K.helai(W(x), z, R(0.44, 0.64), r < 0.72 ? 6 : 2, r < 0.36 ? [g, g, g] : [g * 1.1, g * 1.02, g * 0.78]); else K.helai(W(x), z, z < t.z + 0.4 ? R(0.7, 0.96) : R(0.46, 0.6), r < 0.6 ? (z < t.z + 0.4 ? 5 : 6) : 3, [g, g, g * 0.92]); }
-  for (const [x, z, r, j] of [[12.8, -13.6, 0.62, "pink"], [13.4, -15.6, 0.7, "putih"], [3.4, -17.6, 0.6, "putih"], [5.2, -19.2, 0.72, "pink"], [10.6, -19.0, 0.8, "daun"], [3.1, -12.2, 0.42, "pink"]] as const) K.semak(W(x), z, r, RONA.muda, j);
+  const { R, rd } = K, t = L.TAMAN, rumpun: P2[] = [];
+  for (let i = 0; i < 900 && rumpun.length < 13; i++) {
+    const cx = t.x + R(-1, 1) * t.a, cz = t.z + R(-1, 1) * t.b, luas = R(0.42, 0.72); if (L.taman(cx, cz) < 0.25 || L.dekatJalan(cx, cz) < 0.9 || jarakGaris(L.bibirU, cx, cz) < 0.8 || rumpun.some(([a, b]) => Math.hypot(a - cx, b - cz) < 1.75)) continue;
+    const jenis = cz < t.z - 0.6 && rumpun.length % 2 === 0 ? 5 : [11, 6, 11, 6, 2][rumpun.length % 5]; rumpun.push([cx, cz]);
+    for (let k = 0, n = hemat(9, 13); k < n; k++) { const a = rd() * 6.283, r = Math.sqrt(rd()) * luas, g = R(0.88, 1.08); K.helai(W(cx + Math.cos(a) * r * 1.25), cz + Math.sin(a) * r, jenis === 5 ? R(0.72, 0.98) : R(0.46, 0.68), rd() < 0.8 ? jenis : 1, [g, g, g * 0.95]); }
+  }
+  for (const [x, z, r, j] of [[12.8, -13.6, 0.62, "pink"], [13.4, -15.6, 0.7, "putih"], [3.4, -17.6, 0.6, "putih"], [10.6, -19.0, 0.8, "daun"]] as const) K.semak(W(x), z, r, RONA.muda, j);
 }
 /** rumput dan bunga kecil yang merayap ke tepi jalan, supaya batas jalannya tidak berupa garis. */
-function tepiJalan(K: Kebun) { const { R, rd } = K; for (let i = 0, n = 0; i < 14000 && n < hemat(520, 900); i++) { const x = R(-12, 7), z = R(-20, 18), d = L.dekatJalan(x, z); if (d < -0.3 || d > 0.42 || L.diJembatan(x, z) || L.sawah(x, z)) continue; n++; const g = R(0.76, 1.0); K.helai(W(x), z, d < 0 ? R(0.16, 0.26) : R(0.26, 0.42), n % 11 === 0 ? 6 : n % 17 === 0 ? 11 : Math.floor(rd() * 4), [g, g, g * 0.82]); } }
+function tepiJalan(K: Kebun) { const { R, rd } = K; for (let i = 0, n = 0; i < 14000 && n < hemat(300, 460); i++) { const x = R(-12, 7), z = R(-20, 18), d = L.dekatJalan(x, z); if (d < -0.3 || d > 0.42 || L.diJembatan(x, z) || L.sawah(x, z)) continue; n++; const g = R(0.76, 1.0); K.helai(W(x), z, d < 0 ? R(0.16, 0.26) : R(0.26, 0.42), n % 11 === 0 ? 6 : n % 17 === 0 ? 11 : Math.floor(rd() * 4), [g, g, g * 0.82]); } }
 /** batu pijak lebih bersih dan lebih terang dari batu liar karena sering diinjak. */
 const bahanPijak = () => alam(new THREE.MeshStandardMaterial({ map: texBatu().map, roughness: 0.9, vertexColors: true }), 0.2, true);
 
@@ -137,7 +140,7 @@ export async function bangunLembah(rintang: Halangan, lod: Lod, kamera: THREE.Pe
   /* ---- pohon dataran utara: membuka di sekitar jalan dan taman bunga ---- */
   for (let i = 0, n = 0; i < 700 && n < 17; i++) { const x = R(-21, 21), z = R(-21, -5), k = Math.abs(x - 0.3); if (!L.diUtara(x, z) || bibirU(x, z) < 1.3 || L.taman(x, z) > 0 || k < 2.6 || (k < 6 && z > -14.5)) continue; const h = R(5.4, 7.6), r = h * R(0.29, 0.35); if (!jauhDari(x, z, r * 0.8 + 0.6)) continue; n++; pohonDi.push({ x, z, r }); K.pohon(W(x), z, h, r, i % 9 === 0 ? T.jingga : hias[n % 7], 92); }
   await jeda();
-  for (let i = 0, n = 0; i < 500 && n < 26; i++) { const x = R(-30, 34), z = R(-31, -19.5); if (!L.diUtara(x, z) || L.taman(x, z) > 0.1 || Math.abs(x - 0.5) < 1.9) continue; const h = R(7, 10), r = h * R(0.25, 0.31); if (!jauhDari(x, z, r * 0.6 + 0.5)) continue; n++; pohonDi.push({ x, z, r }); if (n % 3 === 0) K.cemara(W(x), z, h * 1.05, hias[n % 7], 62); else K.pohon(W(x), z, h, r, hias[(n + 2) % 7], 74, false); if (n % 9 === 0) await jeda(); }
+  for (let i = 0, n = 0; i < 500 && n < 19; i++) { const x = R(-30, 34), z = R(-31, -19.5); if (!L.diUtara(x, z) || L.taman(x, z) > 0.1 || Math.abs(x - 0.5) < 1.9) continue; const h = R(7, 10), r = h * R(0.25, 0.31); if (!jauhDari(x, z, r * 0.6 + 0.5)) continue; n++; pohonDi.push({ x, z, r }); if (n % 3 === 0) K.cemara(W(x), z, h * 1.05, hias[n % 7], 62); else K.pohon(W(x), z, h, r, hias[(n + 2) % 7], 74, false); if (n % 9 === 0) await jeda(); }
   for (let i = 0; i < 22; i++) tajuk(K, W(-40 + i * 3.9 + R(-0.8, 0.8)), -35 - (i % 3) * 3 + R(-1, 1), R(9, 13), hias[i % 5]);
   // barat dan timur: rimba menutup cakrawala, tidak pernah berdiri di antara kamera dan jalan
   for (let i = 0; i < 13; i++) tajuk(K, W(-26 - (i % 3) * 4 + R(-1, 1)), -1 + i * 1.7, R(6.5, 9), hias[(i + 1) % 5]); for (let i = 0; i < 9; i++) tajuk(K, W(-27 - (i % 3) * 4), -13 - i * 1.9, R(8, 11), hias[(i + 2) % 5]); for (let i = 0; i < 12; i++) tajuk(K, W(25 + (i % 3) * 4 + R(-1, 1)), -4.5 - i * 2, R(7, 10), hias[(i + 3) % 5]);
@@ -146,22 +149,22 @@ export async function bangunLembah(rintang: Halangan, lod: Lod, kamera: THREE.Pe
 
   /* ---- semak: bibir tebing, tepi sungai, dasar lembah, dan bingkai depan yang rendah ---- */
   const semak = ["daun", "runcing", "pink", "daun", "putih", "runcing"] as const;
-  for (let i = 0, n = 0; i < 900 && n < 38; i++) { const x = R(-21, 21), z = R(-13.5, 0.5), utara = L.diUtara(x, z), j = utara ? bibirU(x, z) : bibirS(x, z); if (!(utara || L.diSelatan(x, z)) || j > 1.1 || j < 0.3 || Math.abs(x) < 2 || L.sawah(x, z) || L.dekatJalan(x, z) < 0.6 || L.dasar(x, z) < 1) continue; n++; K.semak(W(x), z, R(0.3, 0.6), hias[n % 7], semak[n % 6], false); }
-  for (let i = 0, n = 0; i < 900 && n < 30; i++) { const x = R(-19, 21), z = R(-2, 20); if (L.diJembatan(x, z) || L.dasar(x, z) > 0.4 || L.tepiAir(x, z) < 0.7 || L.dekatJalan(x, z) < 0.7 || L.pasir(x, z) > 0.1 || Math.hypot(x - L.SAUNG.x, z - L.SAUNG.z) < 2.6 || !jauhDari(x, z, 0.5) || L.sawah(x, z)) continue; n++; K.semak(W(x), z, R(0.34, 0.7), hias[n % 7], semak[(n * 5) % 6]); }
-  for (let i = 0, n = 0; i < 500 && n < 26; i++) { const x = R(-20, 34), z = R(4, 34), d = (x + z) * 0.7071; if (!(z > 20 || x > 17.5) || d < 11 || d > 34 || L.tepiAir(x, z) < 0.6) continue; n++; K.semak(W(x), z, R(0.6, 1.1), hias[n % 7], n % 4 === 0 ? "pink" : "daun", false); }
+  for (let i = 0, n = 0; i < 900 && n < 20; i++) { const x = R(-21, 21), z = R(-13.5, 0.5), utara = L.diUtara(x, z), j = utara ? bibirU(x, z) : bibirS(x, z); if (!(utara || L.diSelatan(x, z)) || j > 1.1 || j < 0.3 || Math.abs(x) < 2 || L.sawah(x, z) || L.dekatJalan(x, z) < 0.6 || L.dasar(x, z) < 1) continue; n++; K.semak(W(x), z, R(0.3, 0.6), hias[n % 7], semak[n % 6], false); }
+  for (let i = 0, n = 0; i < 900 && n < 19; i++) { const x = R(-19, 21), z = R(-2, 20); if (L.diJembatan(x, z) || L.dasar(x, z) > 0.4 || L.tepiAir(x, z) < 0.7 || L.dekatJalan(x, z) < 0.7 || L.pasir(x, z) > 0.1 || Math.hypot(x - L.SAUNG.x, z - L.SAUNG.z) < 2.6 || !jauhDari(x, z, 0.5) || L.sawah(x, z)) continue; n++; K.semak(W(x), z, R(0.34, 0.7), hias[n % 7], semak[(n * 5) % 6]); }
+  for (let i = 0, n = 0; i < 500 && n < 17; i++) { const x = R(-20, 34), z = R(4, 34), d = (x + z) * 0.7071; if (!(z > 20 || x > 17.5) || d < 11 || d > 34 || L.tepiAir(x, z) < 0.6) continue; n++; K.semak(W(x), z, R(0.6, 1.1), hias[n % 7], n % 4 === 0 ? "pink" : "daun", false); }
   hiasTebing(K, tebing, hias);
   await jeda();
 
   /* ---- rumput: padat di rumput dan pematang, menggantung di bibir undakan ---- */
-  for (let i = 0, n = 0; i < 30000 && n < 5200; i++) { const x = R(-26, 28), z = R(-21, 26); if (L.diJembatan(x, z) || L.pasir(x, z) > 0.4 || L.tepiAir(x, z) < 0.3 || L.sawah(x, z) || !landai(x, z)) continue; const r = rd(), jenis = r < 0.8 ? Math.floor(rd() * 4) : r < 0.89 ? 7 : r < 0.94 ? 6 : r < 0.965 ? 11 : 4, pt = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.6) * Math.cos(z * 0.8 + x * 0.23), g = R(0.68, 0.95) * (0.78 + pt * 0.4); n++; K.helai(W(x), z, R(0.3, 0.54) * (0.8 + pt * 0.35), jenis, [g * 0.96, g, g * 0.86]); if (i % 3000 === 0) await jeda(); }
-  for (let i = 0, n = 0; i < 26000 && n < 2900; i++) { const x = R(-24, 7), z = R(-1, 17), p = L.petak(x, z); if (!p.k || p.f > 0.25 || !L.diSelatan(x, z) || L.diTurunan(x, z).d < L.LEBAR + 0.25 || bibirS(x, z) < 0.2) continue; n++; const g = R(0.72, 1.0); K.helai(W(x), z, R(0.24, 0.42), n % 23 === 0 ? 6 : Math.floor(rd() * 4), [g, g * 1.02, g * 0.8]); }
+  for (let i = 0, n = 0; i < 30000 && n < hemat(2800, 3500); i++) { const x = R(-26, 28), z = R(-21, 26); if (L.diJembatan(x, z) || L.pasir(x, z) > 0.4 || L.tepiAir(x, z) < 0.3 || L.sawah(x, z) || !landai(x, z)) continue; const r = rd(), jenis = r < 0.8 ? Math.floor(rd() * 4) : r < 0.92 ? 7 : r < 0.95 ? 6 : r < 0.965 ? 11 : 4, pt = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.6) * Math.cos(z * 0.8 + x * 0.23), g = R(0.68, 0.95) * (0.78 + pt * 0.4); n++; K.helai(W(x), z, R(0.3, 0.54) * (0.8 + pt * 0.35), jenis, [g * 0.96, g, g * 0.86]); if (i % 3000 === 0) await jeda(); }
+  for (let i = 0, n = 0; i < 26000 && n < hemat(1300, 1600); i++) { const x = R(-24, 7), z = R(-1, 17), p = L.petak(x, z); if (!p.k || p.f > 0.25 || !L.diSelatan(x, z) || L.diTurunan(x, z).d < L.LEBAR + 0.25 || bibirS(x, z) < 0.2) continue; n++; const g = R(0.72, 1.0); K.helai(W(x), z, R(0.24, 0.42), n % 23 === 0 ? 6 : Math.floor(rd() * 4), [g, g * 1.02, g * 0.8]); }
   tamanBunga(K); tepiJalan(K);
   for (let i = 0, n = 0; i < 4000 && n < 150; i++) { const x = R(-16, 17), z = R(-10, 21), a = L.tepiAir(x, z); if (L.diJembatan(x, z) || a < -0.45 || a > 0.5 || Math.sin(x * 1.3 + z * 0.7) < -0.1 || L.dasar(x, z) > 0.9 || L.dekatJalan(x, z) < 0.2) continue; n++; const jenis = a < 0 ? 8 : [9, 7, 9, 4][n % 4]; K.helai(W(x), z, jenis === 8 ? R(0.8, 1.2) : R(0.65, 1.0), jenis, [0.86, 0.9, 0.82]); }
   await jeda();
 
   /* ---- padi: berbaris mengikuti undakannya ---- */
-  const padi = new Kartu(), cek = rng(1207), rumpun = (x: number, z: number, y: number, s: number, sel: number, g: number) => { const a = (cek() - 0.5) * 0.7 - ARAH, w = s * 0.86; padi.tambah(new V(W(x), y - 0.03, z), new V(Math.cos(a) * w, 0, Math.sin(a) * w), new V(-DEPAN.x * s * 0.22, s, -DEPAN.z * s * 0.22), new V(-0.15, 0.95, 0.35).normalize(), [g, g, g * 0.94], [sel, 0], 0.7); };
-  for (let z = -1.4; z < 17; z += 0.3) { for (let x = -29; x < 8; x += 0.3) { const q = L.sawah(x, z); if (!q || q.tepi < 0.14) continue; if (q.jenis === "semai") { if (Math.round(z / 0.3) % 2 || q.tepi < 0.24) continue; rumpun(x + (cek() - 0.5) * 0.07, z + (cek() - 0.5) * 0.07, q.muka, 0.66 * (0.85 + cek() * 0.3), 0, 1.15 + cek() * 0.2); } else { const g = (0.84 + cek() * 0.24) * (0.94 + 0.08 * Math.sin(x * 1.2 + z)); rumpun(x + (cek() - 0.5) * 0.2, z + (cek() - 0.5) * 0.2, q.muka - 0.06, (q.jenis === "hijau" ? 0.66 : 0.72) * (0.86 + cek() * 0.28), q.jenis === "hijau" ? 1 : 2 + Math.floor(cek() * 2), g); } } }
+  const padi = new Kartu(), cek = rng(1207), rumpun = (x: number, z: number, y: number, s: number, sel: number, g: number) => { const a = (cek() - 0.5) * 0.7 - ARAH, w = s * 1.0; padi.tambah(new V(W(x), y - 0.03, z), new V(Math.cos(a) * w, 0, Math.sin(a) * w), new V(-DEPAN.x * s * 0.22, s, -DEPAN.z * s * 0.22), new V(-0.15, 0.95, 0.35).normalize(), [g, g, g * 0.94], [sel, 0], 0.7); };
+  for (let z = -1.4; z < 17; z += 0.36) { for (let x = -29; x < 8; x += 0.36) { const q = L.sawah(x, z); if (!q || q.tepi < 0.14) continue; if (q.jenis === "semai") { if (Math.round(z / 0.36) % 2 || q.tepi < 0.24) continue; rumpun(x + (cek() - 0.5) * 0.07, z + (cek() - 0.5) * 0.07, q.muka, 0.66 * (0.85 + cek() * 0.3), 0, 1.15 + cek() * 0.2); } else { const g = (0.84 + cek() * 0.24) * (0.94 + 0.08 * Math.sin(x * 1.2 + z)); rumpun(x + (cek() - 0.5) * 0.2, z + (cek() - 0.5) * 0.2, q.muka - 0.06, (q.jenis === "hijau" ? 0.66 : 0.72) * (0.86 + cek() * 0.28), q.jenis === "hijau" ? 1 : 2 + Math.floor(cek() * 2), g); } } }
   rumputGrup.add(padi.jala(kartuMaterial(texPadi(), 4, 1, true), true, true, lod)); await jeda();
 
   /* ---- batu: dasar jurang, tepi sungai, kaki tebing ---- */
@@ -216,7 +219,9 @@ export async function bangunLembah(rintang: Halangan, lod: Lod, kamera: THREE.Pe
   grup.add(kayu.jala(tembus(alam(bahan(texKayu()), 0.24))), kali.jala(alam(bahan(texKali()), 0.5)), jerami.jala(tembus(bahan(texJerami(), { side: THREE.DoubleSide })))); await jeda();
 
   K.selesai(grup, rumputGrup, lod); rumputGrup.traverse((q) => q.layers.set(1)); await jeda();
-  const cat = await catHutan(rintang, pohonDi, jeda, LAHAN), lantai = new THREE.Mesh(await medan(jeda), bahanMedan(cat.map, cat.normal)); lantai.receiveShadow = lantai.castShadow = true; grup.add(lantai, rumputGrup);
+  satukan(grup, [tali, bambu]); const batang_ = grup.children.find((o): o is THREE.Mesh => !!(o as THREE.Mesh).geometry?.attributes.aAkar && !(o as THREE.Mesh).geometry.attributes.iPos); if (batang_) { grup.remove(batang_); grup.add(tanpaPantul(petakkan(batang_, 20), (b) => b.max.z < -11)); }
+  const cat = await catHutan(rintang, pohonDi, jeda, LAHAN), lantai = new THREE.Mesh(await medan(jeda), bahanMedan(cat.map, cat.normal)); lantai.receiveShadow = lantai.castShadow = true; // dataran utara rata dan jauh di atas sungai: tidak membayangi apa pun dan tidak pernah terpantul; begitu juga sawah di balik punggung bukit
+  const petak = petakkan(lantai, 20); for (const o of petak.children as THREE.Mesh[]) { o.geometry.computeBoundingBox(); if (o.geometry.boundingBox!.max.z < -19) o.castShadow = false; } grup.add(tanpaPantul(petak, (b) => b.max.z < -19 || (b.max.x < W(-19) && b.min.z > -1)), rumputGrup);
   const air = buatAir(kamera, { nama: "AirLembah", lx: W(-24), lz: -14, lw: 48, lh: 40, dasar: (x, z) => L.dasarAir(x - L.HX, z), darat: () => false, juram: [W(60), -90], arus: "vec2(0.34, 0.26)", terjun: false, bidang: [84, 66, W(0), 14] }); grup.add(air.grup);
   const s = airSawah(air.uSurya, air.uGel); s.m.layers.set(1); grup.add(s.m);
   return { grup, air, langit: s.u };

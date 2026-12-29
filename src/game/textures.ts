@@ -21,11 +21,9 @@ export const h2 = (x: number, y: number, s = 0) => {
 export const mod = (a: number, n: number) => ((a % n) + n) % n;
 /** value noise yang bisa disambung dengan periode p. */
 export function vnoise(x: number, y: number, p: number, s = 0) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const f = (t: number) => t * t * (3 - 2 * t);
-  const u = f(x - xi), v = f(y - yi);
-  const g = (a: number, b: number) => h2(mod(xi + a, p), mod(yi + b, p), s);
-  return (g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v;
+  const xi = Math.floor(x), yi = Math.floor(y), a = x - xi, b = y - yi, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b);
+  const x0 = mod(xi, p), x1 = mod(xi + 1, p), y0 = mod(yi, p), y1 = mod(yi + 1, p);
+  return (h2(x0, y0, s) * (1 - u) + h2(x1, y0, s) * u) * (1 - v) + (h2(x0, y1, s) * (1 - u) + h2(x1, y1, s) * u) * v;
 }
 export const fbm = (x: number, y: number, p: number, s = 0) => vnoise(x, y, p, s) * 0.55 + vnoise(x * 2, y * 2, p * 2, s + 1) * 0.3 + vnoise(x * 4, y * 4, p * 4, s + 2) * 0.15;
 

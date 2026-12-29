@@ -1,13 +1,16 @@
 /** LEMBAH BANYU UNDAK saat dikunjungi: pindah dari hutan, jembatan yang bergoyang, cahaya siang yang hangat di atas sawah berundak, kupu-kupu dan kelopak di taman bunga, dan unggasnya. */
 import * as THREE from "three";
+import { Actor } from "../sprite";
+import { Tokoh } from "../tokoh/piksel";
 import { Halangan, tepiAir } from "./denah";
 import * as H from "./denahHutan";
 import * as L from "./denahLembah";
 import { cermin } from "./air";
 import { KupuBanyak } from "./kebunWana";
 import { JembatanGantung } from "./jembatanGantung";
-import { bangunLembah, tandaHutan, type IsiLembah } from "./lembahBangun";
-import type { Peta } from "./peta";
+import { bangunLembah, type IsiLembah } from "./lembahBangun";
+import type { Orang, Peta } from "./peta";
+import { PETANI } from "./penghuniLembah";
 import { Unggas } from "./unggas";
 
 const V = THREE.Vector3, v = (x: number, y: number, z: number) => new V(x, y, z), rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -15,12 +18,21 @@ const V = THREE.Vector3, v = (x: number, y: number, z: number) => new V(x, y, z)
 export const SOROT_LEMBAH = ([[-3.6, -14.0, 1.15], [7.4, -14.6, 1.25], [-1.2, 1.4, 1.05], [-8.4, 6.8, 1.15], [-12.6, 9.6, 1.2], [2.2, 16.6, 1.25]] as const).map(([x, z, r]): [number, number, number] => [x + L.HX, z, r]);
 const TIRAI = [0.03, 0.05, 0.05] as const;
 export class Lembah {
+  orang: Orang[] = []; private petani?: Tokoh;
   rintang = new Halangan(L.WILAYAH, (x, z) => L.tertutup(x - L.HX, z)); isi!: IsiLembah; jembatan!: JembatanGantung; unggas!: Unggas; kupu = new KupuBanyak(20, { x: L.HX + L.TAMAN.x, z: L.TAMAN.z }); private pernah = false; private T = { kelopak: 0, kabut: 0 };
   constructor(private p: Peta) {}
-  async bangun(jeda: () => Promise<void>) {
+  /** Kang Wiji di tepi sawah. */
+  private huni(dir: THREE.Vector3) {
+    const p = this.p, d = PETANI, x = L.HX + d.x, y = L.tinggi(d.x, d.z), t = (this.petani = new Tokoh(p.g.renderer, d.badan)), a = new Actor(d.id, { meta: t.meta, color: t.color, aux: t.aux, live: t }, p.scene, dir, { near: 0.3, blob: 1.2, height: 1.8 }).place(x, y, d.z, d.hadap);
+    a.lantai = y; a.hemat = 5; a.group.visible = false; this.orang = [{ a, d, ke: 0, diam: 0, sibuk: false, badan: this.rintang.tambahBulat(x, d.z, 0.2, true) }];
+  }
+  buang() { this.petani?.buang(); }
+  tampil(ya: boolean) { for (const o of this.orang) { o.sibuk = false; o.a.facing = o.d.hadap; if (ya) o.a.play(o.d.gerak!); o.a.group.visible = ya; } }
+  async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
+    this.huni(dir); await jeda();
     const p = this.p; this.isi = await bangunLembah(this.rintang, p.lod, p.g.camera, jeda); cermin(this.isi.air.reflektor, p.lod);
     this.jembatan = new JembatanGantung(); this.unggas = new Unggas({ bunyi: (n, q) => p.g.sound.play(n, q), riak: (x, z, k) => this.isi.air.riak(x, z, k) }); this.isi.grup.add(this.jembatan.grup, this.unggas.grup, this.kupu.grup);
-    tandaHutan(p.hutan.isi.grup, p.hutan.rintang); p.scene.add(this.isi.grup); this.isi.grup.visible = false; await jeda(); this.rintang.siapkan(); await jeda();
+    p.scene.add(this.isi.grup); this.isi.grup.visible = false; await jeda(); this.rintang.siapkan(); await jeda();
   }
 
   /* ---------- keluar dan masuk ---------- */
@@ -32,9 +44,9 @@ export class Lembah {
       // kunjungan pertama: kamera naik dari sawah ke jembatan, lalu ke pemain
       this.pernah = true; const id = p.adegan; p.kam.f.set(L.HX - 2, 2.6, 5.4); p.kam.h = 19.5; p.arahan = { f: () => v(L.HX + 1.5, 4.4, -5.2), h: 18.5, ikut: true, cepat: 0.85, tajam: true };
       void p.g.wait(2.6).then(() => { if (id === p.adegan) p.lepas(); });
-    }, TIRAI);
+    }, TIRAI, "lembah");
   }
-  private async keHutan() { const p = this.p; await p.hutan.tirai(() => { const q = H.PINTU_SELATAN.tiba; p.pindah("hutan"); p.hutan.taruh(H.HX + q.x, q.z, Math.PI); p.lepas(); p.hutan.sebut("Alas Wingit", "Hutan di barat kampung", p.g.store.state.cerita.kosong ? "Ikuti jalan setapak ke pohon terbesar dan temui Ki Wana" : p.tujuan("Cari monster liar di rumput tinggi")); }, TIRAI); }
+  private async keHutan() { const p = this.p; await p.hutan.tirai(() => { const q = H.PINTU_SELATAN.tiba; p.pindah("hutan"); p.hutan.taruh(H.HX + q.x, q.z, Math.PI); p.lepas(); p.hutan.sebut("Alas Wingit", "Hutan di barat kampung", p.g.store.state.cerita.kosong ? "Ikuti jalan setapak ke pohon terbesar dan temui Ki Wana" : p.tujuan("Cari monster liar di rumput tinggi")); }, TIRAI, "duel"); }
 
   /* ---------- tiap frame ---------- */
   suasana() {

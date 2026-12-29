@@ -1,0 +1,27 @@
+.muat { position: absolute; inset: 0; z-index: 30; overflow: hidden; text-align: center; color: #fff0d0; font-family: var(--huruf); background: #0b1420; opacity: 0; visibility: hidden; transition: opacity .9s ease, visibility 0s .9s; }
+.muat[data-on="true"] { opacity: 1; visibility: visible; transition: none; }
+/* bingkainya selalu menutup layar dengan nisbah gambarnya, jadi letak api tetap pas di ukuran apa pun */
+.adegan { --r: 1.7778; --ax: 51.71%; --ay: 67.2%; --u: max(100vw / 1000, 100vh / 562); position: absolute; left: 50%; top: 50%; width: max(100vw, 100vh * var(--r)); aspect-ratio: var(--r); translate: -50% -50%; transform-origin: var(--ax) var(--ay); background: url("data:image/webp;base64,UklGRpgAAABXRUJQVlA4IIwAAAAQBQCdASogABIAPu1mq0+ppSOiMBgIATAdiWIAVzgLz0ziiMxVs1x8Npwer1K4aseAAP7ujjxA2u9UBl3y1X8eSSOvLqoAAXIHZEu+ziyd86Ydx45dOAy6o+s4EbQ/dVV4OYW8ABhAbkRF+fV1NB54lwlruIAPVBWv2p0eEFEeHLCrHL+lnXjSz9QAAA==") center / cover; animation: dekat 14s ease-out both; }
+.adegan img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.adegan i, .kunang { position: absolute; }
+.pendar { left: var(--ax); top: var(--ay); width: calc(var(--u) * 460); height: calc(var(--u) * 300); translate: -50% -54%; mix-blend-mode: overlay; background: radial-gradient(closest-side, rgba(255,170,80,.75), rgba(255,130,50,.3) 50%, rgba(255,110,40,0)); animation: pendar 2.7s ease-in-out infinite; }
+.percik { left: var(--ax); top: calc(var(--ay) - 2%); width: 3px; height: 3px; background: #ffc863; animation: percik 3s linear infinite; }
+.teduh { position: absolute; inset: 0; background: linear-gradient(rgba(7,12,28,.42), rgba(7,12,28,0) 30%, rgba(6,12,18,0) 73%, rgba(6,12,18,.62) 85%, rgba(6,10,16,.86)); }
+.kunang { width: 3px; height: 3px; background: #e6ff9a; box-shadow: 0 0 9px 3px rgba(190,240,110,.4); animation: hanyut 6s ease-in-out infinite alternate, kelip 2.4s ease-in-out infinite alternate; }
+.muat h1 { position: absolute; left: 0; right: 0; top: 9%; margin: 0; font-weight: 700; font-size: clamp(58px, 9.4vw, 150px); font-size-adjust: .48; line-height: .9; color: #ffe9a6; text-shadow: 4px 4px 0 #a3321c, 8px 8px 0 #1a1018; }
+.kabar { position: absolute; left: 0; right: 0; bottom: calc(7% + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 0 24px; }
+.kabar p, .susun p { margin: 0; font-size: clamp(16px, .6vw + 11px, 22px); line-height: 1.35; text-wrap: balance; animation: ganti .35s ease-out; }
+.bilah { width: min(340px, 66vw); height: 10px; background: #3b2530; box-shadow: 0 0 0 2px #1a1018, 0 0 0 4px #a5742c, 0 0 0 6px #1a1018; overflow: hidden; }
+.bilah i { display: block; height: 100%; background: linear-gradient(#ffe08a 0 40%, #eda345 40%); transform-origin: 0 50%; transition: transform .35s ease-out; }
+
+.susun { position: absolute; inset: 0; z-index: 29; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 0 24px; text-align: center; color: #fff0d0; font-family: var(--huruf); pointer-events: none; animation: ganti .4s ease-out; }
+
+@keyframes ganti { from { opacity: 0; transform: translateY(4px); } }
+@keyframes dekat { from { transform: scale(1.001); } to { transform: scale(1.06); } }
+@keyframes pendar { 0%, 100% { opacity: .55; transform: scale(.96); } 18% { opacity: .8; } 31% { opacity: .62; } 52% { opacity: .95; transform: scale(1.04); } 70% { opacity: .7; } 84% { opacity: .86; } }
+@keyframes percik { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), -110px); } }
+@keyframes hanyut { to { transform: translate(var(--dx), var(--dy)); } }
+@keyframes kelip { from { opacity: .06; } to { opacity: .95; } }
+@media (max-aspect-ratio: 4/5) { .adegan { --r: .4615; --ax: 55.04%; --ay: 71.2%; --u: max(100vw / 520, 100vh / 1127); background-image: url("data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAADwBACdASoQACMAPu1cqE2ppKOiNVgIATAdiWRZIEYWIXCgSfU9ZCeUzaq9hSjFBgAA/u/jcx372VIQbaOuBTthRtqfSFN86myb/7vgsG1LvM2oXxs6iUxeQvluAuTX9YLHyMKmh8vYOc4kJCZkBiE8vEySuHaAAAA="); } .muat h1 { top: 12%; } .teduh { background: linear-gradient(rgba(7,12,28,.4), rgba(7,12,28,0) 30%, rgba(6,12,18,0) 74%, rgba(6,12,18,.84) 86%, rgba(6,10,16,.95)); } }
+@media (max-height: 480px) { .muat h1 { top: 7%; font-size: clamp(40px, 15vh, 60px); text-shadow: 3px 3px 0 #a3321c, 6px 6px 0 #1a1018; } .kabar { gap: 12px; bottom: calc(5% + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .adegan, .percik, .kunang { animation: none; } .percik, .kunang { opacity: 0; } }

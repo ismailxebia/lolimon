@@ -131,7 +131,6 @@
 
 /* judul, akhir */
 .title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: clamp(12px, 2.4vh, 26px); padding: 0 5vw 3vh; background: linear-gradient(90deg, rgba(7,6,12,.9), rgba(7,6,12,.55) 34%, transparent 58%); }
-.title[data-ready="false"] { background: #07060c; }
 .title h1 { font-family: var(--huruf); font-size-adjust: .48; font-weight: 700; font-size: clamp(56px, 9.4vw, 150px); line-height: .86; color: #ffe9a6; text-shadow: 4px 4px 0 #a3321c, 8px 8px 0 var(--ink); }
 .hero { position: absolute; right: 3vw; bottom: 0; transform-origin: 50% 100%; animation: inR .32s cubic-bezier(.2,.9,.2,1); }
 .who { width: min(30em, 40vw); min-height: 7em; animation: fade .25s; text-shadow: 2px 2px 0 var(--ink); }
@@ -152,8 +151,6 @@
 .go:hover { background: #d8571f; }
 .go:active { transform: translateY(2px); }
 .mulai { display: flex; align-items: center; gap: 28px; }
-.load { width: min(320px, 60vw); height: 14px; background: #3b2530; box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px #a5742c; }
-.load i { display: block; height: 100%; background: var(--gold); transition: width .2s; }
 .end { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, rgba(14,8,18,.72) 45%); display: flex; flex-direction: column; align-items: center; gap: .7em; text-align: center; padding: 12vh 5vw 12.5vh; animation: fade .6s; }
 .end h2 { font-family: var(--huruf); font-size-adjust: .48; font-weight: 700; font-size: clamp(48px, 6.4vw, 92px); line-height: .9; color: #ffe9a6; text-shadow: 4px 4px 0 #a3321c, 8px 8px 0 var(--ink); }
 .end h2[data-r="lose"] { color: #cfd8dc; text-shadow: 4px 4px 0 #33405a, 8px 8px 0 var(--ink); }

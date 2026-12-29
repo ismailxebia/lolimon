@@ -38,7 +38,7 @@ export const texBebek = () => huruf(BEBEK, { k: "#4a3a34", w: "#fff8e8", s: "#d8
 export const texKuntul = () => huruf(KUNTUL, { k: "#7f8f9c", w: "#ffffff", s: "#d2dfe8", e: "#1a1420", y: "#e8a83a" });
 /** muka tebing: bidang batu lebar yang menyatu, lapisan tipis miring, dan sedikit retak. Bongkahnya sendiri datang dari bentuk, bukan dari gambar ini. 256 piksel = 8 satuan. */
 export const texCadas = (): Tex => paint(256, 256, (x, y) => {
-  const P = pal("#3f3536", "#5c4b45", "#7a6553", "#968064", "#b09a78", "#cab690", "#e4d3aa"), n = fbm(x / 8, y / 8, 32, 41), b = fbm(x / 64, y / 64, 4, 43), s = vnoise(x / 32, y / 4, 8, 47), g = h2(x, y, 5);
+  const P = pal("#38363a", "#514e50", "#6b6765", "#858079", "#9f998f", "#b9b2a5", "#d3ccbe"), n = fbm(x / 8, y / 8, 32, 41), b = fbm(x / 64, y / 64, 4, 43), s = vnoise(x / 32, y / 4, 8, 47), g = h2(x, y, 5);
   petak(x + (n - 0.5) * 14, y + (b - 0.5) * 26, 256 / 6, 256 / 8, 6, 8, 93, 0.95); const retak = vo[1] < 0.9 + n && fbm(x / 32, y / 32, 8, 49) > 0.47;
   const t = 0.5 + (vo[2] - 0.5) * 0.2 + (b - 0.5) * 0.55 + (n - 0.5) * 0.34 + (s - 0.5) * 0.26 + (g > 0.94 ? 0.12 : g < 0.05 ? -0.14 : 0);
   return { c: pick(P, retak ? 0.06 + n * 0.12 : t), h: retak ? 0 : 0.55 + n * 0.4 + s * 0.25 };
