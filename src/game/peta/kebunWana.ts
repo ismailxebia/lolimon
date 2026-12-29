@@ -70,13 +70,15 @@ export class KupuBanyak {
   /** 0 = tersebar di bunga; 1 = berputar naik mengelilingi `pusat`. */
   kumpul = 0; pusat = new V(); jari = 1.5;
   private o = new THREE.Object3D(); private t = new V();
-  constructor(banyak = 24) {
+  /** `di` = titik dunia yang dikerumuni; bawaannya kebun Ki Wana. */
+  constructor(banyak = 24, private di = { x: W(C.x), z: C.z }) {
+    const C0 = this.di;
     const g = new THREE.PlaneGeometry(9 / 40, 7 / 40), warna = [["#e8a02a", "#ffe07a"], ["#c84c7a", "#ffc0d8"], ["#c8b48a", "#fff6e0"], ["#2a6a9a", "#8ad8ff"]], per = Math.ceil(banyak / 4); this.o.rotation.order = "YXZ";
     warna.forEach(([b, w], i) => { const im = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ map: huruf(KUPU, { b, w, k: "#2a1812" }), alphaTest: 0.5, side: THREE.DoubleSide, emissive: w, emissiveIntensity: 0.12 }), per); im.frustumCulled = false; im.layers.set(1); this.grup.add(im); this.im.push(im);
-      for (let k = 0; k < per; k++) { const n = i + k * 4, a = n * 2.399, r = 1.7 + (n / banyak) * 3.9, x = W(C.x + Math.cos(a) * r * 1.1), z = C.z + Math.sin(a) * r, c = new V(x, tinggi(x, z) + 0.65 + (n % 5) * 0.16, z); this.q.push({ c, p: c.clone(), s: n * 7.3, r: 0.72 + ((n * 0.618) % 1) * 0.6, w: i, n: k }); } });
+      for (let k = 0; k < per; k++) { const n = i + k * 4, a = n * 2.399, r = 1.7 + (n / banyak) * 3.9, x = C0.x + Math.cos(a) * r * 1.1, z = C0.z + Math.sin(a) * r, c = new V(x, tinggi(x, z) + 0.65 + (n % 5) * 0.16, z); this.q.push({ c, p: c.clone(), s: n * 7.3, r: 0.72 + ((n * 0.618) % 1) * 0.6, w: i, n: k }); } });
   }
   update(dt: number, T: number, f: THREE.Vector3) {
-    const dekat = Math.hypot(f.x - W(C.x), f.z - C.z) < 17; this.grup.visible = dekat; if (!dekat) return; const K = this.kumpul, o = this.o;
+    const dekat = Math.hypot(f.x - this.di.x, f.z - this.di.z) < 17; this.grup.visible = dekat; if (!dekat) return; const K = this.kumpul, o = this.o;
     for (const b of this.q) {
       const t = T * 0.5 + b.s; this.t.set(b.c.x + Math.sin(t * 1.3) * 0.9 + Math.sin(t * 3.7) * 0.2, b.c.y + Math.sin(t * 2.1) * 0.25 + Math.abs(Math.sin(t * 9)) * 0.06, b.c.z + Math.cos(t) * 0.6);
       if (K > 0) { const a = T * (1.15 + b.r * 0.35) + b.s, h = (b.s * 0.0847 + T * 0.13) % 1, r = this.jari * b.r * (0.75 + 0.35 * Math.sin(h * Math.PI)); this.t.lerp(new V(this.pusat.x + Math.cos(a) * r, this.pusat.y - 1.0 + h * 2.4, this.pusat.z + Math.sin(a) * r), K); }

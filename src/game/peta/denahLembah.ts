@@ -1,8 +1,8 @@
 /**
- * DENAH Lembah Banyu Undak: tebing di selatan hutan, jembatan gantung di atas jurang berair terjun, lalu jalan menurun melewati sawah berundak
+ * DENAH Lembah Banyu Undak: tebing di selatan hutan, jembatan gantung di atas jurang bersungai, lalu jalan menurun melewati sawah berundak
  * sampai dasar lembah. Koordinat di sini setempat (tengah = 0,0); di dunia letaknya jauh di barat gelanggang (HX).
- *   dataran utara y = 6 | punggung selatan y = 4,96 | sawah turun tiap 0,62 | dasar lembah y = 0 | sungai y = -0,5
- * Bentuk yang terlihat dan yang bisa diinjak dibaca dari sini, sama seperti tempat lain.
+ *   dataran utara y = 6 | punggung selatan y = 4,96 | sawah turun tiap 0,71 | dasar lembah y = 0 | sungai y = -0,5
+ * Bentuk yang terlihat dan yang bisa diinjak dibaca dari sini, sama seperti tempat lain. Muka tebingnya sendiri digambar di `tebingLembah.ts`.
  */
 import { dalam, jarakGaris, type Alas, type P2, type Tempat } from "./denah";
 
@@ -11,11 +11,11 @@ export const X0 = -22, X1 = 22, Z0 = -22, Z1 = 22;
 export const WILAYAH: Tempat = { x0: HX + X0, x1: HX + X1, z0: Z0, z1: Z1, kiri: HX - 18.5, kanan: HX + 17.5, belakang: -19.4, depan: 18.6 };
 /** jalan pulang ke hutan di ujung utara; TIBA = tempat berdiri saat baru masuk. */
 export const PINTU = { x: 0.4, z: -18.4 }, TIBA = { x: 0.3, z: -16.4 };
-export const UTARA = 6, UNDAK = 0.62, SELATAN = UNDAK * 8;
+export const UTARA = 6, SELATAN = 4.96, UNDAK = SELATAN / 7;
 /** jembatan gantung searah z, dari bibir utara ke bibir selatan. */
 export const JEMBATAN = { x: 0, w: 1.7, z0: -10.9, z1: -2.5, lentur: 0.62 };
-/** air terjun jatuh dari tebing utara di timur jembatan. */
-export const TERJUN = { x: 6.9, z: -10.7 };
+/** taman bunga di dataran utara, timur jembatan; di bibir tebingnya bunga menjuntai ke jurang. */
+export const TAMAN = { x: 8.2, z: -15.2, a: 5.6, b: 4.0 }, JUNTAI = { x: 7.2, z: -11.7 };
 export const SAUNG = { x: -5.6, z: 15.2 };
 
 const halus = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -35,20 +35,30 @@ export const diJembatan = (x: number, z: number) => z > JEMBATAN.z0 && z < JEMBA
 
 /* ---------- air ---------- */
 const KALI: P2[] = [[-46, -6.2], [-26, -6.8], [-16, -6.3], [-8, -6.9], [0, -6.5], [6, -6.6], [10.2, -4.2], [12.6, 0.6], [12.4, 6], [10.4, 11], [9.4, 16], [10.6, 23], [10, 46]];
-/** sungai kecil di dataran utara yang menuju bibir air terjun. */
-export const HULU: P2[] = [[TERJUN.x, -9.6], [7.0, -13.4], [9.2, -17.2], [9.0, -22], [11, -46]];
-export function tepiAir(x: number, z: number) { return Math.min(jarakGaris(KALI, x, z) - 2.0, Math.hypot(x - TERJUN.x, z + 9.0) - 2.0) + 0.16 * Math.sin(x * 1.3 + z * 1.9) + 0.09 * Math.sin(z * 3.1 - x * 1.7); }
+export function tepiAir(x: number, z: number) { return jarakGaris(KALI, x, z) - 2.0 + 0.16 * Math.sin(x * 1.3 + z * 1.9) + 0.09 * Math.sin(z * 3.1 - x * 1.7); }
 
 /** dasar sungai saja, untuk peta kedalaman air. */
 export const dasarAir = (x: number, z: number) => 0.4 - 1.9 * (1 - halus(-1.2, 0.55, tepiAir(x, z)));
 
 /* ---------- tebing ---------- */
-const BIBIR_U: P2[] = [[-60, -11.2], [-22, -10.6], [-14, -10.0], [-8, -11.2], [-4.4, -10.4], [-1.7, -10.9], [1.7, -10.9], [4.2, -10.4], [6.9, -10.9], [10, -11.0], [13.4, -9.2], [16.2, -5.8], [19.4, -3.4], [26, -1.4], [60, 2]];
+/** garis patah jadi lengkung halus lewat semua titiknya; bagian tempat jembatan bertumpu tetap lurus. */
+function lengkung(p: P2[], n = 5): P2[] {
+  const o: P2[] = [];
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)]; o.push(b);
+    if (Math.abs(b[0]) > 30 || Math.abs(c[0]) > 30 || (Math.abs(b[0]) < 2 && Math.abs(c[0]) < 2)) continue;
+    for (let k = 1; k < n; k++) { const t = k / n, f = (q: 0 | 1) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t); o.push([f(0), f(1)]); }
+  }
+  o.push(p[p.length - 1]); return o;
+}
+const BIBIR_U: P2[] = lengkung([[-60, -11.2], [-27, -10.8], [-21.4, -9.7], [-17.8, -11.0], [-14.2, -9.8], [-10.8, -11.5], [-7.4, -11.7], [-4.7, -10.3], [-1.7, -10.9], [1.7, -10.9], [4.1, -10.2], [6.4, -11.6], [8.8, -11.8], [11.0, -10.4], [13.5, -9.3], [15.8, -6.2], [19.4, -3.6], [26, -1.4], [60, 2]]);
 const TANAH_U: P2[] = [...BIBIR_U, [60, -90], [-60, -90]];
-const BIBIR_S: P2[] = [[-60, -2.0], [-24, -2.4], [-15, -3.1], [-9, -2.2], [-4.6, -2.9], [-1.7, -2.5], [1.7, -2.5], [2.9, -1.4], [4.6, 0.8], [6.4, 3.4], [7.2, 6.6], [6.6, 9.8], [5.6, 13], [5.2, 17], [4, 21], [2, 60]];
+const BIBIR_S: P2[] = lengkung([[-60, -2.0], [-24, -2.4], [-15, -3.1], [-9, -2.2], [-4.6, -2.9], [-1.7, -2.5], [1.7, -2.5], [3.1, -1.2], [4.4, 1.0], [6.5, 3.2], [7.0, 6.4], [6.4, 9.8], [5.6, 13], [5.2, 17], [4, 21], [2, 60]]);
 const TANAH_S: P2[] = [...BIBIR_S, [-60, 60]];
-/** tinggi lereng selatan sebelum diundak. */
-const lereng = (x: number, z: number) => 5.2 - 0.325 * (z + 1.7) - 0.035 * x - 0.055 * Math.max(0, x - 2) ** 1.5 + 0.24 * Math.sin(x * 0.46 + 0.8) * Math.cos(z * 0.27) + 0.1 * Math.sin(x * 1.05 - z * 0.62);
+/** tinggi lereng selatan sebelum diundak. Jauh dari jalan garis tingginya berkelok lebar mengikuti lekuk bukit, dekat jalan mendekati tinggi jalannya. */
+function lereng(x: number, z: number) {
+  return 5.2 - 0.325 * (z + 1.7) - 0.035 * x - 0.055 * Math.max(0, x - 2) ** 1.5 + (0.52 * Math.sin(x * 0.34 + 1.5) + 0.2 * Math.sin(x * 0.62 - z * 0.34)) * (0.3 + 0.7 * halus(1, 6, diTurunan(x, z).d));
+}
 const RATA = { x: 0, z: -1.5, r: 2.5 };
 
 /* ---------- jalan ---------- */
@@ -65,45 +75,46 @@ export function diTurunan(x: number, z: number) {
 }
 
 /* ---------- sawah ---------- */
-export interface Petak { /** tingkat, 0 = dasar lembah. */ k: number; /** 0 di bibir bawah .. 1 di kaki undakan atasnya. */ f: number; tinggi: number }
+export interface Petak { /** tingkat, 0 = dasar lembah. */ k: number; /** 0 di kaki dinding undakannya, 1 di kaki undakan di atasnya. */ f: number; tinggi: number }
+/** bagian undakan yang jadi dinding berumput; sesudahnya pematang, lalu petak sawah. */
+const DINDING = 0.2;
 /** undakan di titik ini, tanpa jalan. */
-export function petak(x: number, z: number): Petak { const h = Math.min(SELATAN + UNDAK * 0.5, lereng(x, z)) / UNDAK, k = Math.max(0, Math.floor(h)); return { k, f: k ? h - k : 1, tinggi: k * UNDAK }; }
+export function petak(x: number, z: number): Petak { const h = Math.max(0, Math.min(SELATAN + UNDAK * 0.5, lereng(x, z)) / UNDAK), k = Math.floor(h), f = h - k; return { k, f: k ? f : 1, tinggi: k ? (k - 1 + halus(0, DINDING, f)) * UNDAK : 0 }; }
 /** pematang melintang membagi tiap undakan jadi beberapa petak: jarak ke pematang terdekat dan nomor petaknya. */
-function bagi(x: number, z: number, k: number) { const L = 5.4 + (k % 3) * 0.8, u = (x + z * 0.22 + k * 2.3) / L, n = Math.floor(u), f = u - n; return { n, d: Math.min(f, 1 - f) * L }; }
+function bagi(x: number, z: number, k: number) { const L = 7.2 + (k % 3) * 1.1, u = (x + 0.7 * Math.sin(z * 0.6 + k * 1.3) + z * 0.18 + k * 3.1) / L, n = Math.floor(u), f = u - n; return { n, d: Math.min(f, 1 - f) * L }; }
 export type Padi = "semai" | "hijau" | "kuning";
-const acak = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+/** isi petak berurutan menyerong bukit, jadi petak yang bersebelahan serasi dan tidak belang. */
+const URUT: Padi[] = ["hijau", "semai", "hijau", "kuning", "hijau", "semai", "kuning"];
 /** sawah di titik ini: isinya dan jarak ke pematang; kosong kalau bukan sawah. */
 export function sawah(x: number, z: number): { jenis: Padi; tepi: number; muka: number } | undefined {
   if (x < -34 || z < -1.4 || z > 17 || !dalam(TANAH_S, x, z)) return;
   const p = petak(x, z); if (p.k < 1 || p.k > 7) return;
-  const b = bagi(x, z, p.k), tepi = Math.min((p.f - 0.13) * 1.75, (0.985 - p.f) * 1.75, b.d - 0.17, jarakGaris(BIBIR_S, x, z) - 1.15, diTurunan(x, z).d - LEBAR - 0.5, Math.hypot(x - RATA.x, z - RATA.z) - RATA.r - 0.7);
-  if (tepi < -0.05) return; const a = acak(p.k * 1.7, b.n); return { jenis: a < 0.4 ? "semai" : a < 0.74 ? "hijau" : "kuning", tepi, muka: p.tinggi - 0.05 };
+  const b = bagi(x, z, p.k), tepi = Math.min((p.f - DINDING - 0.09) * 2.4, (0.975 - p.f) * 2.4, b.d - 0.2, jarakGaris(BIBIR_S, x, z) - 1.3, diTurunan(x, z).d - LEBAR - 0.62, Math.hypot(x - RATA.x, z - RATA.z) - RATA.r - 1.1);
+  if (tepi < -0.05) return; return { jenis: URUT[(((b.n + p.k * 2) % 7) + 7) % 7], tepi, muka: p.k * UNDAK - 0.05 };
 }
 
 /* ---------- tinggi ---------- */
-/** profil dinding jurang: 1 di bibir, 0 di kakinya, berbongkah seperti batu lapis. */
-function cadas(d: number, x: number, z: number, lebar: number) {
-  const n = 0.5 + 0.5 * Math.sin(x * 1.9 + z * 1.3) * Math.cos(z * 2.3 - x * 0.7), t = Math.max(0, Math.min(1, d / lebar + (n - 0.5) * 0.2)), b = Math.floor(t * 4 + n * 0.6) / 4;
-  return 1 - Math.max(0, Math.min(1, t * 0.45 + b * 0.55 + (t > 0.98 ? 1 : 0)));
-}
+/** tinggi punggung bukit di bibir jurang selatan: lereng polos tanpa undakan. */
+export function punggung(x: number, z: number) { const h = Math.max(0, Math.min(SELATAN, lereng(x, z) - 0.35)); return h + (SELATAN - h) * (1 - halus(RATA.r, RATA.r + 1.2, Math.hypot(x - RATA.x, z - RATA.z))); }
 /** tanah yang digambar (tanpa jembatan). */
 export function dasar(x: number, z: number) {
   const a = tepiAir(x, z), kaki = 0.16 * Math.sin(x * 0.7 + 1) * Math.cos(z * 0.55) + 0.1, bawah = kaki * halus(0.3, 1.6, a) - 1.55 * (1 - halus(-1.2, 0.55, a));
-  // dataran utara dan tebingnya
+  // dataran utara; di luar bibirnya tanah langsung turun di balik muka tebing
   const jU = jarakGaris(BIBIR_U, x, z);
-  if (dalam(TANAH_U, x, z)) { const h = jarakGaris(HULU, x, z); return UTARA + 0.1 * halus(1, 3, jU) * Math.sin(x * 0.6) * Math.cos(z * 0.5) + 2.4 * halus(-19.5, -27, z + 0.12 * x) * halus(1.4, 4, h) - 0.75 * (1 - halus(0.75, 1.5, h)); }
-  if (jU < 1.5 && z < -1) { const atas = UTARA - 0.75 * (1 - halus(0.75, 1.5, jarakGaris(HULU, x, z))), w = 0.22 + 1.28 * halus(1.2, 2.3, Math.abs(x - TERJUN.x)); return Math.max(bawah, bawah + (atas - bawah) * cadas(jU, x, z, w)); }
+  if (dalam(TANAH_U, x, z)) { const t = TAMAN; return UTARA + 0.1 * halus(1, 3, jU) * Math.sin(x * 0.6) * Math.cos(z * 0.5) + 0.42 * halus(0.8, 2.4, jU) * Math.exp(-(((x - t.x - 1) / 3.8) ** 2) - ((z - t.z) / 2.6) ** 2) + 2.4 * halus(-19.5, -27, z + 0.12 * x); }
+  if (jU < 0.6 && z < 3) return Math.max(bawah, bawah + (UTARA - bawah) * (1 - halus(0.02, 0.5, jU)));
   // lereng selatan
   const jS = jarakGaris(BIBIR_S, x, z), T = diTurunan(x, z);
   if (dalam(TANAH_S, x, z)) {
-    const p = petak(x, z); let h = p.tinggi, s: ReturnType<typeof sawah>;
-    if (p.k) { s = sawah(x, z); h += s ? 0.05 - 0.24 * halus(0, 0.24, s.tepi) : 0.05 * halus(0.4, 0.1, p.f); } else h = bawah * halus(-0.6, 0.2, 0);
-    const rata = 1 - halus(RATA.r, RATA.r + 0.5, Math.hypot(x - RATA.x, z - RATA.z)); h += (SELATAN - h) * rata;
+    const p = petak(x, z); let h = p.tinggi;
+    if (p.k) { const s = sawah(x, z); h += s ? 0.07 - 0.26 * halus(0, 0.26, s.tepi) : 0.07 * halus(0.1, DINDING, p.f) * (1 - halus(DINDING + 0.08, DINDING + 0.2, p.f)); } else h = bawah * 0.84;
+    const rata = 1 - halus(RATA.r, RATA.r + 1.1, Math.hypot(x - RATA.x, z - RATA.z)); h += (SELATAN - h) * rata;
     if (!p.k && !rata) h = Math.min(h, 0.2) + (bawah < 0 ? bawah : 0);
-    const j = 1 - halus(LEBAR + 0.12, LEBAR + 0.5, T.d); return h + (T.y - h) * j;
+    const pg = punggung(x, z); if (pg > 0.05) h += (pg - h) * halus(1.3, 0.5, jS);
+    const j = 1 - halus(LEBAR + 0.12, LEBAR + 0.72, T.d); return h + (T.y - h) * j;
   }
   // sisi yang menghadap sungai: makin ke hilir makin landai karena lerengnya sendiri sudah rendah
-  if (jS < 1.7) { const atas = Math.max(0, Math.max(petak(x, z).tinggi, SELATAN * (1 - halus(RATA.r, RATA.r + 0.8, Math.hypot(x - RATA.x, z - RATA.z))))); if (atas > 0) return Math.max(bawah, bawah + (atas - bawah) * cadas(jS, x, z, 0.7 + atas * 0.2)); }
+  if (jS < 1.7) { const atas = punggung(x, z); if (atas > 0.05) return Math.max(bawah, bawah + (atas - bawah) * (1 - halus(0.02, 0.5 + 1.1 * halus(1.3, 0.4, atas), jS))); }
   return bawah;
 }
 /** pijakan. */
@@ -111,7 +122,7 @@ export const tinggi = (x: number, z: number) => (diJembatan(x, z) ? lantai(letak
 
 /** yang tidak boleh dilewati walaupun tanahnya rata: sawah, pematang, dan bibir tebing. */
 export function tertutup(x: number, z: number) {
-  if (diJembatan(x, z)) return false; if (z < -8 && dasar(x, z) > 3) return jarakGaris(HULU, x, z) < 1.6 || (jarakGaris(BIBIR_U, x, z) < 0.55 && Math.abs(x) > 0.85);
+  if (diJembatan(x, z)) return false; if (z < -8 && dasar(x, z) > 3) return jarakGaris(BIBIR_U, x, z) < 0.55 && Math.abs(x) > 0.85;
   if (Math.hypot(x - RATA.x, z - RATA.z) < RATA.r) return jarakGaris(BIBIR_S, x, z) < 0.45 && Math.abs(x) > 0.85;
   return dasar(x, z) > 0.24 && diTurunan(x, z).d > LEBAR + 0.02;
 }
@@ -125,5 +136,7 @@ export function pasir(x: number, z: number) {
 export const rimbun = () => 0;
 export const gelapDepan = (x: number, z: number) => 1 - 0.24 * halus(17, 27, (x + z) * 0.7071);
 export function alas(x: number, z: number): Alas { return diJembatan(x, z) ? "kayu" : pasir(x, z) > 0.5 ? "tanah" : "rumput"; }
+/** 1 di tengah taman bunga, 0 di luarnya; tepinya bergelombang. */
+export const taman = (x: number, z: number) => 1 - halus(0.7, 1.08, Math.hypot((x - TAMAN.x) / TAMAN.a, (z - TAMAN.z) / TAMAN.b) + 0.1 * Math.sin(x * 1.1 + z * 0.8));
 export const bibirU = BIBIR_U, bibirS = BIBIR_S;
 export const diUtara = (x: number, z: number) => dalam(TANAH_U, x, z), diSelatan = (x: number, z: number) => dalam(TANAH_S, x, z);
