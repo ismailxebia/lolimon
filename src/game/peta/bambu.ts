@@ -110,10 +110,10 @@ export class DesaBambu {
   private async periksa() {
     const p = this.p, { g } = p, S = g.store, id = ++p.adegan, titik = new V(B.HX + B.GOA.batu.x, B.GOA.y + 0.9, B.GOA.batu.z); p.berhenti(); p.kunci = true; this.batu.pos.copy(titik).y -= 0.4;
     p.arahan = { f: () => p.pemain.pos.clone().lerp(this.isi.goa.pandang, 0.55).add(new V(0, 0.5, 0)), h: 12.4, ikut: true, cepat: 1.7 }; void p.hadapkan(p.pemain, titik); g.sound.play("batu", 0.35);
-    for (const teks of ["Taringnya menggigit batu ini, seperti sengaja disuruh menutup. Di ikat kepalanya ada enam teratai. Yang ketujuh dipahat di sini.", "Tidak bergeser sedikit pun. Tapi dari celahnya ada angin keluar. Ruang di baliknya pasti dalam."]) {
+    for (const teks of p.misi.goa() ?? ["Taringnya menggigit batu ini, seperti sengaja disuruh menutup. Di ikat kepalanya ada enam teratai. Yang ketujuh dipahat di sini.", "Tidak bergeser sedikit pun. Tapi dari celahnya ada angin keluar. Ruang di baliknya pasti dalam."]) {
       p.pembicara = this.batu; S.set({ balon: { id: Date.now() + Math.random(), nama: "Batu penutup goa", teks }, ajak: null, ajakan: null }); await new Promise<void>((ok) => p.tungguJawab(() => ok())); if (id !== p.adegan) return;
     }
-    p.lepas();
+    if (p.misi.ada("surut")) p.misi.catat("goa"); p.lepas();
   }
   /** makin dekat ke mulut goa makin hening: cahaya di dalamnya bernapas, debu terang turun, dan angin tipis keluar dari celah batu. */
   private goa(dt: number) {
@@ -121,7 +121,7 @@ export class DesaBambu {
     // goanya jauh di luar layar: bayangannya tidak perlu dihitung
     { const k = p.lod.tampak([G.pandang], 11); for (const m of G.bayang) m.castShadow = k; }
     if (p.bebas) {
-      const n = this.diGoa && !p.terdekat() ? "Periksa batu" : null; if (S.state.ajakan !== n) S.set({ ajakan: n });
+      const n = this.diGoa && !p.terdekat() ? "Periksa batu" : p.misi.ajakan(); if (S.state.ajakan !== n) S.set({ ajakan: n });
       if (!this.temu && jauh < 5.2) { this.temu = true; p.g.sound.play("charge", 0.3); p.hutan.sebut("Goa Teratai", "Tersembunyi di balik rumpun bambu", S.state.tugas ?? ""); }
     } else if (S.state.ajakan) S.set({ ajakan: null });
     G.u.uNyala.value = (0.72 + 0.28 * THREE.MathUtils.smoothstep(9 - jauh, 0, 5)) * (0.9 + 0.1 * Math.sin(T * 0.9));

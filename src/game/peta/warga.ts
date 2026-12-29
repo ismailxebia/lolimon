@@ -106,14 +106,15 @@ export const SESUDAH_BATU: Record<string, string[]> = {
 
 /** BATU TIRTA, Batu Sapta pertama, di sendang Candi Wening. */
 export const BATU_TIRTA = {
-  buka: "Pelan-pelan. Aku baru sampai di baris terakhir, dan yang ini bukan hitungan tari.",
-  tanya: "Apa di situ ada kata Batu Sapta, Nyi? Aku mencari tujuh.",
-  jawab: "Ada satu. Berdirilah di sampingku. Hurufnya cuma menyala kalau dibaca keras-keras.",
+  buka: "Dari bunyinya saja aku tahu. Kendinya penuh.",
+  tanya: "Tiga air, Nyi. Dari hulu, dari sawah Kang Wiji, dan dari desa di bawah.",
+  jawab: "Berarti baris terakhirnya boleh dibaca. Berdirilah di sampingku. Hurufnya cuma menyala kalau dibaca keras-keras.",
   baris: "\u201cNaga menelan cahaya. Pada hitungan ketiga, airnya mengembalikan yang dititipkan.\u201d",
+  tuang: ["Yang baru lahir.", "Yang bekerja.", "Yang pulang."],
   hitung: ["Satu.", "Dua.", "Tiga."],
   dalam: "Itu dia, di dasar sendang. Tapi dalam sekali.",
   lirik: "Sepertinya ada yang lebih berani daripada kita berdua.",
   tunggu: "Sabar. Naga selalu mengembalikan titipannya.",
-  tutup: ["Batu Tirta. Ia menyimpan mata air pertama lereng ini.", "Satu sudah pulang, enam masih menunggu. Baris berikutnya aus, jadi beri aku waktu."],
+  tutup: ["Batu Tirta. Ia menyimpan mata air pertama lereng ini.", "Satu sudah pulang, enam masih menunggu. Kabari Kang Wiji, airnya ikut berjasa."],
   pamit: "Terima kasih, Nyi. Satu dari tujuh.",
 };

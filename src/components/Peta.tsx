@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Game } from "@/game/game";
 import { SUDUT, type UiState } from "@/game/data";
 import { SAPTA, type BatuSapta } from "@/game/peta/sapta";
+import { bawaKendi, isiKendi, TIGA } from "@/game/peta/tahapAir";
 import Balon from "./Balon";
 import { useSentuh } from "./Kendali";
 import PilihKartu from "./PilihKartu";
@@ -18,7 +19,7 @@ export default function Peta({ s, game }: { s: UiState; game: Game }) {
       {s.balon && <Balon key={s.balon.id} b={s.balon} game={game} />}
       {s.tempat && !s.balon && (!s.bars || s.prolog || s.lewati) && <div className={css.tempat}><h2>{s.tempat.nama}</h2><p>{s.tempat.sub}</p></div>}
       {s.tugas && sentuh && <TugasHp key={s.tugas} s={s} teks={s.tugas} on={bebas && !s.papan && !s.trio} />}
-      {s.tugas && !sentuh && <p className={css.tugas} data-on={bebas} key={s.tugas}><i /><span>{s.tugas}{s.cerita.awal && <Sapta batu={s.cerita.batu} />}</span></p>}
+      {s.tugas && !sentuh && <p className={css.tugas} data-on={bebas} key={s.tugas}><i /><span>{s.tugas}{bawaKendi(s.cerita) ? <KendiAir n={isiKendi(s.cerita).length} /> : s.cerita.awal && <Sapta batu={s.cerita.batu} />}</span></p>}
       {s.ajak && bebas && !sentuh && <button className={css.ajak} key={s.ajak} onClick={() => game.peta.sapa()}><kbd />{s.ajak === "Ki Arga" && !s.cerita.kosong ? "Tantang Ki Arga" : `Bicara dengan ${s.ajak}`}</button>}
       {!s.bars && <Kamera s={s} game={game} />}
       {s.lod && <PapanLod a={s.lod} />}
@@ -37,13 +38,14 @@ function TugasHp({ s, teks, on }: { s: UiState; teks: string; on: boolean }) {
   const [kecil, setKecil] = useState(bacaKecil), [kilas, setKilas] = useState(kecil), buka = !kecil || kilas;
   useEffect(() => { if (!on || !kilas) return; const t = setTimeout(() => setKilas(false), 5000); return () => clearTimeout(t); }, [on, kilas]);
   const ganti = () => { kecilKini = buka; setKecil(buka); setKilas(false); try { localStorage.setItem(KECIL, buka ? "1" : "0"); } catch { /* tanpa penyimpanan: cukup diingat selama game terbuka */ } };
+  const air = bawaKendi(s.cerita) ? isiKendi(s.cerita).length : null;
   return (
-    <button type="button" className={`${css.tugas} ${css.tugasHp}`} data-on={on} data-buka={buka} data-tim={!s.cerita.kosong} aria-expanded={buka} aria-label={buka ? `Tugas: ${teks}. ${s.cerita.awal ? `Batu Sapta ${s.cerita.batu.length} dari ${SAPTA.length}. ` : ""}Ciutkan` : "Buka tugas"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }} onClick={(e) => { e.currentTarget.blur(); ganti(); }}>
+    <button type="button" className={`${css.tugas} ${css.tugasHp}`} data-on={on} data-buka={buka} data-tim={!s.cerita.kosong} aria-expanded={buka} aria-label={buka ? `Tugas: ${teks}. ${air !== null ? `Kendi terisi ${air} dari 3. ` : s.cerita.awal ? `Batu Sapta ${s.cerita.batu.length} dari ${SAPTA.length}. ` : ""}Ciutkan` : "Buka tugas"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }} onClick={(e) => { e.currentTarget.blur(); ganti(); }}>
       <i aria-hidden="true" />
       {buka && <span>{teks}</span>}
-      {s.cerita.awal && <b>{s.cerita.batu.length}/{SAPTA.length}</b>}
+      {s.cerita.awal && <b>{air ?? s.cerita.batu.length}/{air === null ? SAPTA.length : TIGA.length}</b>}
       <em aria-hidden="true" />
-      {buka && s.cerita.awal && <small aria-hidden="true">{SAPTA.map((b) => <s key={b.id} style={{ background: s.cerita.batu.includes(b.id) ? b.warna : undefined }} />)}</small>}
+      {buka && s.cerita.awal && <small aria-hidden="true">{air === null ? SAPTA.map((b) => <s key={b.id} style={{ background: s.cerita.batu.includes(b.id) ? b.warna : undefined }} />) : TIGA.map((a, i) => <s key={a} style={{ background: i < air ? AIR : undefined }} />)}</small>}
     </button>
   );
 }
@@ -51,6 +53,12 @@ function TugasHp({ s, teks, on }: { s: UiState; teks: string; on: boolean }) {
 /** tujuh batu yang dicari: yang sudah didapat menyala dengan warnanya. */
 function Sapta({ batu }: { batu: string[] }) {
   return <small className={css.sapta} role="img" aria-label={`Batu Sapta ${batu.length} dari ${SAPTA.length}`}>{SAPTA.map((b) => <Ikon key={b.id} b={b} ada={batu.includes(b.id)} />)}<span>{batu.length}/{SAPTA.length}</span></small>;
+}
+
+/** tiga air di kendi; memakai potongan tetes yang sama dengan Batu Tirta. */
+const TETES = SAPTA.find((b) => b.id === "tirta")!, AIR = "#7fc6ea";
+function KendiAir({ n }: { n: number }) {
+  return <small className={css.sapta} role="img" aria-label={`Kendi terisi ${n} dari ${TIGA.length}`}>{TIGA.map((a, i) => <Ikon key={a} b={{ ...TETES, warna: AIR }} ada={i < n} />)}<span>{n}/{TIGA.length}</span></small>;
 }
 
 /** ikon piksel satu batu; yang belum ditemukan hanya bayangannya. */

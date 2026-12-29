@@ -8,6 +8,8 @@ import { Halangan, L2, tepiAir, tinggi } from "./denah";
 import * as C from "./denahCandi";
 import * as H from "./denahHutan";
 import { batuPertama } from "./batuWening";
+import { mintaAir } from "./kendiNaga";
+import { kendiPenuh, sudah } from "./tahapAir";
 import { PERCIK } from "./pancuran";
 import { PENGHUNI } from "./penghuniCandi";
 import type { Orang, Peta } from "./peta";
@@ -105,7 +107,7 @@ export class Candi {
   }
   update(dt: number) {
     const p = this.p, { g, fx: F } = p, a = p.pemain.pos, f = p.kam.f, x = a.x - C.HX, S = g.store, T = this.T;
-    { const c = S.state.cerita, o = this.orang[0]; if (p.bebas && c.awal && !c.batu.length && o.a.visible && Math.hypot(a.x - o.a.pos.x, a.z - o.a.pos.z) < 3.6) void batuPertama(p); }
+    { const c = S.state.cerita, o = this.orang[0]; if (p.bebas && c.awal && !c.batu.length && o.a.visible && Math.hypot(a.x - o.a.pos.x, a.z - o.a.pos.z) < 3.6) { if (!sudah(c, "kendi")) void mintaAir(p); else if (kendiPenuh(c)) void batuPertama(p); } }
     if (p.bebas) { if (x < C.TANGGA_BARAT.x && Math.abs(a.z - 4) < 1.7) void this.keHutan(); else if (this.terbuka && a.z > C.GERBANG.z && Math.abs(x) < 1.8) void this.keKampung(); const n = p.bebas ? this.ajakan() : null; if (S.state.ajakan !== n) S.set({ ajakan: n }); } else if (S.state.ajakan) S.set({ ajakan: null });
     T.api += dt; while (T.api > 0.05) { T.api -= 0.05; for (const o of this.isi.dian) if (o.distanceTo(f) < 16) { F.emit({ n: 1, pos: o, spread: [0.06, 0.02, 0.06], dir: v(0.1, 1, 0), cone: 0.12, speed: [0.6, 1.2], drag: 0.9, life: [0.28, 0.55], size: [0.28, 0.06], colors: ["#fff0a8", "#ffae2e", "#ff5a18", "#7a1a18"], gain: 1.25, kind: "flame" }); if (Math.random() < 0.03) F.emit({ n: 1, pos: o, dir: v(0.2, 1, 0), cone: 0.3, speed: [0.5, 1.1], drag: 0.3, life: [1, 2], size: [0.04, 0.02], colors: ["#ffd070", "#ff6a20"], gain: 2.4 }); } }
     // bunga kamboja lepas satu-satu dari ujung cabangnya

@@ -1,6 +1,6 @@
 /**
- * BATU SAPTA PERTAMA di Candi Wening. Berjalan sendiri saat pemain (yang sudah punya monster) mendekati Nyi Kenanga.
- *  1. Nyi Kenanga membaca baris terakhir; hurufnya lepas jadi seberkas cahaya.
+ * BATU SAPTA PERTAMA di Candi Wening. Berjalan sendiri saat pemain mendekati Nyi Kenanga dengan kendi berisi tiga air (lihat misiAir.ts).
+ *  1. Nyi Kenanga membaca baris terakhir; tiga air naik dari kendi dan menyatu dengan cahaya hurufnya.
  *  2. cahayanya masuk ke mulut naga, turun lewat tiga palung (satu, dua, tiga), dan menyalakan dasar sendang.
  *  3. airnya terlalu dalam, jadi monster pemain yang terjun, lalu muncul lagi membawa Batu Tirta.
  * Bisa dilewati kapan saja; batunya tetap didapat.
@@ -32,12 +32,12 @@ export function batuPertama(P: Peta) {
 function selesai(P: Peta, lompat: boolean) {
   const { g, pemain: p, pet, candi: Z } = P, S = g.store, o = Z.orang[0], c = S.state.cerita; if (lompat) P.adegan++;
   if (!c.batu.includes(TIRTA.id)) S.set({ cerita: { ...c, batu: [...c.batu, TIRTA.id] } });
-  g.rumble(0); p.speed = 1; p.play("idle"); P.penutup = undefined; P.selesaiBicara(); g.sound.peta(true);
+  g.rumble(0); p.speed = 1; p.play("idle"); P.penutup = undefined; P.selesaiBicara(); P.misi.pulih(); g.sound.peta(true);
   if (lompat) { g.flash("#fff2d8", 0.8, 0.6); p.pos.copy(tanah(...TAMU)); p.lantai = p.pos.y; const t = tanah(...TEPI); pet.pasang(t.x, t.z, p.pos); Z.pulih(); Z.tampil(true); P.lompatKamera(); }
   else { const n = Z.nyala, s = Z.sorotan; void g.tween(2, (k) => { if (!P.penutup) { Z.nyala = n * (1 - k); Z.sorotan = s * (1 - lembut(k)); } });
     // Nyi Kenanga kembali ke prasastinya sendiri; pemain sudah bebas bergerak
     const sah = () => P.diCandi && o.sibuk; void berjalan(P, o, [W(o.d.x), o.d.z], 1.5, "jelajah", sah).then(() => P.hadapkan(o.a, o.a.pos.clone().add(v(Math.sin(o.d.hadap), 0, Math.cos(o.d.hadap))), 0.4)).then(() => { if (sah()) { o.a.play(o.d.gerak!); o.sibuk = false; } }).catch((e) => { if (sah()) throw e; }); }
-  S.set({ bars: false, lewati: false, tempat: null, narasi: null, tugas: "Enam batu lagi. Tantang Ki Arga kalau kamu siap" }); P.lepas();
+  S.set({ bars: false, lewati: false, tempat: null, narasi: null }); P.lepas(); P.misi.segarkan();
 }
 
 async function adegan(P: Peta, A: ReturnType<typeof babak>) {
@@ -54,7 +54,11 @@ async function adegan(P: Peta, A: ReturnType<typeof babak>) {
     kisah(T.baris); for (let i = 0; i < 9; i++) { if (i % 3 === 0) g.sound.play("aksara", i / 3); F.gather(batu.clone().add(v(0, 1.55, 0.45)), 6, 1.7, BIRU, 0.08); await diam(0.3); }
 
     /* --- 2. cahaya masuk ke mulut naga dan menuruni tiga palung --- */
-    kisah(null); const mulut = v(SENDANG.x, 2.62, -1.95), bola = batu.clone().add(v(0, 1.6, 0.5)), awal = bola.clone(), lintas = new THREE.CatmullRomCurve3([awal, v(W(0.5), 3.3, -5.2), v(W(2.9), 3.5, -1.0), v(SENDANG.x - 0.25, 3.1, -0.5), mulut]); let nyala = true;
+    // kendinya terbuka: tiga helai air naik satu per satu dan bergulung jadi satu bola
+    kisah(null); { const K = P.misi.kendi, a0 = p.at(0.3, 1.02), a1 = batu.clone().add(v(0, 1.15, 0.85)), atas = batu.clone().add(v(0, 1.95, 0.6)); K.scale.setScalar(1); K.rotation.set(0, 0, 0); K.visible = true; g.sound.play("whoosh", 0.5); await tunggu(gerak(1.0, (k) => { K.position.lerpVectors(a0, a1, k); K.position.y += Math.sin(k * Math.PI) * 0.4; K.rotation.y = k * 3.14; }, lembut));
+      for (let i = 0; i < 3; i++) { g.sound.play("aksara", i + 1); g.sound.play("cipratan", 0.6); kisah(T.tuang[i]); for (let q = 0; q < 7; q++) { F.emit({ n: 5, pos: K.position.clone().add(v(0, 0.32, 0)), spread: 0.05, dir: v(Math.cos(i * 2.1) * 0.5, 1, Math.sin(i * 2.1) * 0.5), cone: 0.2, speed: [1.6, 2.4], attract: atas, pull: 9, swirl: 7, drag: 0.9, life: [0.8, 1.3], size: [0.11, 0.05], colors: [TETES, BIRU, ["#ffffff", "#e6fff2", "#8fe0c4"]][i], gain: 1.8 }); await diam(0.13); } await diam(0.35); }
+      kisah(null); void gerak(0.7, (k) => { K.scale.setScalar(Math.max(0.001, 1 - k)); K.position.y = a1.y - 0.3 * k; }).then(() => { if (sah()) K.visible = false; }); }
+    const mulut = v(SENDANG.x, 2.62, -1.95), bola = batu.clone().add(v(0, 1.95, 0.6)), awal = bola.clone(), lintas = new THREE.CatmullRomCurve3([awal, v(W(0.5), 3.3, -5.2), v(W(2.9), 3.5, -1.0), v(SENDANG.x - 0.25, 3.1, -0.5), mulut]); let nyala = true;
     g.sound.play("dash"); g.shake(0.2); g.shockwave(awal, 0.025, 0.6); F.sparks(awal, 22, 4, BIRU); F.glow(() => bola, TIRTA.warna, 1.5, 6.2, 1.5, 0.05); F.light(() => bola, TIRTA.warna, 11, 6.2, { dist: 7 }); void gerak(0.9, (k) => (Z.baca = 1 - 0.6 * k)); void P.hadapkan(p, SENDANG, 0.5); void P.hadapkan(n, SENDANG, 0.6);
     void g.tween(6.2, () => { if (nyala && sah()) F.emit({ n: 3, pos: bola, spread: 0.07, cone: 1, speed: [0.05, 0.5], drag: 1.4, life: [0.45, 1.1], size: [0.12, 0.03], colors: BIRU, gain: 2.1 }); });
     void A.kamera(null, { f: () => bola.clone().lerp(v(SENDANG.x, 1.1, 0.2), 0.5), h: 8.2, el: 16, az: 40 }, 1.7); await tunggu(gerak(1.75, (k) => bola.copy(lintas.getPoint(k)), ease.io));

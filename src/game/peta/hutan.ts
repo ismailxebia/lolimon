@@ -81,8 +81,8 @@ export class Hutan {
   async keluar() { await this.tirai(() => { this.p.pindah("kampung"); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", this.kosong ? "Cari Ki Wana di hutan, lewat gapura di barat" : this.p.tujuan("Tantang Ki Arga di gerbang candi")); }); }
   /** pulang dari duel liar, berdiri di tempat semula. */
   pulang(pos: THREE.Vector3, hadap: number) {
-    const p = this.p, S = p.g.store; p.pindah("hutan"); p.batal(); S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, popups: [], tugas: "Cari monster liar di rumput tinggi" });
-    this.taruh(pos.x, pos.z, hadap); this.sisa = 6 + Math.random() * 6; this.goyang.t = 0; this.goyang.jeda = 5; angin.uGoyang.value.w = 0; p.g.sound.peta(true); p.g.flash("#fff3d4", 1, 1.0); p.lepas();
+    const p = this.p, S = p.g.store; p.pindah("hutan"); p.batal(); S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, popups: [], tugas: p.tujuan("Cari monster liar di rumput tinggi") });
+    this.taruh(pos.x, pos.z, hadap); this.sisa = 6 + Math.random() * 6; this.goyang.t = 0; this.goyang.jeda = 5; angin.uGoyang.value.w = 0; p.g.sound.peta(true); p.g.flash("#fff3d4", 1, 1.0); p.lepas(); p.misi.pulangDuel();
   }
 
   private get kosong() { return this.p.g.store.state.cerita.kosong; }
@@ -144,7 +144,7 @@ export class Hutan {
   }
   update(dt: number) {
     const p = this.p, T = p.g.time, a = p.pemain.pos, f = p.kam.f; this.rumput(dt);
-    if (p.bebas) { if (a.x - H.HX > H.PINTU.x) void this.keluar(); if (this.kosong && Math.hypot(a.x - H.HX - H.ALTAR.x, a.z - H.ALTAR.z) < 4.4) void bertemu(p); const n = this.diAltar && !this.kosong && !p.g.store.state.ajak ? "Berdoa di altar" : null; if (p.g.store.state.ajakan !== n) p.g.store.set({ ajakan: n }); } else if (p.g.store.state.ajakan) p.g.store.set({ ajakan: null });
+    if (p.bebas) { if (a.x - H.HX > H.PINTU.x) void this.keluar(); if (this.kosong && Math.hypot(a.x - H.HX - H.ALTAR.x, a.z - H.ALTAR.z) < 4.4) void bertemu(p); const n = this.diAltar && !this.kosong && !p.g.store.state.ajak ? "Berdoa di altar" : p.misi.ajakan(); if (p.g.store.state.ajakan !== n) p.g.store.set({ ajakan: n }); } else if (p.g.store.state.ajakan) p.g.store.set({ ajakan: null });
     // tiga kartu melayang di atas altar
     this.kupu.update(dt, T, f); const c = this.isi.kartuAltar; if (this.atur) { this.atur(dt); for (const k of this.kartu) k.update(dt); } else this.kartu.forEach((k, i) => { if (!k.grup.visible) return; k.grup.scale.setScalar(i ? 0.385 : 0.477); const s = T * 0.7 + i * 2.094, r = i ? 0.52 : 0; k.grup.position.set(c.x + Math.cos(s) * r, c.y + 0.14 * Math.sin(T * 1.6 + i * 1.7) + (i ? -0.1 : 0.1), c.z + Math.sin(s) * r); k.badan.rotation.set(Math.sin(T * 1.1 + i) * 0.12, T * (i ? 0.9 : 0.6) + i, 0); k.u.uPijar.value = 0.22 + 0.12 * Math.sin(T * 2.3 + i) + this.pijar; k.update(dt); });
     if (Math.hypot(c.x - f.x, c.z - f.z) < 15 && Math.random() < dt * 7) p.fx.emit({ n: 1, pos: v(c.x + rnd(-0.9, 0.9), c.y - 0.9, c.z + rnd(-0.7, 0.7)), dir: v(0, 1, 0), cone: 0.2, speed: [0.2, 0.55], life: [1.4, 2.6], size: [0.06, 0.03], colors: ["#fff0a8", "#6fc4b0"], gain: 2.2, kind: "square" });
