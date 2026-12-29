@@ -255,3 +255,17 @@ Contohnya Goa Teratai di Desa Bambu (`goaCat.ts` untuk pahatannya, `goaBangun.ts
 - Lorongnya semu: bidang gelap di belakang mulut, tanpa melubangi tanah.
 - Jangan dinding datar dengan panel kotak yang kembar. Beri satu bentuk besar yang jadi tokohnya (di sini wajah raksasa), tonjolan yang dalamnya berbeda, dan satu sisi yang rusak.
 - Tempat rahasia harus jauh dari rumah, lebih rendah atau lebih tinggi, dan tertutup tanaman dari jalan utama. Rumpun di garis pandang kamera tersibak sendiri saat pemain sampai, asal jaraknya lebih dari 4,5 satuan di depan pemain; yang lebih dekat justru menutupi pemain.
+
+## Bambu dan tanaman tinggi yang berayun
+
+- Batang dan rantingnya harus memakai rumus angin yang sama: `GLSL_BAMBU` di `angin.ts`. Batang lewat `berayun()`, ranting lewat `kartuMaterial(..., bambu = true)`. Kalau rumusnya beda, daun terlihat lepas dari batang.
+- Pangkal rumpun rapat, batangnya melengkung keluar, pucuknya merunduk. Sepertiga bawah bersih dari daun. Kalau batangnya tidak kelihatan, rumpunnya terbaca sebagai pohon biasa.
+- Daun digambar menggantung dari ujung ranting. Ranting yang mendatar bertumpuk terlihat seperti cemara.
+
+## Beban gambar: ukur dulu
+
+Diukur di Desa Bambu pada 2026-12-29 (komputer, 2560x1440): seluruh isi map hanya sekitar 2 ms, sisanya efek layar penuh. Jadi sebelum memangkas tanaman, ukur dengan mematikan bagiannya satu per satu.
+
+- Penghalus tepi 4x hanya untuk gambar 3D. Lintasan efek sesudahnya menulis ke penyangga biasa (`Penyusun` di `post.ts`); gambarnya sama dan waktunya turun sekitar separuh.
+- Benda sebaran (`Lod.sebar`) di luar layar tidak digambar. Benda besar yang bayangannya tidak mengenai layar dimatikan `castShadow`-nya, contohnya goa di `bambu.ts`.
+- Sudah dicoba dan tidak menghemat di komputer: tilt-shift setengah layar, dan resolusi kabur jarak yang lebih kecil.

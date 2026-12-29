@@ -4,10 +4,10 @@ import * as THREE from "three";
 import { hemat, HP } from "../mutu";
 import { rng } from "../textures";
 import { buatAir, type Air } from "./air";
-import { alam, angin, tembus } from "./angin";
-import { bahan, Bak } from "./bangun";
-import { texBambu, texRanting } from "./bambuCat";
-import { bangunRumah, buluh } from "./bambuRumah";
+import { alam, angin, berayun, tembus } from "./angin";
+import { bahan } from "./bangun";
+import { SEL_RANTING, texBambu, texRanting } from "./bambuCat";
+import { bangunRumah } from "./bambuRumah";
 import { texBatu, texTeratai } from "./cat";
 import { AIR, type Halangan } from "./denah";
 import * as B from "./denahBambu";
@@ -35,32 +35,61 @@ const RUMPUN: [number, number, number][] = [
 ];
 /** ruang terbuka di depan muka goa: tidak ada bambu, pohon, atau semak tinggi yang berdiri di antara mulutnya dan kamera. */
 const diMukaGoa = (x: number, z: number, jauh: number) => { const { s, t } = B.depanGoa(x, z); return s > -0.9 && s < jauh && Math.abs(t) < 4.6 + s * 0.1; };
-/** akar bersama untuk batang dan rimbunannya; cabang mengikuti buku bambu, ranting memakai angin, bayang, dan LOD bawaan hutan. */
+/** Batang betung: tegak di pangkal, lalu melengkung keluar dan merunduk di pucuknya. Meruncing ke atas, ruasnya pendek di pangkal. */
+class Batang {
+  private p: number[] = []; private n: number[] = []; private uv: number[] = []; private c: number[] = []; private a: number[] = []; private k: number[] = []; private id: number[] = [];
+  akar: [number, number, number] = [0, 0, 0];
+  /** `jalur(t)` = letak sumbu batang; `ruas` potong memanjang dan `sisi` muka melintang. */
+  tambah(jalur: (t: number) => THREE.Vector3, panjang: number, r: (t: number) => number, warna: (t: number) => [number, number, number], kode: (t: number) => number, ruas: number, sisi: number, geser: number) {
+    const mula = this.p.length / 3, T = new V(), S = new V(), D = new V(), q = new V();
+    for (let i = 0; i <= ruas; i++) {
+      const t = i / ruas, o = jalur(t), R = r(t), w = warna(t); T.copy(jalur(Math.min(1, t + 0.02))).sub(jalur(Math.max(0, t - 0.02))).normalize(); S.set(1, 0, 0).addScaledVector(T, -T.x).normalize(); D.crossVectors(S, T);
+      for (let j = 0; j <= sisi; j++) { const e = (j / sisi) * Math.PI * 2; q.copy(S).multiplyScalar(Math.cos(e)).addScaledVector(D, Math.sin(e)); this.p.push(o.x + q.x * R, o.y + q.y * R, o.z + q.z * R); this.n.push(q.x, q.y, q.z); this.uv.push(j / sisi, geser + (panjang / 0.7) * (t + 0.10 * t * (1 - t))); this.c.push(...w); this.a.push(...this.akar); this.k.push(kode(t)); }
+      if (i) for (let j = 0; j < sisi; j++) { const u = mula + (i - 1) * (sisi + 1) + j, v = u + sisi + 1; this.id.push(u, v, u + 1, u + 1, v, v + 1); }
+    }
+  }
+  jala(m: THREE.Material, bayang: THREE.Material) {
+    const g = new THREE.BufferGeometry(); for (const [nama, isi, s] of [["position", this.p, 3], ["normal", this.n, 3], ["uv", this.uv, 2], ["color", this.c, 3], ["aAkar", this.a, 3], ["aKode", this.k, 1]] as const) g.setAttribute(nama, new THREE.Float32BufferAttribute(isi, s));
+    g.setIndex(this.id); const q = new THREE.Mesh(g, m); q.customDepthMaterial = bayang; q.castShadow = q.receiveShadow = true; return q;
+  }
+}
+/** Rumpun: batangnya rapat di tanah dan mengembang ke atas seperti air mancur. Umurnya bercampur (muda hijau segar, tua kekuningan, sesekali kering), sepertiga bawahnya bersih,
+ *  dan rantingnya keluar berselang-seling dari buku batang lalu menggantung. */
 async function rumpun(grup: THREE.Group, pohon: Tajuk[], rintang: Halangan, lod: Lod, jeda: Jeda) {
-  const tex = texBambu(true), batang = Bak.dari(tex), daun = new Kartu(), tempat = [...RUMPUN], dekat = tempat.length, acak = rng(981);
+  const batang = new Batang(), daun = new Kartu(), tempat = [...RUMPUN], dekat = tempat.length, acak = rng(981), kanan = new V(0.707, 0, -0.707), belakang = new V(-0.707, 0, -0.707), atas = new V(0, 1, 0);
   for (let i = 0; i < 26; i++) tempat.push([-24 + (i % 13) * 3.6 + acak() * 1.4, -20.6 - Math.floor(i / 13) * 3.6 - acak() * 1.8, 7.2 + acak() * 2.6]);
   for (let i = 0; i < 9; i++) tempat.push([-19 - acak() * 2.4, -15 + i * 2.9, 6.6 + acak() * 2.4]);
   for (let i = 0; i < tempat.length; i++) {
-    const [x, z, h] = tempat[i], rd = rng(540 + i), X = W(x), akrab = i < dekat;
+    const [x, z, h] = tempat[i], rd = rng(540 + i), R = (a: number, b: number) => a + rd() * (b - a), X = W(x), akrab = i < dekat;
     if (B.tepiAir(x, z) < 0.8 || B.dekatJalan(x, z) < 1.1 || (!akrab && diMukaGoa(x, z, 7))) continue;
     pohon.push({ x, z, r: 2.1 }); if (akrab) rintang.tambahBulat(X, z, 0.62);
     // tinggi untuk aturan menyingkir dikurangi: rumpun baru menipis kalau benar-benar menutupi pemain
-    const akar: [number, number, number] = [X, z, B.dasar(x, z) + h - 2.2]; daun.akar = akar;
-    const ii = batang.geos.length, n = akrab ? hemat(6, 8) : hemat(4, 6);
+    const akar: [number, number, number] = [X, z, B.dasar(x, z) + h - 2.2]; daun.akar = batang.akar = akar;
+    const n = akrab ? hemat(6, 9) : hemat(4, 6), condong = rd() * 6.28;
     for (let j = 0; j < n; j++) {
-      const a = i + j * 2.4, k = j / n, dx = Math.cos(a), dz = Math.sin(a), px = X + dx * k * 0.66, pz = z + dz * k * 0.66, py = B.dasar(px - B.HX, pz) - 0.2;
-      const H = h * (1 - k * 0.37) * (0.82 + rd() * 0.24), r = (0.066 + 0.0065 * h) * (0.85 + 0.35 * rd()) * (1 - k * 0.36), ex = dx * H * (0.045 + 0.2 * k), ez = dz * H * (0.045 + 0.2 * k);
-      buluh(batang, [px, py, pz], [px + ex, py + H, pz + ez], r, 0.62 + rd() * 0.73, r * 0.46);
-      for (let t = H; t > H * 0.36; t -= 0.75) {
-        const f = t / H, g = 0.43 + f * 0.56, s = (0.9 + rd() * 0.8) * (0.56 + f * 0.72) * (0.62 + h * 0.055), tanda = rd() < 0.5 ? -1 : 1;
-        daun.tambah(new V(px + ex * f, py + t, pz + ez * f), new V(0.77 * s, 0, -0.77 * s), new V(tanda * 0.44 * s, 0.79 * s, -tanda * 0.44 * s), new V(-0.22, 0.88, 0.4).normalize(), [g * (0.76 + rd() * 0.45), g, g * 0.8], [0, 0], 0.48 + f * 0.32);
+      const a = i + j * 2.4 + R(-0.4, 0.4), k = j / n, dx = Math.cos(a), dz = Math.sin(a), px = X + dx * k * 0.52, pz = z + dz * k * 0.52, py = B.dasar(px - B.HX, pz) - 0.2;
+      const H = h * (1.04 - k * 0.3) * R(0.8, 1.06), r = (0.06 + 0.0062 * h) * R(0.8, 1.15) * (1 - k * 0.25), kering = rd() < 0.07, umur = rd(), miring = 0.015 + 0.07 * k * R(0.5, 1.3), lengkung = R(0.08, 0.15) + 0.16 * k * R(0.5, 1.2), runduk = R(0.05, 0.1) + lengkung * 0.5;
+      const jalur = (t: number) => { const o = H * (miring * t + lengkung * t ** 2.7), l = H * 0.035 * t * t; return new V(px + dx * o + Math.cos(condong) * l, py + H * (t - runduk * t ** 4), pz + dz * o + Math.sin(condong) * l); };
+      const rona = kering ? [1.5, 1.12, 0.72] : [0.8 + umur * 0.5, 1.02 + umur * 0.1, 0.86 - umur * 0.22], ayun = Math.min(0.96, H / 8.4), kode = (t: number) => j + ayun * t ** 1.8;
+      batang.tambah(jalur, H, (t) => r * (1 - 0.8 * t ** 1.25), (t) => { const g = 0.66 + 0.5 * Math.min(1, t * 4); return [rona[0] * g, rona[1] * g, rona[2] * g]; }, kode, akrab ? hemat(6, 8) : 5, akrab ? hemat(5, 6) : 4, rd());
+      if (kering) continue;
+      const m = Math.round(H * hemat(0.46, 0.56) + 1.6), keluar = dx * 0.707 - dz * 0.707; let sisi = keluar + R(-0.5, 0.5) > 0 ? 1 : -1;
+      for (let q = 0; q < m; q++) {
+        const t = Math.min(0.985, 0.44 + 0.56 * ((q + R(0.15, 0.85)) / m) ** 0.82), o = jalur(t), dalam = R(-0.35, 0.35); sisi = -sisi; if (rd() < Math.abs(keluar) * 0.4) sisi = keluar > 0 ? 1 : -1;
+        // ranting terpanjang di tengah tajuk; di pucuk memendek dan jatuh searah batangnya
+        const s = (0.84 + 0.42 * Math.sin(Math.PI * Math.min(1, (t - 0.34) / 0.74))) * R(0.78, 1.2) * (0.66 + h * 0.05), sudut = R(-0.22, 0.26) + 0.2 * (1 - t) - Math.max(0, t - 0.72) * 2.1, c = Math.cos(sudut) * s, d = Math.sin(sudut) * s;
+        const kx = kanan.clone().multiplyScalar(sisi * c).addScaledVector(atas, d), ky = kanan.clone().multiplyScalar(-sisi * d).addScaledVector(atas, c * 0.94).addScaledVector(belakang, s * 0.3);
+        const nn = new V(dx * (0.35 + k * 0.5) + kanan.x * sisi * 0.45, 0.5 + t * 0.45, dz * (0.35 + k * 0.5) + kanan.z * sisi * 0.45).normalize(), g = (0.6 + 0.46 * t) * (dalam > 0 ? 0.82 : 1.04) * R(0.88, 1.12), muda = R(0.82, 1.18) + (umur - 0.4) * 0.16;
+        daun.tambah(o.addScaledVector(belakang, dalam), kx, ky, nn, [g * muda, g, g * 0.84], [Math.floor(rd() * SEL_RANTING), 0], kode(t));
       }
     }
-    for (let j = ii; j < batang.geos.length; j++) { const g = batang.geos[j], attr = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3); for (let p = 0; p < attr.count; p++) attr.setXYZ(p, ...akar); g.setAttribute("aAkar", attr); }
+    // rebung di kaki rumpun
+    if (akrab) for (let j = 0, m = Math.floor(rd() * 3); j < m; j++) { const a = rd() * 6.28, l = R(0.6, 0.9), px = X + Math.cos(a) * l, pz = z + Math.sin(a) * l, H = R(0.28, 0.85), py = B.dasar(px - B.HX, pz) - 0.06; batang.tambah((t) => new V(px, py + H * t, pz), H * 2.4, (t) => 0.1 * (1 - t ** 1.6) + 0.004, (t) => [1.25 - t * 0.3, 0.72 + t * 0.4, 0.5], () => 0, 3, 6, rd()); }
     if (i % 10 === 0) await jeda();
   }
-  const jala = batang.jala(menyingkir(tembus(alam(bahan(tex), 0.13), true)));
-  grup.add(tanpaPantul(petakkan(jala, 14), (b) => b.max.z < -8), daun.jala(kartuMaterial(texRanting(), 1, 1, true), true, true, lod));
+  const bayang = berayun(new THREE.MeshDepthMaterial(), false), jala = petakkan(batang.jala(berayun(menyingkir(tembus(bahan(texBambu(true)), true)), true), bayang), 14);
+  for (const o of jala.children as THREE.Mesh[]) { o.geometry.computeBoundingSphere(); o.geometry.boundingSphere!.radius += 0.7; } // ruang untuk ayunannya
+  grup.add(tanpaPantul(jala, (b) => b.max.z < -8), daun.jala(kartuMaterial(texRanting(), SEL_RANTING, 1, false, true), false, true, lod));
 }
 
 /* ---------- tanah ---------- */

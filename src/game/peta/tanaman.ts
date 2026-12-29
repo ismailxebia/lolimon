@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { rng, type Tex } from "../textures";
-import { alam, angin, MENIPIS, tembus } from "./angin";
+import { alam, angin, GLSL_BAMBU, MENIPIS, tembus } from "./angin";
 import { bahan } from "./bangun";
 import { texBatang, texDaun, texBatu, texPelepah, texRumput, texTeratai } from "./cat";
 import { AIR, alas, ARAH, DEPAN, dekatJalan, gelapDepan as gelapKampung, KANAN, lorong, pasir, tepiAir, tinggi, type Halangan } from "./denah";
@@ -19,7 +19,12 @@ const LETAK = `
     // kartu ikut menoleh saat kamera diputar; bayangannya diam
     float besar_ = ukuranLod(iPos.xz, iU, 1.0) * bukaanPohon(iA); vec3 kx_ = putar(iX), ky_ = putar(iY);
   #endif
-  #ifdef AKAR
+  #ifdef BAMBU
+    // ranting tergantung di bukunya (kiri atas kartu): ikut batangnya, lalu mengangguk dan bergetar sendiri
+    vec4 ayun_ = ayunBambu(iA.xy, iS.z, uT); vec2 p_ = vec2(position.x + 0.5, position.y - 0.25) * besar_;
+    float sudut_ = (sin(uT * 1.9 + iPos.x * 1.7 + iPos.y * 0.9 + iU * 6.3) * 0.075 + sin(uT * 4.3 + iPos.z * 3.0 + iU * 20.0) * 0.028) * (0.45 + 0.9 * ayun_.w) * uKuat; p_ += vec2(-p_.y, p_.x) * sudut_;
+    vec3 transformed = iPos + kx_ * p_.x + ky_ * p_.y + ayun_.xyz * uKuat;
+  #elif defined(AKAR)
     vec3 transformed = iPos + kx_ * position.x * besar_ + ky_ * position.y * min(besar_, 1.25);
   #else
     vec3 transformed = iPos + (kx_ * position.x + ky_ * position.y) * besar_;
@@ -36,8 +41,10 @@ const LETAK = `
     transformed.xz += (normalize(d + 1e-3) * q + normalize(e + 1e-3) * r + normalize(h + 1e-3) * w) * 0.34 * position.y; transformed.y -= (q + r + w) * 0.16 * position.y;
     float gy = uGoyang.w * (1.0 - smoothstep(uGoyang.z * 0.35, uGoyang.z, length(iPos.xz - uGoyang.xy))) * position.y; transformed.x += sin(uT * 34.0 + iPos.x * 7.0) * 0.16 * gy; transformed.z += cos(uT * 29.0 + iPos.z * 8.0) * 0.12 * gy;
   #else
+  #ifndef BAMBU
     float dekat = 1.0 - smoothstep(0.5, 1.5, length(iPos.xz - uPemain.xz)); dekat *= step(abs(iPos.y - uPemain.y - 0.5), 1.2);
     transformed.x += (g * 0.055 * hembus + 0.02) * iS.z * uKuat + sin(uT * 19.0 + iPos.y * 7.0) * 0.035 * dekat; transformed.y += sin(a * 1.7 + iPos.x * 2.0) * 0.022 * iS.z * uKuat; transformed.z += cos(uT * 17.0 + iPos.x * 9.0) * 0.03 * dekat;
+  #endif
   #endif
   #ifndef BAYANG
     float petak_ = sin(iPos.x * 0.83 + sin(iPos.z * 0.61) * 1.7) * cos(iPos.z * 0.74 - iPos.x * 0.29), butir_ = fract(sin(dot(iPos.xyz, vec3(12.98, 78.23, 37.71))) * 43758.5);
@@ -45,17 +52,17 @@ const LETAK = `
   #endif
   }`;
 const uvSel = (nx: number, ny: number) => `vMapUv = (uv + iS.xy) * vec2(${(1 / nx).toFixed(5)}, ${(1 / ny).toFixed(5)});`;
-export function kartuMaterial(map: THREE.Texture, nx: number, ny: number, akar: boolean) {
+export function kartuMaterial(map: THREE.Texture, nx: number, ny: number, akar: boolean, bambu = false) {
   const m = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide });
   const pasang = (s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, bayang: boolean) => {
     Object.assign(s.uniforms, angin, lod);
-    s.vertexShader = (akar ? "#define AKAR\n" : "") + (bayang ? "#define BAYANG\n" : "") + s.vertexShader.replace("#include <common>", "#include <common>\n" + KEPALA).replace("#include <uv_vertex>", "#include <uv_vertex>\n" + uvSel(nx, ny)).replace("#include <begin_vertex>", LETAK);
+    s.vertexShader = (akar ? "#define AKAR\n" : bambu ? "#define BAMBU\n" : "") + (bayang ? "#define BAYANG\n" : "") + s.vertexShader.replace("#include <common>", "#include <common>\n" + KEPALA + (bambu ? GLSL_BAMBU : "")).replace("#include <uv_vertex>", "#include <uv_vertex>\n" + uvSel(nx, ny)).replace("#include <begin_vertex>", LETAK);
     if (bayang) return;
     s.vertexShader = s.vertexShader.replace("#include <defaultnormal_vertex>", "vec3 transformedNormal = normalMatrix * iN; vC = iC * warnaLod(iPos.xz);").replace("#include <project_vertex>", "#include <project_vertex>\nvL = mvPosition.xyz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vC, vL, vG; uniform vec3 uLayar;`)
       .replace("#include <map_fragment>", `#include <map_fragment>
         ${akar ? "" : `// menutupi pemain: menipis bertitik-titik
-        ${MENIPIS("vL")}`}
+        ${MENIPIS("vL", bambu)}`}
         diffuseColor.rgb *= vC;
         // rona tidak seragam: rumpun hangat dan rumpun sejuk berselang; pangkal teduh, ujung menangkap cahaya
         diffuseColor.rgb *= mix(vec3(0.86, 0.96, 1.06), vec3(1.13, 1.05, 0.80), clamp(vG.y * 0.5 + 0.5, 0.0, 1.0));
@@ -67,7 +74,7 @@ export function kartuMaterial(map: THREE.Texture, nx: number, ny: number, akar: 
   };
   m.onBeforeCompile = (s) => pasang(s, false);
   const d = new THREE.MeshDepthMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }); d.onBeforeCompile = (s) => pasang(s, true);
-  m.customProgramCacheKey = () => `kartu${akar}${nx}`; d.customProgramCacheKey = () => `kartuB${akar}${nx}`;
+  m.customProgramCacheKey = () => `kartu${akar}${nx}${bambu}`; d.customProgramCacheKey = () => `kartuB${akar}${nx}${bambu}`;
   return { m, d };
 }
 const RENDAH: [number, number, number] = [0, 0, -99];

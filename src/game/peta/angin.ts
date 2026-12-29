@@ -44,3 +44,17 @@ export function alam<T extends THREE.MeshStandardMaterial>(m: T, kadar: number, 
   };
   const kunci = m.customProgramCacheKey; m.customProgramCacheKey = () => `alam${kadar}${tri}` + kunci.call(m); return m;
 }
+
+/** BAMBU: satu rumus angin untuk batang dan rantingnya, jadi keduanya selalu menempel. Pangkalnya diam, pucuknya berayun lambat dan jauh; hembusan berjalan dari rumpun ke rumpun.
+ *  `akar` = pangkal rumpun, `kode` = nomor batang (bulat) + bobot ayunan 0..1 (pecahan). w = kuat hembusan saat itu. */
+export const GLSL_BAMBU = `vec4 ayunBambu(vec2 akar, float kode, float T){
+  float j = floor(kode), b = kode - j, s = dot(akar, vec2(0.21, 0.13)), e = 0.5 + 0.5 * sin(T * 0.52 - s + 1.3 * sin(T * 0.13 + akar.y * 0.09)); e *= e;
+  float x = b * (0.06 + 0.52 * e + (sin(T * 0.93 - s * 1.7 + j * 0.9) * 0.6 + sin(T * 1.61 - s + j * 2.3) * 0.28) * (0.12 + 0.24 * e)), z = b * sin(T * 0.71 + j * 1.9 + s) * (0.07 + 0.14 * e);
+  return vec4(x, -0.32 * (x * x + z * z), z, e); }`;
+/** batang (dan bayangannya) ikut `ayunBambu`; butuh atribut aAkar dan aKode. */
+export function berayun<T extends THREE.Material>(m: T, akarAda: boolean): T {
+  const lama = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { lama.call(m, s, r); s.uniforms.uT = angin.uT; s.uniforms.uKuat = angin.uKuat;
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${akarAda ? "" : "attribute vec3 aAkar;"} attribute float aKode; uniform float uT, uKuat; ${GLSL_BAMBU}`).replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += ayunBambu(aAkar.xy, aKode, uT).xyz * uKuat;"); };
+  const kunci = m.customProgramCacheKey; m.customProgramCacheKey = () => `ayun${akarAda}` + kunci.call(m); return m;
+}

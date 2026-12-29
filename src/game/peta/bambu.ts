@@ -118,6 +118,8 @@ export class DesaBambu {
   /** makin dekat ke mulut goa makin hening: cahaya di dalamnya bernapas, debu terang turun, dan angin tipis keluar dari celah batu. */
   private goa(dt: number) {
     const p = this.p, G = this.isi.goa, a = p.pemain.pos, S = p.g.store, jauh = Math.hypot(a.x - B.HX - B.GOA.x, a.z - B.GOA.z), T = p.g.time;
+    // goanya jauh di luar layar: bayangannya tidak perlu dihitung
+    { const k = p.lod.tampak([G.pandang], 11); for (const m of G.bayang) m.castShadow = k; }
     if (p.bebas) {
       const n = this.diGoa && !p.terdekat() ? "Periksa batu" : null; if (S.state.ajakan !== n) S.set({ ajakan: n });
       if (!this.temu && jauh < 5.2) { this.temu = true; p.g.sound.play("charge", 0.3); p.hutan.sebut("Goa Teratai", "Tersembunyi di balik rumpun bambu", S.state.tugas ?? ""); }

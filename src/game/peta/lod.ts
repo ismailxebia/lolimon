@@ -63,16 +63,19 @@ const PANTUL = hemat(0.24, 0.36);
 /** arah bayangan jatuh per satuan tinggi. */
 export const JATUH = new THREE.Vector3(1.1, 0, -0.77);
 
+/** ruang di luar layar untuk batu: bayangan dan pantulannya bisa masuk layar walau batunya tidak. */
+const LONGGAR = 3;
+
 interface Petak { m?: THREE.Mesh; g?: THREE.InstancedBufferGeometry; n: number; c: THREE.Vector3; r: number; bayang: boolean; pakai: number }
 /** HP: petak di dalam satu jala gabungan. `n` = seluruh indeksnya, `petak` = angka LOD-nya, `jatuh` = bayangannya mengenai layar. */
 interface PotongPetak extends Potong { petak: Petak & { jatuh?: boolean } }
-interface Sebaran { im: THREE.InstancedMesh[]; isi: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number; k: number }[] }
+interface Sebaran { im: THREE.InstancedMesh[]; isi: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number; r: number; k: number }[] }
 interface Bentuk { m: THREE.Object3D[]; x: number; z: number; k: number }
 export interface AngkaLod { kartu: number; semua: number; petak: number; petakSemua: number; batu: number[]; atap: number[]; tokoh: number[]; pantul: boolean }
 
 export class Lod {
   private petak: (Petak & { jatuh?: boolean })[] = []; private mantul = false; private sebaran: Sebaran[] = []; private bentuk: Bentuk[] = [];
-  private pf = new THREE.Vector3(1e9, 0, 0); private fr = new THREE.Frustum(); private pv = new THREE.Matrix4(); private bola = new THREE.Sphere();
+  private pf = new THREE.Vector3(1e9, 0, 0); private pk = new THREE.Quaternion(0, 0, 0, 0); private pl = 0; private fr = new THREE.Frustum(); private pv = new THREE.Matrix4(); private bola = new THREE.Sphere(); private pv3 = new THREE.Vector3();
   angka: AngkaLod = { kartu: 0, semua: 0, petak: 0, petakSemua: 0, batu: [0, 0, 0], atap: [0, 0, 0], tokoh: [0, 0, 0], pantul: true };
 
   /** kartu daun atau rumput -> beberapa mesh sepetak. `a` = nilai per kartu (tiga angka tiap kartu). */
@@ -103,7 +106,7 @@ export class Lod {
   /** benda yang tersebar (batu): tiap butir memilih bentuknya sendiri. */
   sebar(geo: THREE.BufferGeometry[], mat: THREE.Material, isi: { m: THREE.Matrix4; c: THREE.Color }[]) {
     const grup = new THREE.Group(), im = geo.map((g) => { const q = new THREE.InstancedMesh(g, mat, isi.length); q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(isi.length * 3), 3); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; q.count = 0; grup.add(q); return q; });
-    this.sebaran.push({ im, isi: isi.map((q) => ({ ...q, x: q.m.elements[12], z: q.m.elements[14], k: -1 })) }); return grup;
+    this.sebaran.push({ im, isi: isi.map((q) => ({ ...q, x: q.m.elements[12], z: q.m.elements[14], r: q.m.getMaxScaleOnAxis() * 1.3 + LONGGAR, k: -1 })) }); return grup;
   }
   /** satu benda besar (atap) dengan beberapa bentuk siap pakai. */
   tingkat(m: THREE.Object3D[], x: number, z: number) { m.forEach((q, i) => (q.visible = i === 0)); this.bentuk.push({ m, x, z, k: 0 }); }
@@ -119,11 +122,12 @@ export class Lod {
       if (p.bayang) { if (!tampak) { this.bola.center.copy(p.c).addScaledVector(JATUH, 4); this.bola.radius = p.r + 4; } p.jatuh = tampak || this.fr.intersectsSphere(this.bola); if (p.m) p.m.castShadow = p.jatuh; }
       A.semua += p.n; if (tampak) { A.petak++; A.kartu += p.pakai; }
     }
-    if (Math.hypot(fokus.x - this.pf.x, fokus.z - this.pf.z) < 0.5) return; this.pf.copy(fokus);
+    // batu dipilih ulang saat pusat pandangan bergeser, kamera menoleh, atau bidikannya melebar
+    const q0 = kamera.quaternion, luas = kamera.position.distanceTo(fokus); if (Math.hypot(fokus.x - this.pf.x, fokus.z - this.pf.z) < 0.5 && Math.abs(q0.dot(this.pk)) > 0.99996 && Math.abs(luas - this.pl) < 0.5) return; this.pf.copy(fokus); this.pk.copy(q0); this.pl = luas;
     A.batu = [0, 0, 0]; A.atap = [0, 0, 0];
     for (const s of this.sebaran) {
       const n = s.im.map(() => 0);
-      for (const q of s.isi) { const r = Math.hypot(q.x - fokus.x, q.z - fokus.z); if (r > HILANG) { q.k = -1; continue; } q.k = this.pilih(r, q.k, s.im.length); const im = s.im[q.k]; im.setMatrixAt(n[q.k], q.m); im.setColorAt(n[q.k]++, q.c); A.batu[q.k]++; }
+      for (const q of s.isi) { const r = Math.hypot(q.x - fokus.x, q.z - fokus.z); if (r > HILANG || !this.fr.intersectsSphere(this.bola.set(this.pv3.setFromMatrixPosition(q.m), q.r))) { q.k = -1; continue; } q.k = this.pilih(r, q.k, s.im.length); const im = s.im[q.k]; im.setMatrixAt(n[q.k], q.m); im.setColorAt(n[q.k]++, q.c); A.batu[q.k]++; }
       s.im.forEach((im, i) => { im.count = n[i]; im.visible = n[i] > 0; im.instanceMatrix.needsUpdate = im.instanceColor!.needsUpdate = true; });
     }
     for (const b of this.bentuk) { b.k = this.pilih(Math.hypot(b.x - fokus.x, b.z - fokus.z), b.k, b.m.length); b.m.forEach((m, i) => (m.visible = i === b.k)); A.atap[b.k]++; }

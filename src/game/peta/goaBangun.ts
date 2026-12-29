@@ -121,5 +121,5 @@ export function bangunGoa(grup: THREE.Group, K: ReturnType<typeof kebun>, rintan
   // penghalang: batu penutup, bongkah di kakinya, dan seluruh kaki tebing
   rintang.tambahBulat(W(G.batu.x), G.batu.z, G.batu.r); for (const [t, s, r] of [[-1.3, 1.5, 0.42], [1.42, 1.35, 0.48], [1.05, 2.2, 0.26], [-3.35, 2.1, 0.55], [-2.55, 2.55, 0.38], [-4.05, 2.95, 0.34], [2.05, 1.95, 0.28], [2.9, 2.1, 0.4], [3.5, 2.7, 0.4], [3.55, 1.55, 0.34], [-4.7, 0.6, 1.1], [4.7, 0.4, 1.0]]) { const p = di(t, 0, s); rintang.tambahBulat(p.x, p.z, r); }
   for (let t = -3.9; t <= 3.9; t += 0.5) { const p = di(t, 0, 0.45); rintang.tambahBulat(p.x, p.z, 0.5); }
-  return { u: gelap.u, kuntum, cahaya: di(-0.5, 3.1, 3.3), celah: [di(-1.0, 1.5, 0.75), di(1.0, 1.6, 0.75), di(0, 2.35, 0.8)], pandang: di(0, 2.4, 0.9) };
+  return { u: gelap.u, kuntum, cahaya: di(-0.5, 3.1, 3.3), celah: [di(-1.0, 1.5, 0.75), di(1.0, 1.6, 0.75), di(0, 2.35, 0.8)], pandang: di(0, 2.4, 0.9), bayang: [muka, batuJ] };
 }

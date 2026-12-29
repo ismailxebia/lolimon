@@ -48,25 +48,38 @@ export function texKertas() {
   return finish(32, 16, d, true, true);
 }
 
-/** Seikat daun lanset di atas satu ranting yang melengkung. Titik pangkal di tengah bawah. */
+/** Empat ranting bambu dalam satu lembar. Tiap ranting masuk dari kiri, melengkung turun oleh beratnya sendiri, dan di ujung anak rantingnya
+ *  tergantung kipas daun lanset yang ramping. Celah di antaranya dibiarkan bolong supaya langit dan batang tetap mengintip. */
+export const SEL_RANTING = 4;
 export function texRanting() {
-  const w = 64, h = 40, data = new Uint8Array(w * h * 4), rd = rng(806);
-  const daun = pal("#16402e", "#285634", "#417732", "#6a973a", "#9bb941", "#c2d45c", "#dfe784");
-  const titik = (x: number, y: number, k: number) => {
-    const i = Math.round(x), j = Math.round(y);
-    if (i >= 0 && i < w && j >= 0 && j < h) data.set([...pick(daun, k), 255], (j * w + i) * 4);
-  };
-  for (const s of [-1, 1]) {
-    for (let i = 0; i <= 32; i++) titik(32 + s * i * 0.54, 0.66 * i - 0.006 * i * i, 0.32);
-    for (let i = 0; i < 10; i++) {
-      const u = 2 + i * 3, x = 32 + s * u * 0.54, y = 0.66 * u - 0.006 * u * u;
-      const a = 0.06 + rd() * 1.5, d = 11 + rd() * 12, k = 0.24 + i * 0.037 + rd() * 0.15;
-      for (let j = 0; j < d * 2; j++) {
-        const t = j / (2 * d), r = 1.7 * Math.sin(Math.PI * t ** 0.8);
-        for (let b = -r; b <= r; b += 0.55) titik(x + s * (d * t * Math.cos(a) - b * Math.sin(a)),
-          y + d * t * Math.sin(a) - 8 * t * t + b * Math.cos(a), k + (b > 0 ? 0.12 : -0.07) + t * 0.1);
-      }
+  const S = 56, w = S * SEL_RANTING, h = S, data = new Uint8Array(w * h * 4), rd = rng(806);
+  const daun = pal("#143727", "#1f4a2d", "#316433", "#4c8138", "#74a340", "#a3c250", "#cfdc77"), kayu = pal("#3a4a26", "#6b7a36", "#94a04a");
+  for (let sel = 0; sel < SEL_RANTING; sel++) {
+    const titik = (x: number, y: number, c: number[]) => { const i = Math.round(x), j = Math.round(y); if (i >= 0 && i < S && j >= 0 && j < S) data.set([...c, 255] as number[], (j * w + sel * S + i) * 4); };
+    const P = 33 + rd() * 7, naik = 0.16 + rd() * 0.3, turun = 0.010 + rd() * 0.007, poros = (x: number) => 42 + naik * x - turun * x * x;
+    const helai: { x: number; y: number; a: number; d: number; k: number }[] = [], garis: [number, number][] = [];
+    for (let x = 0; x <= P; x += 0.5) garis.push([x, poros(x)]);
+    const kipas = (x: number, y: number, a: number, n: number) => { for (let i = 0; i < n; i++) helai.push({ x, y, a: a + ((i + 0.5) / n - 0.5) * 1.75 + (rd() - 0.5) * 0.3, d: 11 + rd() * 9, k: 0.2 + rd() * 0.6 }); };
+    for (let x = 7, i = sel; x < P - 3; x += 5.5 + rd() * 2.5, i++) {
+      const a = (i % 2 ? 0.62 : -0.95) - x * 0.012 + (rd() - 0.5) * 0.4, L = (i % 2 ? 6 : 8) + rd() * 6; let u = x, v = poros(x);
+      for (let t = 0; t < L; t += 0.5) { u += Math.cos(a - t * 0.05) * 0.5; v += Math.sin(a - t * 0.05) * 0.5; garis.push([u, v]); }
+      kipas(u, v, a - L * 0.05 - 0.25, 3 + Math.floor(rd() * 3));
     }
+    kipas(P, poros(P), Math.atan(naik - 2 * turun * P) - 0.2, 5);
+    // yang gelap di belakang dilukis dulu; helai terang menumpang di atasnya
+    helai.sort((a, b) => a.k - b.k); const lukis = (q: (typeof helai)[number]) => {
+      // tiap piksel dimiliki titik poros yang terdekat, jadi tepi daunnya licin dan belahan terang gelapnya lurus
+      const milik = new Map<number, { e: number; b: number; t: number }>();
+      for (let i = 0; i <= q.d * 4; i++) {
+        const t = i / (q.d * 4), r = 0.35 + 1.35 * Math.sin(Math.PI * (t * 0.95 + 0.05) ** 0.7), m = q.a - 0.2 * t, a = q.a - 0.4 * t, x = q.x + Math.cos(m) * q.d * t, y = q.y + Math.sin(m) * q.d * t - 1.6 * t * t;
+        for (let v = Math.floor(y - 2); v <= y + 2; v++) for (let u = Math.floor(x - 2); u <= x + 2; u++) {
+          const ex = u - x, ey = v - y, b = -ex * Math.sin(a) + ey * Math.cos(a), e = ex * ex + ey * ey, k = v * S + u; if (e > r * r || u < 0 || u >= S || v < 0 || v >= S) continue;
+          const lama = milik.get(k); if (!lama || e < lama.e) milik.set(k, { e, b, t });
+        }
+      }
+      for (const [k, { b, t }] of milik) titik(k % S, Math.floor(k / S), pick(daun, q.k + (b > 0.1 ? 0.13 : -0.07) + t * 0.1));
+    };
+    const n = Math.floor(helai.length * 0.45); helai.slice(0, n).forEach(lukis); garis.forEach(([x, y], i) => titik(x, y, pick(kayu, 0.25 + 0.5 * h2(i, sel)))); helai.slice(n).forEach(lukis);
   }
   return finish(w, h, data, true, false);
 }

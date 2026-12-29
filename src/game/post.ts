@@ -46,6 +46,22 @@ class LensEffect extends Effect {
   }
 }
 
+/** Penghalus tepi 4x hanya berguna untuk gambar 3D-nya. Lintasan sesudahnya cuma mewarnai satu bidang selebar layar, jadi hasilnya ditulis ke penyangga biasa:
+ *  gambarnya sama persis, tanpa ongkos empat contoh per titik di tiap efek. */
+class Penyusun extends EffectComposer {
+  private biasa?: THREE.WebGLRenderTarget; private pindah = false;
+  constructor(r: THREE.WebGLRenderer, o: { frameBufferType: THREE.TextureDataType; multisampling: number }) {
+    super(r, o); if (o.multisampling > 0) { this.outputBuffer.samples = 0; this.biasa = this.outputBuffer.clone(); this.biasa.depthBuffer = false; this.biasa.depthTexture = null; }
+  }
+  override addPass(p: Pass, i?: number) {
+    super.addPass(p, i); if (!this.biasa || p instanceof RenderPass) return;
+    const asli = p.render.bind(p), C = this.biasa; p.render = (r, masuk, keluar, dt, st) => { const I = this.inputBuffer, dari = masuk === I && this.pindah ? C : masuk; if (keluar === I) { keluar = C; this.pindah = true; } asli(r, dari, keluar, dt, st); };
+  }
+  override render(dt?: number) { this.pindah = false; super.render(dt); }
+  override setSize(w: number, h: number, gaya?: boolean) { super.setSize(w, h, gaya); this.biasa?.setSize(this.inputBuffer.width, this.inputBuffer.height); }
+  override dispose() { this.biasa?.dispose(); super.dispose(); }
+}
+
 /** tilt-shift: pita tajam mendatar mengikuti pemain, atas dan bawahnya mengabur bertahap. Dua lintasan (mendatar, tegak) supaya halus. */
 const miring = /* glsl */ `
 uniform float uKuat, uPusat, uTajam, uLuas; uniform vec2 uArah;
@@ -133,7 +149,7 @@ class GradeEffect extends Effect {
 }
 
 export class Post {
-  composer: EffectComposer;
+  composer: Penyusun;
   dof: DepthOfFieldEffect;
   bloom: BloomEffect;
   private lens = new LensEffect();
@@ -157,7 +173,7 @@ export class Post {
   private rt = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType, depthBuffer: false });
 
   constructor(private renderer: THREE.WebGLRenderer, scene: THREE.Scene, private camera: THREE.PerspectiveCamera) {
-    this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: hemat(0, 4) });
+    this.composer = new Penyusun(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: hemat(0, 4) });
     this.composer.addPass(new RenderPass(scene, camera));
     this.dof = new DepthOfFieldEffect(camera, { focusDistance: 15, focusRange: 9, bokehScale: 3.2, resolutionScale: hemat(0.5, 0.6) });
     this.lintasDof = new EffectPass(camera, this.dof); this.composer.addPass(this.lintasDof);
