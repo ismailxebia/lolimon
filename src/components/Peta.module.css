@@ -10,8 +10,8 @@
 .tugas i { flex: none; width: 9px; height: 9px; rotate: 45deg; background: #f0c257; box-shadow: 0 0 0 2px #3a1a0e, 0 0 0 4px #a8361c; margin-left: .2em; }
 /* tujuh Batu Sapta di bawah tujuan */
 .sapta { display: flex; align-items: center; gap: .42em; margin-top: .4em; font-size: .95em; line-height: 1; color: #f0c257; }
-.sapta b { width: .62em; height: .62em; rotate: 45deg; background: #4a3a32; box-shadow: 0 0 0 1px #1a0e0a; }
-.sapta b[data-ada="true"] { box-shadow: 0 0 0 1px #1a0e0a, 0 0 0 2px #fff0cc; animation: dapat .7s cubic-bezier(.2,1.6,.4,1) .4s both; }
+.sapta svg { flex: none; width: 18px; height: 18px; color: #9c836a; }
+.sapta svg[data-ada="true"] { animation: dapat .7s cubic-bezier(.2,1.6,.4,1) .4s both; }
 .sapta span { margin-left: .3em; }
 @keyframes dapat { from { scale: 3.2; opacity: 0; } }
 
@@ -65,7 +65,7 @@
   .kamera { right: 12px; top: calc(12px + 2.6em); }
   .lod { left: 0; top: 104px; }
 }
-@media (prefers-reduced-motion: reduce) { .tempat, .narasi, .sapta b[data-ada] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tempat, .narasi, .sapta svg[data-ada] { animation: none; } }
 
 /* layar sentuh: pojok bawah milik analog serta tombol A dan B, jadi yang lain naik */
 [data-sentuh="true"] .kamera nav button { padding: .42em .75em .46em; }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Game } from "@/game/game";
 import { SUDUT, type UiState } from "@/game/data";
-import { SAPTA } from "@/game/peta/sapta";
+import { SAPTA, type BatuSapta } from "@/game/peta/sapta";
 import Balon from "./Balon";
 import { useSentuh } from "./Kendali";
 import PilihKartu from "./PilihKartu";
@@ -50,7 +50,13 @@ function TugasHp({ s, teks, on }: { s: UiState; teks: string; on: boolean }) {
 
 /** tujuh batu yang dicari: yang sudah didapat menyala dengan warnanya. */
 function Sapta({ batu }: { batu: string[] }) {
-  return <small className={css.sapta} role="img" aria-label={`Batu Sapta ${batu.length} dari ${SAPTA.length}`}>{SAPTA.map((b) => <b key={b.id} data-ada={batu.includes(b.id)} style={{ background: batu.includes(b.id) ? b.warna : undefined }} />)}<span>{batu.length}/{SAPTA.length}</span></small>;
+  return <small className={css.sapta} role="img" aria-label={`Batu Sapta ${batu.length} dari ${SAPTA.length}`}>{SAPTA.map((b) => <Ikon key={b.id} b={b} ada={batu.includes(b.id)} />)}<span>{batu.length}/{SAPTA.length}</span></small>;
+}
+
+/** ikon piksel satu batu; yang belum ditemukan hanya bayangannya. */
+function Ikon({ b, ada }: { b: BatuSapta; ada: boolean }) {
+  const jalur = (h: string) => b.ikon.flatMap((r, y) => [...r].map((c, x) => (c === h ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+  return <svg data-ada={ada} viewBox="0 0 9 9" shapeRendering="crispEdges" style={{ color: ada ? b.warna : undefined }}><path d={jalur("#")} fill="currentColor" /><path d={jalur("+")} fill={ada ? "#fff6dc" : "currentColor"} opacity={ada ? 1 : 0.55} /></svg>;
 }
 
 /** arah dan sudut turun kamera; keduanya disimpan di browser. */

@@ -1,0 +1,15 @@
+.akar { min-height: 100dvh; box-sizing: border-box; padding: 22px clamp(16px, 3vw, 48px) 40px; background: #1b212c; color: #e9e4dc; font: 400 20px/1.35 var(--huruf); font-size-adjust: .425; }
+.tab { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 7px 15px; background: #151b24; box-shadow: 0 0 0 2px #4b5564, 0 0 0 4px #121621; }
+.tab b { padding-right: 18px; border-right: 2px solid #48515f; font-weight: 400; font-size: 1.4em; }
+.tab a { color: #b2bbca; text-decoration: none; }
+.tab a[aria-current], .tab a:hover { color: #f6c24e; }
+.tab a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.akar h1 { margin: 26px 0 18px; font-size: 1.7em; font-weight: 400; line-height: 1; }
+.rak { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 30px 18px; }
+.rak li { width: 288px; max-width: 100%; text-align: center; }
+.rak canvas { display: block; margin: 0 auto; width: 288px; height: 288px; image-rendering: pixelated; cursor: grab; touch-action: pan-y; background: radial-gradient(ellipse 38% 7% at 50% 91%, #10141c 0 99%, transparent); }
+.rak canvas:active { cursor: grabbing; }
+.rak h2 { margin: 6px 0 4px; font-size: 1.2em; font-weight: 400; line-height: 1.1; color: var(--w); }
+.rak p { margin: 0; color: #b9c0cc; font-size: .9em; text-wrap: balance; }
+.cara { margin: 26px 0 0; text-align: center; color: #97a1b0; font-size: .9em; }
+@media (max-width: 520px) { .rak li { width: 216px; } .rak canvas { width: 216px; height: 216px; } }

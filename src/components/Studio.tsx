@@ -6,6 +6,7 @@ import StudioMonster, { PERIKSA } from "./StudioMonster";
 import css from "./StudioMonster.module.css";
 
 const memuat = () => <p role="status" className={css.muat}>Memuat Studio…</p>;
+const StudioSapta = dynamic(() => import("./StudioSapta"), { ssr: false, loading: memuat });
 const StudioTokoh = dynamic(() => import("./StudioTokoh"), { ssr: false, loading: memuat });
 
 export default function Studio() {
@@ -18,6 +19,7 @@ export default function Studio() {
   if (!tab) return memuat();
   const [mode, id] = tab.split("/");
   if (mode === "tokoh") return <StudioTokoh key={id} awal={id ?? ""} />;
+  if (mode === "sapta") return <StudioSapta />;
   const monster = Object.hasOwn(PERIKSA, mode) ? mode : "kumbara";
   return <StudioMonster key={monster} id={monster} />;
 }

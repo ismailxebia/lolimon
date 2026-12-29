@@ -13,7 +13,8 @@ import * as C from "./denahCandi";
 import { babak, jaga } from "./kiWana";
 import { berjalan } from "./pembuka";
 import type { Peta } from "./peta";
-import { buatBatu, SAPTA } from "./sapta";
+import { BatuSapta } from "../tokoh/sapta";
+import { SAPTA } from "./sapta";
 import { BATU_TIRTA as T } from "./warga";
 
 const W = (x: number) => x + C.HX, tanah = (x: number, z: number) => v(W(x), tinggi(W(x), z), z), lembut = (k: number) => k * k * (3 - 2 * k), rampung = (k: number) => 1 - (1 - k) ** 2;
@@ -41,7 +42,7 @@ function selesai(P: Peta, lompat: boolean) {
 
 async function adegan(P: Peta, A: ReturnType<typeof babak>) {
   const { g, S, F, p, sah, diam, tunggu, gerak, ucap, nanti } = A, Z = P.candi, pet = P.pet, a = pet.a, o = Z.orang[0], n = o.a, M = MONSTERS[pet.jenis] ?? MONSTERS.singabara, kisah = (t: string | null) => S.set({ narasi: t });
-  const batu = v(W(C.PRASASTI.x), C.TERAS.t, C.PRASASTI.z), cipta: THREE.Mesh[] = [], grup = new THREE.Group(); P.scene.add(grup);
+  const batu = v(W(C.PRASASTI.x), C.TERAS.t, C.PRASASTI.z), cipta: THREE.Mesh[] = [], grup = new THREE.Group(), rupa = new BatuSapta(g.renderer); P.scene.add(grup); rupa.tampil(0);
   const percik = (q: THREE.Vector3, banyak: number, kuat: number) => { F.emit({ n: banyak, pos: q, spread: [0.3, 0.05, 0.3], dir: v(0, 1, 0), cone: 0.5, speed: [kuat * 0.35, kuat], gravity: 7.5, drag: 0.4, life: [0.5, 1.1], size: [0.09, 0.04], colors: TETES, gain: 1.2 }); F.emit({ n: Math.round(banyak / 4), pos: q, spread: 0.3, dir: v(0, 1, 0), cone: 0.8, speed: [0.3, 0.9], drag: 1.4, life: [0.7, 1.3], size: [0.2, 0.5], colors: TETES, kind: "puff", add: false, alpha: 0.28 }); };
   const riak = (x: number, z: number, k: number) => Z.isi.air.riak(x, z, k);
   try {
@@ -81,9 +82,9 @@ async function adegan(P: Peta, A: ReturnType<typeof babak>) {
     g.sound.play("charge", 1.1); g.sound.play("gumam", 1.1); void gerak(1.1, (k) => { Z.nyala = 0.35 + 0.65 * k; g.rumble(0.14 * k); }); for (let i = 0; i < 6; i++) { gelembung(0.7 + i * 0.12); await diam(0.17); }
     g.rumble(0); g.sound.play("cipratan", 1.6); g.sound.play("perfect"); g.sound.play("boom"); g.shake(0.4); g.flash("#d8f2ff", 0.24, 0.35); g.shockwave(SENDANG, 0.035, 0.8); F.pillar(SENDANG, TIRTA.warna, 0.9, 5, 1.1, 1.1); percik(SENDANG, 80, 6.6); riak(SENDANG.x, SENDANG.z, 2); nanti(0.3, () => riak(SENDANG.x, SENDANG.z, 1.4));
     // enam batu yang belum ditemukan melengkung di atas batu pertama
-    const pusat = v(SENDANG.x - 0.3, 1.78, SENDANG.z + 0.1), slot = (i: number) => { const u = ((i > KE ? i - 1 : i) - 2.5) / 2.5 * 1.3; return pusat.clone().addScaledVector(KANAN, Math.sin(u) * 1.1).add(v(0, Math.cos(u) * 0.92 + 0.06, 0)); };
-    SAPTA.forEach((b, i) => { const m = buatBatu(b.warna, i !== KE); if (i === KE) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.3; cipta.push(m); grup.add(m); }); const B = cipta[KE], R = { naik: 0, kawan: 0, ambil: 0 };
-    void g.tween(60, () => { if (!sah() || !cipta.length) return; const w = g.time; cipta.forEach((m, i) => { m.rotation.set(w * 0.8 + i, w * 1.2 + i * 2, 0); if (i !== KE) { m.position.copy(slot(i)).setY(slot(i).y + Math.sin(w * 1.8 + i) * 0.05); m.scale.setScalar(Math.max(1e-3, R.kawan * 0.86)); } }); B.position.lerpVectors(SENDANG.clone().setY(AIR - 0.4), pusat, R.naik).lerp(p.at(0.3, 1.05), R.ambil); B.position.y += Math.sin(w * 1.8) * 0.05 * (1 - R.ambil) + Math.sin(R.ambil * Math.PI) * 0.55; B.scale.setScalar(Math.max(1e-3, Math.min(1, R.naik * 3) * 1.22 * (1 - 0.8 * R.ambil))); if (R.ambil < 1 && Math.random() < 0.5) F.emit({ n: 1, pos: B.position, spread: 0.2, cone: 1, speed: [0.1, 0.5], life: [0.6, 1.2], size: [0.07, 0.02], colors: BIRU, gain: 2 }); });
+    const pusat = v(SENDANG.x - 0.3, 1.78, SENDANG.z + 0.1), slot = (i: number) => { const u = ((i > KE ? i - 1 : i) - 2.5) / 2.5 * 1.06; return pusat.clone().addScaledVector(KANAN, Math.sin(u) * 1.72).add(v(0, Math.cos(u) * 1.2 + 0.42, 0)); };
+    SAPTA.forEach((_, i) => { const m = rupa.batu(i, i !== KE); cipta.push(m); grup.add(m); }); const B = cipta[KE], R = { naik: 0, kawan: 0, ambil: 0 };
+    void g.tween(60, () => { if (!sah() || !cipta.length) return; const w = g.time; rupa.putar[KE] = (1 - R.naik) * 9 + R.ambil * R.ambil * 9; rupa.tampil(w); cipta.forEach((m, i) => { if (i !== KE) { m.position.copy(slot(i)).setY(slot(i).y + Math.sin(w * 1.8 + i) * 0.05); m.scale.setScalar(Math.max(1e-3, R.kawan * 0.78)); } }); B.position.lerpVectors(SENDANG.clone().setY(AIR - 0.4), pusat, R.naik).lerp(p.at(0.3, 1.05), R.ambil); B.position.y += Math.sin(w * 1.8) * 0.05 * (1 - R.ambil) + Math.sin(R.ambil * Math.PI) * 0.55; B.scale.setScalar(Math.max(1e-3, Math.min(1, R.naik * 3) * 1.22 * (1 - 0.8 * R.ambil))); if (R.ambil < 1 && Math.random() < 0.5) F.emit({ n: 1, pos: B.position, spread: 0.2, cone: 1, speed: [0.1, 0.5], life: [0.6, 1.2], size: [0.07, 0.02], colors: BIRU, gain: 2 }); });
     void gerak(1.0, (k) => (R.naik = k), rampung); F.light(() => B.position, TIRTA.warna, 9, 9, { dist: 6 }); void A.kamera(null, { f: v(W(3.6), 1.25, 3.4), h: 7.4, el: 16, az: 48 }, 1.6);
     // monsternya melompat balik ke tepi, lalu mengibaskan air
     const y0 = v(cemplung.x, AIR, cemplung.z); a.pos.copy(y0); a.scale = 1; a.visible = true; a.facing = Math.atan2(tp.x - y0.x, tp.z - y0.z); a.play("lari"); g.sound.play(`imut-${pet.jenis}`); await tunggu(gerak(0.8, (k) => { a.pos.lerpVectors(y0, tp, k); a.pos.y += Math.sin(k * Math.PI) * 1.75; a.guling = -Math.PI * 2 * lembut(Math.min(1, k * 1.12)); a.lantai = k > 0.7 ? tp.y : -60; if (Math.random() < 0.6) F.emit({ n: 2, pos: a.at(0, a.height * 0.5), spread: 0.15, cone: 1, speed: [0.1, 0.6], gravity: 5, life: [0.3, 0.7], size: [0.07, 0.03], colors: TETES }); }));
@@ -95,5 +96,5 @@ async function adegan(P: Peta, A: ReturnType<typeof babak>) {
     S.set({ tempat: { nama: TIRTA.nama!, sub: "Batu Sapta pertama, 1 dari 7" } }); await diam(3.1); S.set({ tempat: null }); void gerak(0.7, (k) => (R.kawan = 1 - k));
     g.sound.play("whoosh", 0.6); await tunggu(gerak(0.95, (k) => (R.ambil = k), ease.io)); B.visible = false; g.sound.play("cap"); g.sound.play("buff"); F.sparks(p.at(0.3, 1.05), 16, 2.4, BIRU); { const c = S.state.cerita; S.set({ cerita: { ...c, batu: [...c.batu, TIRTA.id] } }); } p.play(p.punya("win") ? "win" : "idle"); void gerak(1.6, (k) => { Z.nyala = 1 - 0.7 * k; Z.sorotan = 1 - 0.6 * k; Z.baca = 0.4 * (1 - k); }); await diam(1.5); p.play("idle");
     void A.kamera(null, { f: () => p.pos.clone().lerp(n.pos, 0.5).add(v(0.3, 1.3, 0)), h: 8.6, el: 18, az: 42 }, 1.5); void P.hadapkan(p, n.pos, 0.4); await tunggu(P.hadapkan(n, p.pos, 0.4)); for (const q of T.tutup) await ucap(n, q); await ucap(p, T.pamit); selesai(P, false);
-  } finally { P.scene.remove(grup); for (const m of cipta.splice(0)) (m.material as THREE.Material).dispose(); }
+  } finally { P.scene.remove(grup); cipta.length = 0; rupa.buang(); }
 }

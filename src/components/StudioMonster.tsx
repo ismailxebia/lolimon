@@ -116,7 +116,7 @@ function Model({ id: jenis, gerak }: { id: string; gerak?: string }) {
           atur.current.arah-=dx/28; seret.current=e.clientX;
         }}
         onPointerUp={() => { seret.current=null; }} onPointerCancel={() => { seret.current=null; }} />
-      <nav className={css.tab} aria-label="Studio"><b>Studio</b><a href={`#${jenis}`} aria-current="page">Monster</a><a href="#tokoh">Tokoh</a></nav>
+      <nav className={css.tab} aria-label="Studio"><b>Studio</b><a href={`#${jenis}`} aria-current="page">Monster</a><a href="#tokoh">Tokoh</a><a href="#sapta">Batu Sapta</a></nav>
       {galat && <p role="alert">Gagal memuat {(jenis === "kumbara" ? kumbara : MONSTERS[jenis]).name}.</p>}
       <div className={css.kontrol}>
         <div className={css.putar}>

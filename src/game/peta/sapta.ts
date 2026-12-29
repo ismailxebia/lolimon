@@ -1,14 +1,19 @@
-/** TUJUH BATU SAPTA: warna, nama yang sudah diketahui, dan wujudnya. Urutannya sama di adegan, di layar, dan di hitungan. */
-import * as THREE from "three";
-
-export interface BatuSapta { id: string; warna: string; nama?: string }
+/** TUJUH BATU SAPTA: nama, warna, dan ikonnya. Urutannya sama di adegan, di layar, dan di hitungan. Model 3D-nya di tokoh/sapta.ts. */
+export type IdSapta = "geni" | "surya" | "rimba" | "lumut" | "tirta" | "wengi" | "kembang";
+export interface BatuSapta { id: IdSapta; warna: string; nama: string; /** wujud dan yang disimpannya */ wujud: string; simpan: string; /** ikon 9 x 9 di layar: # badan, + terang */ ikon: string[] }
 export const SAPTA: BatuSapta[] = [
-  { id: "bara", warna: "#ff7a4a" }, { id: "surya", warna: "#f6c24e" }, { id: "rimba", warna: "#9ae06a" }, { id: "lumut", warna: "#6fc4b0" },
-  { id: "tirta", warna: "#62b8ff", nama: "Batu Tirta" }, { id: "wengi", warna: "#b48cff" }, { id: "kembang", warna: "#ff9ac4" },
+  { id: "geni", warna: "#ff7a4a", nama: "Batu Geni", wujud: "Permata segitiga merah", simpan: "bara pertama yang dinyalakan di lereng ini",
+    ikon: ["...###...", "...#+#...", "..#++#...", "..#+###..", ".#++###..", ".#+####..", "#++####+.", "#+#####+#", ".#######."] },
+  { id: "surya", warna: "#f6c24e", nama: "Batu Surya", wujud: "Permata bundar segi delapan", simpan: "hangat pagi yang membangunkan candi",
+    ikon: ["..#####..", ".#++++##.", "#++##++##", "#+#####+#", "#+#####+#", "#+#####+#", "##+###+##", ".##+++##.", "..#####.."] },
+  { id: "rimba", warna: "#9ae06a", nama: "Batu Rimba", wujud: "Permata segi enam bermuka kubus", simpan: "benih dari hutan yang pertama tumbuh",
+    ikon: ["..#####..", ".##+++##.", "##+###+##", "#+##+##+#", "#+++#+++#", "#+##+##+#", "##+#+#+##", ".##+++##.", "...###..."] },
+  { id: "lumut", warna: "#6fc4b0", nama: "Batu Lumut", wujud: "Permata persegi bertingkat", simpan: "waktu yang berjalan pelan di sela batu",
+    ikon: ["..#####..", ".#+++++#.", ".#+###+#.", ".#+#+#+#.", ".#+#+#+#.", ".#+#+#+#.", ".#+###+#.", ".#+++++#.", "..#####.."] },
+  { id: "tirta", warna: "#62b8ff", nama: "Batu Tirta", wujud: "Permata tetes air", simpan: "mata air pertama lereng ini",
+    ikon: ["....#....", "....#....", "...#+#...", "..#+##...", "..#+###..", ".#+####..", ".#+###+#.", ".##+++##.", "..#####.."] },
+  { id: "wengi", warna: "#b48cff", nama: "Batu Wengi", wujud: "Permata belah ketupat berinti cahaya", simpan: "malam pertama setelah gunung ini tidur",
+    ikon: ["....#....", "...###...", "...#+#...", "..#+++#..", "..#+++#..", "..#+++#..", "...#+#...", "...###...", "....#...."] },
+  { id: "kembang", warna: "#ff9ac4", nama: "Batu Kembang", wujud: "Kristal tiang bermata dua", simpan: "bunga yang mekar saat candi selesai dibangun",
+    ikon: ["....#....", "...#+#...", "..#++##..", "..+++++..", "..#+#+#..", "..#+#+#..", "..+++++..", "...#+#...", "....#...."] },
 ];
-const geo = new THREE.DodecahedronGeometry(0.27, 0);
-/** satu batu bersisi dua belas. `redup` = bayangan batu yang belum ditemukan. */
-export function buatBatu(warna: string, redup = false) {
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(redup ? { color: "#9aa3b2", emissive: warna, emissiveIntensity: 0.22, flatShading: true, roughness: 0.8, transparent: true, opacity: 0.72 } : { color: warna, emissive: warna, emissiveIntensity: 0.75, flatShading: true, roughness: 0.5 }));
-  m.layers.set(1); m.scale.setScalar(1e-3); return m;
-}

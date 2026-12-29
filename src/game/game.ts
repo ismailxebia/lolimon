@@ -28,6 +28,7 @@ import { Tangkas } from "./tangkas";
 import { panaskan } from "./tinta";
 import { panaskanKitab } from "./kitab";
 import { Peta } from "./peta/peta";
+import { panaskanSapta } from "./tokoh/sapta";
 import { WARGA, type Hasil } from "./peta/warga";
 
 const V = THREE.Vector3;
@@ -144,7 +145,7 @@ export class Game {
     this.vfx.warm(this.lion);
     if (!this.studio) {
       this.peta = new Peta(this, sheets); await this.peta.bangun(this.napas, (teks, ke) => this.lapor(teks, ke)); if (this.dead) return;
-      await this.lapor("Menyalakan matahari dan bayangan", 0.99); pasangHangat(this.renderer); await this.peta.panaskan(); if (this.dead) return;
+      await this.lapor("Menyalakan matahari dan bayangan", 0.99); pasangHangat(this.renderer); await this.peta.panaskan(); if (this.dead) return; panaskanSapta(this);
       // sisanya menyusul selagi pemain di layar judul
       this.gelanggang = new Gelanggang(this, candi); const A = this.peta.antrean;
       this.peta.daftarkan("hutan", async () => { for (const id of Object.keys(IMUT)) { void sheets[`${id}-imut`]; await this.napasLatar(); } });
