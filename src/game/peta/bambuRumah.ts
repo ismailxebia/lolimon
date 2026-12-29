@@ -200,7 +200,7 @@ export function bangunRumah(grup: THREE.Group, rintang: Halangan) {
     rintang.tambahKotak(x, z, 2.0, 0.86);
   }
   // Jemuran kain di antara dua tiang.
-  for (const [u, z, l] of [[-5.1, -12.2, 2.5], [-15.0, -1.2, 1.7]]) {
+  for (const [u, z, l] of [[-5.1, -12.2, 2.5], [-10.35, -1.5, 1.7]]) {
     const x = HX + u, y = dasar(u, z);
     for (const s of [-1, 1]) { buluh(B, [x + s * l / 2, y - 0.1, z], [x + s * l / 2, y + 1.72, z], 0.06); rintang.tambahBulat(x + s * l / 2, z, 0.12); }
     buluh(B, [x - l / 2 - 0.15, y + 1.62, z], [x + l / 2 + 0.15, y + 1.58, z], 0.034, 1.1);

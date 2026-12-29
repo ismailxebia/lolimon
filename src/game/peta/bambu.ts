@@ -13,9 +13,9 @@ import * as L from "./denahLembah";
 import type { Orang, Peta } from "./peta";
 import type { Warga } from "./warga";
 
-const V = THREE.Vector3, TIRAI = [0.036, 0.055, 0.034] as const;
-/** enam titik jatuh cahaya, dari gerbang di atas sampai seberang kali. */
-export const SOROT_BAMBU = ([[4.6, -14.2, 1.1], [-5.6, -10.6, 1.1], [8.9, -4.4, 1.0], [-3.2, 0.6, 1.25], [-5.6, 9.0, 1.0], [1.4, 15.6, 1.05]] as const)
+const V = THREE.Vector3, rnd = (a: number, b: number) => a + Math.random() * (b - a), TIRAI = [0.036, 0.055, 0.034] as const;
+/** enam titik jatuh cahaya, dari gerbang di atas sampai seberang kali; yang kedua jatuh di depan goa. */
+export const SOROT_BAMBU = ([[4.6, -14.2, 1.1], [-21.6, 6.7, 2.0], [8.9, -4.4, 1.0], [-3.2, 0.6, 1.25], [-5.6, 9.0, 1.0], [1.4, 15.6, 1.05]] as const)
   .map(([x, z, r]): [number, number, number] => [B.HX + x, z, r]);
 const PENGGILING: Warga = { id: "saka", nama: "Pak Saka", x: 9.6, z: -13.2, hadap: 0.5, gerak: "idleKhas", kata: {
   awal: ["Dengar bunyi kincir itu? Dulu anakku baru mau tidur kalau sudah dengar bunyinya.", "Ini padi titipan Wiji. Nanti kalau sudah jadi beras, separuhnya kubawa ke warung di bawah sana."],
@@ -40,6 +40,10 @@ export class DesaBambu {
   private penduduk: Tokoh[] = [];
   private pernah = false;
   private uap = 0;
+  private debu = 0;
+  /** goanya baru bernama setelah pertama kali didekati. */
+  private temu = false;
+  private batu = { name: "batu", height: 1.9, pos: new V(), at: (_: number, y: number) => this.batu.pos.clone().setY(this.batu.pos.y + y) } as unknown as Actor;
   constructor(private p: Peta) {}
 
   async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
@@ -99,13 +103,43 @@ export class DesaBambu {
     }, TIRAI, "lembah");
   }
 
+  /* ---------- goa keramat ---------- */
+  private get diGoa() { const a = this.p.pemain.pos, { s, t } = B.depanGoa(a.x - B.HX, a.z); return s > 0.6 && s < 4.2 && Math.abs(t) < 2.3 && Math.hypot(a.x - B.HX - B.GOA.batu.x, a.z - B.GOA.batu.z) < 2.7; }
+  /** batu penutupnya bisa diperiksa. */
+  sapa() { const p = this.p, o = p.terdekat(); if (o && o !== "arga") void p.obrol(o); else if (this.diGoa) void this.periksa(); }
+  private async periksa() {
+    const p = this.p, { g } = p, S = g.store, id = ++p.adegan, titik = new V(B.HX + B.GOA.batu.x, B.GOA.y + 0.9, B.GOA.batu.z); p.berhenti(); p.kunci = true; this.batu.pos.copy(titik).y -= 0.4;
+    p.arahan = { f: () => p.pemain.pos.clone().lerp(this.isi.goa.pandang, 0.55).add(new V(0, 0.5, 0)), h: 12.4, ikut: true, cepat: 1.7 }; void p.hadapkan(p.pemain, titik); g.sound.play("batu", 0.35);
+    for (const teks of ["Taringnya menggigit batu ini, seperti sengaja disuruh menutup. Di ikat kepalanya ada enam teratai. Yang ketujuh dipahat di sini.", "Tidak bergeser sedikit pun. Tapi dari celahnya ada angin keluar. Ruang di baliknya pasti dalam."]) {
+      p.pembicara = this.batu; S.set({ balon: { id: Date.now() + Math.random(), nama: "Batu penutup goa", teks }, ajak: null, ajakan: null }); await new Promise<void>((ok) => p.tungguJawab(() => ok())); if (id !== p.adegan) return;
+    }
+    p.lepas();
+  }
+  /** makin dekat ke mulut goa makin hening: cahaya di dalamnya bernapas, debu terang turun, dan angin tipis keluar dari celah batu. */
+  private goa(dt: number) {
+    const p = this.p, G = this.isi.goa, a = p.pemain.pos, S = p.g.store, jauh = Math.hypot(a.x - B.HX - B.GOA.x, a.z - B.GOA.z), T = p.g.time;
+    if (p.bebas) {
+      const n = this.diGoa && !p.terdekat() ? "Periksa batu" : null; if (S.state.ajakan !== n) S.set({ ajakan: n });
+      if (!this.temu && jauh < 5.2) { this.temu = true; p.g.sound.play("charge", 0.3); p.hutan.sebut("Goa Teratai", "Tersembunyi di balik rumpun bambu", S.state.tugas ?? ""); }
+    } else if (S.state.ajakan) S.set({ ajakan: null });
+    G.u.uNyala.value = (0.72 + 0.28 * THREE.MathUtils.smoothstep(9 - jauh, 0, 5)) * (0.9 + 0.1 * Math.sin(T * 0.9));
+    if (G.pandang.distanceTo(p.kam.f) > 13) return; this.debu += dt;
+    while (this.debu > 0.13) {
+      this.debu -= 0.13; const u = Math.random();
+      p.fx.emit({ n: 1, pos: new V(G.pandang.x + rnd(-2.4, 3.2), B.GOA.y + rnd(0.4, 5), G.pandang.z + rnd(0, 2.6)), dir: new V(0.3, -0.12, 0.1), cone: 0.8, speed: [0.04, 0.2], life: [3, 6], size: [0.04, 0.02], colors: ["#fff4cf", "#ffdf9a"], gain: 1.8, alpha: 0.75 });
+      if (u < 0.3) p.fx.emit({ n: 1, pos: G.celah[Math.floor(Math.random() * 3)], spread: 0.18, dir: new V(0.6, 0.25, 0.8), cone: 0.3, speed: [0.25, 0.6], drag: 0.7, life: [1.6, 2.8], size: [0.16, 0.44], colors: ["#dfeedd"], kind: "puff", add: false, alpha: 0.13 });
+      if (u > 0.93) p.fx.emit({ n: 1, pos: G.kuntum[Math.floor(Math.random() * G.kuntum.length)], spread: 0.3, dir: new V(0.5, -0.5, 0.2), cone: 0.4, speed: [0.3, 0.7], swirl: 1.2, life: [3.5, 6], size: [0.13, 0.12], colors: ["#fffaf0", "#ffe6b0"], kind: "leaf", add: false });
+    }
+  }
+
   suasana() {
     const p = this.p, { air, nyala, jendela } = this.isi, siang = 1 - p.waktu * 0.72;
     p.suasana();
     p.surya.color.lerp(madu, 0.46 * siang); p.surya.intensity *= 0.94;
     p.langit.groundColor.lerp(pucuk, 0.41 * siang); p.langit.intensity *= 1.17;
     const f = p.scene.fog as THREE.Fog; f.color.lerp(kabut, 0.48 * siang); f.far -= 10;
-    p.unggun.intensity = p.gaib.intensity = 0; p.sinar.redup(0.64);
+    p.unggun.intensity = 0; p.sinar.redup(0.64);
+    p.gaib.position.copy(this.isi.goa.cahaya); p.gaib.color.set("#ffe2b0"); p.gaib.intensity = 15 * this.isi.goa.u.uNyala.value;
     air.uSurya.value.copy(p.air.uSurya.value);
     air.uDalam.value.copy(p.air.uDalam.value).lerp(dalam, 0.87 * siang);
     air.uDangkal.value.copy(p.air.uDangkal.value).lerp(dangkal, 0.74 * siang);
@@ -116,7 +150,7 @@ export class DesaBambu {
   update(dt: number) {
     const p = this.p, a = p.pemain.pos, x = a.x - B.HX, { air, kincir } = this.isi;
     if (p.bebas && a.z < B.PINTU.z && Math.abs(x - B.PINTU.x) < 1.4) this.kembali();
-    p.balai.diDesa();
+    p.balai.diDesa(); this.goa(dt);
     kincir.rotation.x -= dt * 0.42;
     air.update(dt); air.reflektor.visible = p.lod.tampak(air.titik, 1.6); p.lod.angka.pantul = air.reflektor.visible;
     p.g.sound.jarak(0, Math.max(0, 1 - Math.max(0, B.tepiAir(x, a.z)) / 6.5), 0);

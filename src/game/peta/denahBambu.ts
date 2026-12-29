@@ -9,7 +9,7 @@ import { jarakGaris, type Alas, type P2, type Tempat } from "./denah";
 
 export const HX = -540, BATAS = -470;
 export const X0 = -20, X1 = 20, Z0 = -20, Z1 = 20;
-export const WILAYAH: Tempat = { x0: HX + X0, x1: HX + X1, z0: Z0, z1: Z1, kiri: HX - 15.4, kanan: HX + 14.6, belakang: -18.9, depan: 17.5 };
+export const WILAYAH: Tempat = { x0: HX - 26, x1: HX + X1, z0: Z0, z1: Z1, kiri: HX - 25.6, kanan: HX + 14.6, belakang: -18.9, depan: 17.5 };
 /** pintu ke Lembah di ujung utara; TIBA = tempat berdiri saat baru masuk, menghadap selatan. */
 export const PINTU = { x: 4.4, z: -18.1 }, TIBA = { x: 4.5, z: -16 };
 export const GERBANG = { x: 4.4, z: -17.5, w: 1.72 };
@@ -48,11 +48,13 @@ export const JALAN: [P3[], number][] = [
   // dua undakan kecil di barat, di sela rumah, jadi desanya bisa dikelilingi tanpa berbalik
   [[[-8.6, -10.1, 7.8], [-8.9, -8.2, 6.9], [-8.3, -5.6, 5.5], [-8.7, -2.8, 4.1], [-8.6, 0.3, 3.7]], 0.68],
   [[[-8.6, 0.3, 3.7], [-8.2, 2.2, 3.0], [-8.9, 4.4, 1.8], [-8.3, 6.8, 0.6], [-8.4, 9.1, 0.15]], 0.68],
+  // setapak tersembunyi: masuk ke rumpun bambu di ujung teras, berkelok turun ke goa keramat di lereng bawah
+  [[[-12.8, -0.6, 3.7], [-14.6, 0.5, 3.6], [-16.2, 1.5, 3.1], [-17.3, 3.0, 2.4], [-18.2, 4.7, 1.75], [-19.6, 6.0, 1.25], [-21.4, 6.8, 1.0]], 0.6],
   [[[2.0, 15.0, 0.35], [2.0, 16.4, 0.35], [-0.6, 16.7, 0.35]], 0.8],
 ];
 /** jarak ke tepi jalan terdekat (negatif di atas jalan) dan tinggi jalannya. */
 export function diJalan(x: number, z: number) { let d = 1e9, y = 0; for (const [P, w] of JALAN) { const q = diGaris(P, x, z); if (q.d - w < d) { d = q.d - w; y = q.y; } } return { d, y }; }
-const HALAMAN = [[-1.8, 0.2, 3.7, 1.7], [4.9, -12.6, 1.9, 2.0], [-2.2, 8.7, 2.9, 1.2], [0.6, 16.3, 2.4, 0.9]] as const;
+const HALAMAN = [[-1.8, 0.2, 3.7, 1.7], [4.9, -12.6, 1.9, 2.0], [-2.2, 8.7, 2.9, 1.2], [0.6, 16.3, 2.4, 0.9], [-21.9, 6.6, 1.9, 1.3]] as const;
 export function dekatJalan(x: number, z: number) { let d = diJalan(x, z).d; for (const [a, b, r, s] of HALAMAN) d = Math.min(d, (Math.hypot((x - a) / r, (z - b) / s) - 1) * Math.min(r, s)); return d; }
 export const pasir = (x: number, z: number) => 1 - halus(-0.24, 0.34, dekatJalan(x, z) + 0.09 * Math.sin(1.8 * x + 2 * z) + 0.05 * Math.cos(x * 3 - z * 3.5));
 export const rimbun = (x: number, z: number) => 0.2 * halus(15, 19, Math.max(Math.abs(x), -z));
@@ -78,13 +80,29 @@ export const tepiAir = (x: number, z: number) => Math.min(tepiKali(x, z), tepiAn
 /** poros kincir: di sisi timur penggilingan, sudunya masuk ke anak kali. */
 export const KINCIR = { x: 14.15, y: 7.85, z: -16.3, r: 1.49 };
 
+/* ---------- goa keramat ---------- */
+/** muka goa di lereng bawah, jauh di barat dan hampir tiga satuan di bawah teras tengah, di balik rumpun bambu: `x, z` = tengah ambangnya, `y` = lantainya, `putar` = arah hadapnya (selatan agak timur, jadi terbaca dari kedua arah kamera).
+ *  `batu` = batu besar yang menutup mulutnya; `w` = setengah lebar mukanya. */
+export const GOA = { x: -23.6, z: 4.6, y: 1.0, putar: 0.62, w: 4.6, batu: { x: -22.87, z: 5.62, r: 1.22 } };
+const gx = Math.sin(GOA.putar), gz = Math.cos(GOA.putar);
+/** letak menurut muka goa: `s` = jarak di depannya, `t` = ke kanan. */
+export const depanGoa = (x: number, z: number) => ({ s: (x - GOA.x) * gx + (z - GOA.z) * gz, t: (x - GOA.x) * gz - (z - GOA.z) * gx });
+export const diGoa = (s: number, t: number, y = 0): [number, number, number] => [GOA.x + gx * s + gz * t, GOA.y + y, GOA.z + gz * s - gx * t];
+/** pelataran kecil yang rata, lalu tebingnya. Di belakang mulut goa tebingnya mundur, jadi lorongnya punya ruang. */
+function tanahGoa(x: number, z: number, h: number) {
+  if (x > -14 || z < -8 || z > 11.5) return h; const { s, t } = depanGoa(x, z), a = Math.abs(t);
+  const rata = Math.hypot(t / 1.65, s - 1.7); h += (GOA.y - h) * (1 - halus(2.3, 4.6, rata + 0.3 * Math.sin(t * 1.9)));
+  const mundur = 0.8 * (1 - halus(1.3, 2.0, a)), tebing = halus(0.15, -0.6, s + mundur + 0.12 * Math.sin(t * 2.3)) * halus(5.8, 4.1, Math.abs(t + 0.2) + 0.3 * Math.sin(s * 1.3)) * halus(-10, -5, s);
+  return h + Math.max(0, GOA.y + 5.5 - 0.16 * t + 0.4 * Math.sin(t * 1.1 + 1) + 0.25 * Math.sin(s * 1.4) - h) * tebing;
+}
+
 /* ---------- lereng ---------- */
 /** lereng tanpa jalan, rumah, dan air. */
 export function lereng(x: number, z: number) {
   const s = z + 0.62 * Math.sin(x * 0.42 + 0.8) + 0.3 * Math.sin(x * 1.05 + 2), naik = Math.max(0, -16.4 - s), turun = Math.max(0, z - 18 + 0.4 * Math.sin(x * 0.7));
   const teras = BAWAH + (TENGAH - BAWAH) * (1 - halus(2.0, 4.1, s)) + (ATAS - TENGAH) * (1 - halus(-9.0, -6.6, s)), landai = BAWAH + 8.2 * (1 - halus(-19, 11, z)) + 0.5 * Math.sin(x * 0.5 + z * 0.4) * halus(9, 4, z);
   const sisi = halus(11, 16.5, Math.abs(x + 1.4)), kering = halus(1, 6, tepiKali(x, z));
-  return teras + (landai - teras) * sisi + 0.84 * naik * naik / (naik + 1.6) - 0.6 * turun * turun / (turun + 1.2) + (2.6 * halus(15.5, 26, -x) - 1.2 * halus(16, 26, x)) * kering + 0.1 * Math.sin(x * 0.7) * Math.cos(z * 0.58) * kering;
+  return tanahGoa(x, z, teras + (landai - teras) * sisi + 0.84 * naik * naik / (naik + 1.6) - 0.6 * turun * turun / (turun + 1.2) + (2.6 * halus(15.5, 26, -x) - 1.2 * halus(16, 26, x)) * kering + 0.1 * Math.sin(x * 0.7) * Math.cos(z * 0.58) * kering);
 }
 export function dasar(x: number, z: number) {
   let h = lereng(x, z);
@@ -111,6 +129,7 @@ export function tertutup(x: number, z: number) {
   if (diTitian(x, z)) return Math.abs(x - TITIAN.x) > TITIAN.lebar / 2 - 0.28;
   if (diSerambi(x, z)) return false;
   if (tepiAir(x, z) < 0.28) return true;
+  if (x < -15.4 && Math.hypot(x - diGoa(2.1, 0)[0], (z - diGoa(2.1, 0)[2]) * 1.1) > 2.5 && diJalan(x, z).d > 0.5) return true;
   return diJalan(x, z).d > -0.12 && (z < -16.9 || curam(x, z) > 0.62);
 }
 export const alas = (x: number, z: number): Alas => (diTitian(x, z) || diSerambi(x, z) ? "kayu" : pasir(x, z) > 0.5 ? "tanah" : "rumput");

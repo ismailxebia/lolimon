@@ -243,3 +243,15 @@ Lalu lihat langsung di browser:
 - **Kali kecil berhenti sebelum sampai ke sungai.** Bentuk tepi sungai menimpa alur kalinya dan menjadi tanggul. Gali alur kali paling akhir di `dasar()`, lebarkan di muara, turunkan airnya sampai sama dengan `AIR`, lalu larutkan pitanya di atas permukaan sungai.
 - **Air terapung di atas tanah.** Bibir alur harus selalu lebih tinggi dari airnya, dan tepi pita air memudar menurut kedalaman (`muka air - dasar`), bukan dipotong lurus.
 - **Garis melintang seperti anyaman di air.** Skala pola arus berubah di sepanjang aliran. Jumlahkan dulu panjangnya menurut arus, lalu pakai satu skala.
+- **Sorot matahari tidak kelihatan.** Titik jatuhnya tepat di balik benda besar. Taruh di tanah terbuka di depannya, dan pastikan tidak ada tajuk pohon di antara titik itu dan matahari.
+- **Batu tampak melayang di tepi lereng.** Tanah di bawahnya sudah turun. Susun dari bawah: batu terbesar setengah terkubur, yang lebih kecil menumpang di atasnya.
+
+## Goa atau bangunan yang dipahat di tebing
+
+Contohnya Goa Teratai di Desa Bambu (`goaCat.ts` untuk pahatannya, `goaBangun.ts` untuk bentuknya, `GOA` di `denahBambu.ts` untuk letaknya).
+
+- Tinggi pahatan dilukis dulu, lalu dipakai untuk bentuk 3D dan warnanya sekaligus. Relief, batu liar, dan lumutnya jadi satu bongkah.
+- Mukanya diputar di antara kamera lurus dan isometrik (sekitar 35 derajat), supaya terbaca di keduanya.
+- Lorongnya semu: bidang gelap di belakang mulut, tanpa melubangi tanah.
+- Jangan dinding datar dengan panel kotak yang kembar. Beri satu bentuk besar yang jadi tokohnya (di sini wajah raksasa), tonjolan yang dalamnya berbeda, dan satu sisi yang rusak.
+- Tempat rahasia harus jauh dari rumah, lebih rendah atau lebih tinggi, dan tertutup tanaman dari jalan utama. Rumpun di garis pandang kamera tersibak sendiri saat pemain sampai, asal jaraknya lebih dari 4,5 satuan di depan pemain; yang lebih dekat justru menutupi pemain.

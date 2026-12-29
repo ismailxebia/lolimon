@@ -11,6 +11,7 @@ import { bangunRumah, buluh } from "./bambuRumah";
 import { texBatu, texTeratai } from "./cat";
 import { AIR, type Halangan } from "./denah";
 import * as B from "./denahBambu";
+import { bangunGoa } from "./goaBangun";
 import { tajuk } from "./hutanBangun";
 import { catHutan } from "./hutanCat";
 import { texCadas } from "./lembahCat";
@@ -27,9 +28,13 @@ const jepit = (a: number, b: number, x: number) => Math.max(a, Math.min(b, x));
 /** [x, z, tinggi]. Yang tinggi berdiri di utara dan barat, di belakang desa dilihat kamera. Yang di kaki dinding teras pendek: pucuknya hanya mengintip dari bibir teras di atasnya. */
 const RUMPUN: [number, number, number][] = [
   [-13.6, -14.6, 7.4], [-5.0, -16.6, 7.8], [1.6, -16.8, 7.2], [7.6, -18.6, 7.0], [-11.8, -17.0, 8.2], [11.0, -19.9, 7.0], [17.4, -17.6, 6.4], [17.6, -13.2, 4.8],
-  [-15.8, -9.6, 7.2], [-16.4, -5.2, 7.6], [-16.2, -0.6, 7.0], [-16.4, 4.0, 6.6], [-16.0, 8.6, 6.0],
-  [3.2, -5.8, 4.3], [6.0, -4.9, 4.1], [-6.3, -6.6, 4.0], [-11.0, -6.8, 3.8], [2.6, 4.6, 3.8], [5.8, 5.0, 3.6], [-5.9, 4.1, 3.7], [-15.2, 3.2, 4.0],
+  [-15.8, -9.6, 7.2], [-16.4, -5.2, 7.6], [-15.6, -1.0, 6.4], [-17.6, 0.3, 6.6], [-18.9, 0.9, 6.2], [-20.6, -1.6, 6.6], [-24.0, -1.6, 6.8], [-29.4, 4.4, 6.6], [-29.8, 8.2, 6.2],
+  // tirai goa: dari teras ia menutup muka goanya, dan tersibak sendiri saat pemain berdiri di depannya
+  [-17.8, 9.9, 7.2], [-16.2, 8.6, 7.0],
+  [3.2, -5.8, 4.3], [6.0, -4.9, 4.1], [-6.3, -6.6, 4.0], [-11.0, -6.8, 3.8], [2.6, 4.6, 3.8], [5.8, 5.0, 3.6], [-5.9, 4.1, 3.7],
 ];
+/** ruang terbuka di depan muka goa: tidak ada bambu, pohon, atau semak tinggi yang berdiri di antara mulutnya dan kamera. */
+const diMukaGoa = (x: number, z: number, jauh: number) => { const { s, t } = B.depanGoa(x, z); return s > -0.9 && s < jauh && Math.abs(t) < 4.6 + s * 0.1; };
 /** akar bersama untuk batang dan rimbunannya; cabang mengikuti buku bambu, ranting memakai angin, bayang, dan LOD bawaan hutan. */
 async function rumpun(grup: THREE.Group, pohon: Tajuk[], rintang: Halangan, lod: Lod, jeda: Jeda) {
   const tex = texBambu(true), batang = Bak.dari(tex), daun = new Kartu(), tempat = [...RUMPUN], dekat = tempat.length, acak = rng(981);
@@ -37,7 +42,7 @@ async function rumpun(grup: THREE.Group, pohon: Tajuk[], rintang: Halangan, lod:
   for (let i = 0; i < 9; i++) tempat.push([-19 - acak() * 2.4, -15 + i * 2.9, 6.6 + acak() * 2.4]);
   for (let i = 0; i < tempat.length; i++) {
     const [x, z, h] = tempat[i], rd = rng(540 + i), X = W(x), akrab = i < dekat;
-    if (B.tepiAir(x, z) < 0.8 || B.dekatJalan(x, z) < 1.1) continue;
+    if (B.tepiAir(x, z) < 0.8 || B.dekatJalan(x, z) < 1.1 || (!akrab && diMukaGoa(x, z, 7))) continue;
     pohon.push({ x, z, r: 2.1 }); if (akrab) rintang.tambahBulat(X, z, 0.62);
     // tinggi untuk aturan menyingkir dikurangi: rumpun baru menipis kalau benar-benar menutupi pemain
     const akar: [number, number, number] = [X, z, B.dasar(x, z) + h - 2.2]; daun.akar = akar;
@@ -126,8 +131,8 @@ function batuan(grup: THREE.Group, lod: Lod) {
   // ambang batu melintang di tiap jatuhan anak kali
   { let lalu = 1e9; for (let z = -20; z < 9; z += 0.05) { const i = B.ANAK.findIndex((q) => q[1] > z), [a, b] = B.ANAK[i - 1], [c, d] = B.ANAK[i], x = a + ((c - a) * (z - b)) / (d - b), y = B.anak(x, z).y; if (y < lalu - 0.02 && lalu < 1e8 && Math.abs(z - B.KINCIR.z) > 1.7) for (const e of [-1.0, -0.66, -0.2, 0.4, 0.7, 1.05]) if (rd() < 0.62) taruh(x + e + R(-0.1, 0.1), z + R(-0.12, 0.12), R(0.2, 0.36), 0.35); lalu = Math.min(lalu, y); if (y < lalu + 0.02) z += 0.12; } }
   // runtuhan di dinding teras dan kakinya
-  for (let i = 0, n = 0; i < 9000 && n < 190; i++) { const x = R(-17, 17), z = R(-10, 6), c = B.curam(x, z); if (c < 0.75 || B.dekatJalan(x, z) < 0.3 || B.tepiAir(x, z) < 0.5) continue; n++; taruh(x, z, 0.16 + rd() ** 2 * 0.62, -0.05); }
-  for (let i = 0, n = 0; i < 1600 && n < 60; i++) { const x = R(-18, 18), z = R(-19, 18), a = B.dekatJalan(x, z); if (a < 0.1 || a > 1.6 || B.tepiAir(x, z) < 0.5) continue; n++; taruh(x, z, 0.08 + rd() ** 3 * 0.3); }
+  for (let i = 0, n = 0; i < 11000 && n < 230; i++) { const x = R(-27, 17), z = R(-10, 8), c = B.curam(x, z); if (c < 0.75 || B.dekatJalan(x, z) < 0.3 || B.tepiAir(x, z) < 0.5 || diMukaGoa(x, z, 2)) continue; n++; taruh(x, z, 0.16 + rd() ** 2 * 0.62, -0.05); }
+  for (let i = 0, n = 0; i < 1900 && n < 70; i++) { const x = R(-24, 18), z = R(-19, 18), a = B.dekatJalan(x, z); if (a < 0.1 || a > 1.6 || B.tepiAir(x, z) < 0.5) continue; n++; taruh(x, z, 0.08 + rd() ** 3 * 0.3); }
   batu.forEach((isi, k) => grup.add(lod.sebar([2, 1, 0].map((q) => bongkah(108 + k * 7, 0.72, q)), bahanBatu(), isi)));
   // lempeng pijak: rapat di jalan yang menurun, jarang di jalan yang rata
   let ke = 0; for (const [P, w] of B.JALAN) for (let i = 1; i < P.length; i++) {
@@ -145,29 +150,31 @@ export async function bangunBambu(rintang: Halangan, lod: Lod, kamera: THREE.Per
   const grup = new THREE.Group(), rumput = new THREE.Group(), pohon: Tajuk[] = [], bangunan = bangunRumah(grup, rintang); await jeda();
   await rumpun(grup, pohon, rintang, lod, jeda);
   const K = kebun(rintang, 9901, (z, x) => B.gelapDepan(x - B.HX, z)), { R } = K, rona = [RONA.hijau, RONA.muda, RONA.zaitun, RONA.kuning, RONA.teduh];
-  const kosong = (x: number, z: number, r: number) => !B.diSerambi(x, z) && !rintang.kotak.some((b) => W(x) > b.x0 - r && W(x) < b.x1 + r && z > b.z0 - r && z < b.z1 + r);
+  const kosong = (x: number, z: number, r: number) => !B.diSerambi(x, z) && !diMukaGoa(x, z, r > 0.2 ? 2.4 : 0.75) && !rintang.kotak.some((b) => W(x) > b.x0 - r && W(x) < b.x1 + r && z > b.z0 - r && z < b.z1 + r);
   // rimba di punggung gunung: makin tinggi makin jauh, menutup seluruh cakrawala
   for (let i = 0; i < 34; i++) { const x = -40 + (i % 17) * 5 + R(-1.4, 1.4), z = -27 - Math.floor(i / 17) * 7 + R(-1.6, 1.6); if (B.tepiAir(x, z) < 1.4 || B.dekatJalan(x, z) < 2) continue; tajuk(K, W(x), z, R(8, 12), rona[(i * 3) % 5]); if (i % 12 === 0) await jeda(); }
-  for (let i = 0; i < 12; i++) tajuk(K, W(-25 - (i % 3) * 4 + R(-1, 1)), -18 + i * 2.7, R(7, 10), rona[(i + 1) % 5]);
+  // di barat goa tajuknya mundur: dari sana matahari masuk ke muka pahatannya
+  for (let i = 0; i < 12; i++) tajuk(K, W(-25 - (i % 3) * 4 + R(-1, 1) - (i > 5 && i < 11 ? 6 : 0)), -18 + i * 2.7, R(7, 10), rona[(i + 1) % 5]);
   for (let i = 0; i < 7; i++) tajuk(K, W(24 + (i % 2) * 4 + R(-1, 1)), -20 + i * 3, R(6, 8.5), rona[(i + 2) % 5]);
   for (const [x, z, h, w] of [[-8.2, -17.9, 7.4, RONA.jingga], [-15.6, -12.4, 6.0, RONA.muda], [13.9, -21.6, 7.0, RONA.hijau], [18.4, -9.0, 4.6, RONA.zaitun], [-17.4, 11.6, 5.2, RONA.hijau], [18.2, -3.6, 3.8, RONA.kuning]] as const) { pohon.push({ x, z, r: h * 0.36 }); K.pohon(W(x), z, h, h * 0.36, w, hemat(80, 105)); }
   await jeda();
   // semak: di dinding teras dan sela-sela, pendek dan tidak pernah menindih jalan
-  for (let i = 0, n = 0; i < 6000 && n < hemat(70, 86); i++) { const x = R(-17, 17), z = R(-17, 10.5), c = B.curam(x, z), r = c > 0.7 ? R(0.3, 0.62) : R(0.34, 0.78); if (!kosong(x, z, r * 0.7) || B.dekatJalan(x, z) < r + 0.32 || B.tepiAir(x, z) < r * 0.6 || (c < 0.5 && i % 4)) continue; n++; K.semak(W(x), z, r, rona[n % 5], n % 7 === 0 ? "pink" : n % 9 === 0 ? "putih" : n % 2 ? "runcing" : "daun", false); }
+  for (let i = 0, n = 0; i < 7400 && n < hemat(84, 106); i++) { const x = R(-28, 17), z = R(-17, 10.5), c = B.curam(x, z), r = c > 0.7 ? R(0.3, 0.62) : R(0.34, 0.78); if (!kosong(x, z, r * 0.7) || B.dekatJalan(x, z) < r + 0.32 || B.tepiAir(x, z) < r * 0.6 || (c < 0.5 && i % 4)) continue; n++; K.semak(W(x), z, r, rona[n % 5], n % 7 === 0 ? "pink" : n % 9 === 0 ? "putih" : n % 2 ? "runcing" : "daun", false); }
   for (let i = 0, n = 0; i < 1200 && n < hemat(66, 84); i++) { const x = R(-20, 24), z = R(14.4, 28); if (B.tepiAir(x, z) < 0.7 || B.dekatJalan(x, z) < 1.6 || (z < 18.6 && Math.abs(x - 1) < 6)) continue; n++; K.semak(W(x), z, R(0.55, 1.2), rona[n % 5], n % 6 === 0 ? "pink" : "daun", false); }
   // kebun kecil di pekarangan: baris sayur di tanah gembur
   for (const [cx, cz] of [[-12.4, -13.6], [4.4, -1.6], [-5.6, 5.6]]) for (let a = 0; a < 3; a++) for (let b = 0; b < 5; b++) K.helai(W(cx + b * 0.34 - 0.7), cz + a * 0.44, 0.34, b % 5 === 2 ? 7 : 3, [1.0, 1.08, 0.72]);
   await jeda();
   for (let i = 0, n = 0; i < 26000 && n < hemat(3300, 4700); i++) {
-    if (i % 1600 === 0) await jeda(); const x = R(-19, 19), z = R(-19.5, 23), d = B.tepiAir(x, z), t = B.dekatJalan(x, z); if (t < 0.02 || d < -0.2 || !kosong(x, z, 0.05)) continue;
+    if (i % 1600 === 0) await jeda(); const x = R(-28, 19), z = R(-19.5, 23), d = B.tepiAir(x, z), t = B.dekatJalan(x, z); if (t < 0.02 || d < -0.2 || !kosong(x, z, 0.05)) continue;
     const c = B.curam(x, z); if (c > 1.1 && i % 3) continue; if (B.tepiAnak(x, z) < 0.45 && (B.tepiAnak(x, z) < 0.05 || i % 3)) continue; n++; const pt = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.6) * Math.cos(z * 0.8 + x * 0.23), bunga = t < 0.9 && Math.sin(x * 1.8 + z) > 0.4 && i % 6 === 0;
     K.helai(W(x), z, d < 0.4 ? R(0.6, 1.0) : R(0.3, 0.54) * (0.8 + pt * 0.4), d < 0.4 ? (i % 3 ? 8 : 9) : bunga ? (i % 4 ? 6 : 4) : i % 4, [0.84 + pt * 0.12, 0.9 + pt * 0.1, 0.78]);
   }
+  const goa = bangunGoa(grup, K, rintang); await jeda();
   const hidup = new THREE.Group(); K.selesai(hidup, rumput, lod);
   if (HP) for (const o of [...hidup.children]) { if (!(o instanceof THREE.Mesh) || !o.geometry.hasAttribute("aAkar")) continue; hidup.remove(o); hidup.add(tanpaPantul(petakkan(o, 12), (b) => b.max.z < -8)); }
   rumput.traverse((o) => o.layers.set(1)); grup.add(hidup, rumput); batuan(grup, lod); await jeda();
   await tanah(grup, rintang, pohon, jeda);
   const air = buatAir(kamera, { nama: "AirBambu", lx: W(-32), lz: 8, lw: 64, lh: 11, dasar: (x, z) => B.dasar(x - B.HX, z), darat: () => false, juram: [W(60), -90], arus: "vec2(-0.40, 0.04)", terjun: false, bidang: [120, 7.6, W(0), 13] });
-  grup.add(air.grup, anakKali(air)); return { ...bangunan, grup, air };
+  grup.add(air.grup, anakKali(air)); return { ...bangunan, grup, air, goa };
 }
 export type IsiBambu = Awaited<ReturnType<typeof bangunBambu>>;

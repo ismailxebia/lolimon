@@ -53,7 +53,7 @@ const LOKASI: Record<Lokasi, { x: number; kanan: number; kiri: number; belakang:
   kampung: { x: 0, kanan: 24, kiri: 20, belakang: 14.2, depan: 14.6, matahari: MATAHARI, jatuh: [1.1, -0.77] },
   hutan: { x: HX, kanan: 26, kiri: 25, belakang: 15.2, depan: 14.6, matahari: MATAHARI, sorot: SOROT_HUTAN, jatuh: [1.1, -0.77] },
   candi: { x: HX_CANDI, kanan: 21, kiri: 21, belakang: 17.5, depan: 15.5, matahari: MATAHARI_CANDI, sorot: SOROT_CANDI, jatuh: [1.3, -0.63] },
-  bambu: { x: HX_BAMBU, kanan: 24, kiri: 24, belakang: 24, depan: 21, matahari: MATAHARI, sorot: SOROT_BAMBU, jatuh: [1.1, -0.77] },
+  bambu: { x: HX_BAMBU, kanan: 24, kiri: 35, belakang: 24, depan: 21, matahari: MATAHARI, sorot: SOROT_BAMBU, jatuh: [1.1, -0.77] },
   balai: { x: HX_BALAI, kanan: 4, kiri: 4, belakang: 3, depan: 3, matahari: MATAHARI_BALAI, sorot: SOROT_BALAI, jatuh: [1.45, -0.25] },
   lembah: { x: HX_LEMBAH, kanan: 25, kiri: 24, belakang: 21, depan: 21, matahari: MATAHARI, sorot: SOROT_LEMBAH, jatuh: [1.1, -0.77] },
   situs: { x: HX_SITUS, kanan: 60, kiri: 60, belakang: 60, depan: 60, matahari: BULAN_SITUS, sorot: SOROT_SITUS, jatuh: [1.09, -0.18] },
@@ -367,7 +367,7 @@ export class Peta {
   /** analog di layar sentuh: kanan dan bawah menurut layar; (0, 0) = dilepas. */
   setir(kanan: number, bawah: number) { this.stik.x = kanan; this.stik.y = bawah; }
   /** ajak bicara yang terdekat (tombol Enter, spasi, E, atau tombol di layar). */
-  sapa() { if (!this.bebas) return; if (this.diHutan) { const o = this.terdekat(); if (o && o !== "arga") void this.obrol(o); else if (this.hutan.diAltar && !this.g.store.state.cerita.kosong) void this.hutan.doa(); return; } if (this.diCandi) { this.candi.sapa(); return; } if (this.diSitus) return; const d = this.terdekat(); if (d === "arga") void this.temuiArga(); else if (d) void this.obrol(d); }
+  sapa() { if (!this.bebas) return; if (this.diHutan) { const o = this.terdekat(); if (o && o !== "arga") void this.obrol(o); else if (this.hutan.diAltar && !this.g.store.state.cerita.kosong) void this.hutan.doa(); return; } if (this.diCandi) { this.candi.sapa(); return; } if (this.di === "bambu") { this.bambu.sapa(); return; } if (this.diSitus) return; const d = this.terdekat(); if (d === "arga") void this.temuiArga(); else if (d) void this.obrol(d); }
   terdekat(): Orang | "arga" | undefined {
     if (this.diSitus) return;
     const p = this.pemain.pos; let m = 1.55, h: Orang | "arga" | undefined; for (const o of this.wargaDiSini) if (o.a.visible && !o.sibuk) { const d = o.a.pos.distanceTo(p); if (d < m) { m = d; h = o; } } if (this.di === "kampung" && this.arga.pos.distanceTo(p) < Math.max(m, 2.6)) h = "arga"; return h;

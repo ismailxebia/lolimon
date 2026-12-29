@@ -61,3 +61,17 @@ test("Desa Bambu: anak kali mengalir tanpa putus sampai ke kali besar", () => {
   // bibir di kiri dan kanan alur lebih tinggi dari airnya, kecuali di muara
   for (let i = 1; i < B.ANAK.length; i++) { const [a, b] = B.ANAK[i - 1], [c, d] = B.ANAK[i], L = Math.hypot(c - a, d - b); if (d < -20 || d > 8) continue; for (const e of [-1.12, 1.12]) { const u = c - ((d - b) / L) * e, v = d + ((c - a) / L) * e, q = B.anak(u, v); if (q.d > 1 && q.d < 1.3) assert.ok(B.dasar(u, v) > q.y, `air terapung di ${u.toFixed(1)},${v.toFixed(1)}`); } }
 });
+
+test("Desa Bambu: goa keramat bisa didatangi, tapi batunya menutup mulutnya", async () => {
+  const r = new Halangan(B.WILAYAH, (x, z) => B.tertutup(x - B.HX, z)); await bangunBambu(r, new Lod(), new PerspectiveCamera(), jeda);
+  const tiba: P2 = [B.TIBA.x, B.TIBA.z], depan: P2 = [-21.2, 6.9]; assert.ok(B.TENGAH - B.GOA.y > 2.5 && B.RUMAH.every((q) => Math.hypot(q.x - B.GOA.x, q.z - B.GOA.z) > 9), "goanya di bawah teras dan jauh dari rumah"); lewat(r, B.HX, tiba, depan); lewat(r, B.HX, depan, [B.PINTU.x, B.PINTU.z - 0.2]);
+  // telusuri semua tempat yang bisa dicapai dari depan goa: tidak ada yang masuk ke mulutnya atau turun ke lereng barat
+  const L = 0.2, kunci = (i: number, j: number) => `${i},${j}`, antre: P2[] = [[0, 0]], sudah = new Set([kunci(0, 0)]); let n = 0;
+  while (antre.length) {
+    const [i, j] = antre.pop()!, x = depan[0] + i * L, z = depan[1] + j * L; if (x > -13) continue; n++;
+    const { s, t } = B.depanGoa(x, z); assert.ok(!(s < 0.7 && Math.abs(t) < 4), `tembus ke dinding goa di ${x.toFixed(1)},${z.toFixed(1)}`);
+    assert.ok(x > -25.6 && z < 9.4 && (x > -19.6 || Math.abs(B.tinggi(x, z) - B.GOA.y) < 0.9) && B.tinggi(x, z) > 0.6, `keluar ke lereng di ${x.toFixed(1)},${z.toFixed(1)}`);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = kunci(i + a, j + b), X = x + a * L, Z = z + b * L; if (!sudah.has(k) && r.bisa(B.HX + X, Z, B.tinggi(x, z))) { sudah.add(k); antre.push([i + a, j + b]); } }
+  }
+  assert.ok(n > 60, `pelatarannya terlalu sempit: ${n}`);
+});
