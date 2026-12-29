@@ -34,7 +34,7 @@ export default function Battle() {
   }, [store]);
 
   return (
-    <main className={css.root} data-sentuh={sentuh} data-fase={s.phase}>
+    <main className={css.root} data-sentuh={sentuh} data-fase={s.phase} data-balon={!!s.balon}>
       <canvas ref={canvas} className={css.canvas} />
       {game && <AdeganDuel s={s} game={game} />}
       {s.phase === "menu" && game && <Menu s={s} game={game} />}
@@ -51,9 +51,9 @@ export default function Battle() {
       )}
       {s.phase === "error" && <div className={css.end}><h2 data-r="lose">Gagal memuat</h2><p>Game ini butuh WebGL 2. {err}</p></div>}
       <div className={css.tools}>
-        {game && s.phase !== "title" && <>
-          {s.phase === "peta" ? <button onClick={(e) => { e.currentTarget.blur(); game.toTitle(); }}>{KE_JUDUL}</button> : <button onClick={() => game.toggleFast()} aria-pressed={s.fast}>{s.fast ? "2x" : "1x"}</button>}
-          <button onClick={(e) => { if (s.phase === "peta") e.currentTarget.blur(); game.toggleSound(); }} aria-pressed={s.sound}>{s.sound ? "Suara nyala" : "Suara mati"}</button>
+        {game && s.phase !== "title" && s.phase !== "peta" && <>
+          <button onClick={() => game.toggleFast()} aria-pressed={s.fast}>{s.fast ? "2x" : "1x"}</button>
+          <button onClick={() => game.toggleSound()} aria-pressed={s.sound}>{s.sound ? "Suara nyala" : "Suara mati"}</button>
         </>}
         <LayarPenuh />
       </div>

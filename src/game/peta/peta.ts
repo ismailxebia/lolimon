@@ -460,8 +460,8 @@ export class Peta {
   }
   private balonLetak() {
     const el = this.balonEl, a = this.pembicara; if (!el || !a) return;
-    const s = this.g.project(a.at(0, a.height + 0.2)), W = window.innerWidth, H = window.innerHeight, x = s.x * W, y = (1 - s.y) * H, w = el.offsetWidth, h = el.offsetHeight, kiri = Math.max(12, Math.min(W - w - 12, x - w * 0.5)), atas = Math.max(H * 0.06, Math.min(H * 0.5, y - h - 46));
-    el.style.transform = `translate(${Math.round(kiri)}px, ${Math.round(atas)}px)`; el.style.setProperty("--ekor", `${Math.max(34, Math.min(w - 34, x - kiri))}px`); el.style.setProperty("--panjang", `${Math.max(12, y - atas - h - 2)}px`); el.style.visibility = "visible";
+    const s = this.g.project(a.at(0, a.height + 0.2)), W = window.innerWidth, H = window.innerHeight, x = s.x * W, y = (1 - s.y) * H, w = el.offsetWidth, h = el.offsetHeight, kiri = Math.max(12, Math.min(W - w - 12, x - w * 0.5)), jeda = Math.max(44, Math.min(88, H * 0.09)), atas = Math.max(H * 0.06, Math.min(H * 0.5, y - h - jeda));
+    el.style.transform = `translate(${Math.round(kiri)}px, ${Math.round(atas)}px)`; el.style.setProperty("--ekor", `${Math.round(Math.max(56, Math.min(w - 56, x - kiri)))}px`); el.style.setProperty("--panjang", `${Math.round(Math.max(12, y - atas - h - 2))}px`); el.style.visibility = "visible";
   }
   private lodT = 0;
   /** angka untuk papan LOD (tombol L). */

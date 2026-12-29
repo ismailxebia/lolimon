@@ -15,16 +15,9 @@ const langgan = (fn: () => void) => {
 };
 export const useSentuh = () => useSyncExternalStore(langgan, () => pernah || matchMedia(kasar).matches, () => false);
 
-/* ---------- bentuk piksel ---------- */
-/** lingkaran berpiksel berdiameter `d` di tengah kotak `n` x `n`, sebagai jalur SVG. */
-const bulat = (n: number, d: number) => {
-  let s = ""; const r = d / 2, t = n / 2;
-  for (let y = 0; y < n; y++) { const b = y + 0.5 - t; if (Math.abs(b) >= r) continue; const w = Math.round(Math.sqrt(r * r - b * b)); if (w) s += `M${t - w} ${y}h${w * 2}v1h${-w * 2}z`; }
-  return s;
-};
-const ALAS = { tepi: bulat(32, 32) + bulat(32, 30), garis: bulat(32, 30) + bulat(32, 27), isi: bulat(32, 27) };
-const KNOP = { tepi: bulat(16, 16) + bulat(16, 14), isi: bulat(16, 14), kilau: "M5 3h6v1h-6zM4 4h2v1h-2z" };
-const PANAH = "M15 3h2v1h-2zM14 4h4v1h-4z";
+/* ---------- bentuk ---------- */
+/** huruf bergaris rata seperti lambang di gamepad. */
+const HURUF = { A: "M4.6 19.5 12 4.5l7.4 15M7.5 14.4h9", B: "M6.8 4.8h6a3.4 3.4 0 0 1 0 6.8h-6zM6.8 11.6h6.9a3.8 3.8 0 0 1 0 7.6H6.8z" };
 
 /** tombol di layar meniru papan ketik, jadi balon, ajakan, dan jurus memakai jalur yang sama. */
 const kirim = (jenis: "keydown" | "keyup", key: string) => window.dispatchEvent(new KeyboardEvent(jenis, { key, code: key, bubbles: true, cancelable: true }));
@@ -53,14 +46,14 @@ export default function Kendali({ s, game }: { s: UiState; game: Game }) {
 }
 
 function Analog({ game, pilih, on }: { game: Game; pilih: boolean; on: boolean }) {
-  const knop = useRef<SVGSVGElement>(null), jari = useRef(-1), lalu = useRef(""), el = useRef<HTMLDivElement>(null);
+  const knop = useRef<HTMLSpanElement>(null), jari = useRef(-1), lalu = useRef(""), el = useRef<HTMLDivElement>(null);
   const lepas = () => { jari.current = -1; lalu.current = ""; game.peta.setir(0, 0); if (knop.current) knop.current.style.transform = ""; if (el.current) el.current.dataset.pegang = "false"; };
   useEffect(() => () => game.peta.setir(0, 0), [game]);
   const gerak = (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation(); if (e.pointerId !== jari.current) return;
     const k = e.currentTarget.getBoundingClientRect(), r = k.width * 0.3; let x = (e.clientX - k.left - k.width / 2) / r, y = (e.clientY - k.top - k.height / 2) / r;
     const L = Math.hypot(x, y); if (L > 1) { x /= L; y /= L; }
-    if (knop.current) knop.current.style.transform = `translate(${x * r}px, ${y * r}px)`;
+    if (knop.current) knop.current.style.transform = `translate(${x * r * 0.56}px, ${y * r * 0.56}px)`;
     const jalan = L > 0.24; game.peta.setir(jalan ? x : 0, jalan ? y : 0);
     // di pilihan balon, analog menggeser pilihan sekali tiap dorongan
     const arah = L > 0.55 ? (Math.abs(x) > Math.abs(y) ? (x > 0 ? "ArrowRight" : "ArrowLeft") : y > 0 ? "ArrowDown" : "ArrowUp") : L < 0.35 ? "" : lalu.current;
@@ -71,11 +64,8 @@ function Analog({ game, pilih, on }: { game: Game; pilih: boolean; on: boolean }
     <div ref={el} className={css.analog} data-on={on} aria-hidden="true"
       onPointerDown={(e) => { e.stopPropagation(); if (jari.current >= 0) return; jari.current = e.pointerId; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* jarinya sudah terangkat */ } e.currentTarget.dataset.pegang = "true"; gerak(e); }}
       onPointerMove={gerak} onPointerUp={selesai} onPointerCancel={selesai} onLostPointerCapture={selesai}>
-      <svg viewBox="0 0 32 32" shapeRendering="crispEdges" fillRule="evenodd">
-        <path d={ALAS.isi} className={css.dasar} /><path d={ALAS.tepi} className={css.tinta} /><path d={ALAS.garis} className={css.krem} />
-        {[0, 90, 180, 270].map((q) => <path key={q} d={PANAH} className={css.krem} transform={`rotate(${q} 16 16)`} />)}
-      </svg>
-      <svg ref={knop} className={css.knop} viewBox="0 0 16 16" shapeRendering="crispEdges" fillRule="evenodd"><path d={KNOP.isi} className={css.krem} /><path d={KNOP.tepi} className={css.tinta} /><path d={KNOP.kilau} fill="#fff" /></svg>
+      <i className={css.cakram} />
+      <span ref={knop} className={css.knop} />
     </div>
   );
 }
@@ -85,9 +75,9 @@ function Tombol({ huruf, teks, siap, besar, on, turun, naik }: { huruf: "A" | "B
   return (
     <button type="button" tabIndex={-1} className={css.tombol} data-h={huruf} data-siap={siap} data-besar={besar} data-on={on} aria-label={teks ? `${huruf}: ${teks}` : huruf}
       onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); if (jari.current >= 0) return; jari.current = e.pointerId; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* jarinya sudah terangkat */ } e.currentTarget.dataset.tekan = "true"; getar(); turun(); }}
+      onTouchEnd={(e) => e.preventDefault()} /* tanpa ini klik susulan browser jatuh ke lapisan yang baru terbuka dan langsung menutupnya */
       onPointerMove={(e) => e.stopPropagation()} onPointerUp={lepas} onPointerCancel={lepas} onLostPointerCapture={lepas}>
-      <svg viewBox="0 0 16 16" shapeRendering="crispEdges" fillRule="evenodd" aria-hidden="true"><path d={KNOP.isi} className={css.warna} /><path d={KNOP.tepi} className={css.tinta} /><path d={KNOP.kilau} className={css.krem} /></svg>
-      <b aria-hidden="true">{huruf}</b>{teks && <span aria-hidden="true">{teks}</span>}
+      <i className={css.muka} aria-hidden="true"><svg viewBox="0 0 24 24"><path d={HURUF[huruf]} /></svg></i>
     </button>
   );
 }

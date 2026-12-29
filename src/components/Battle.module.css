@@ -302,3 +302,5 @@
 @media (max-height: 480px) and (orientation: landscape) {
   .title[data-ready="true"][data-pilih="false"] { gap: 20px; padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
 }
+/* layar pendek: tombol atas memberi tempat ke balon percakapan */
+@media (orientation: landscape) and (max-height: 520px) { .root[data-balon="true"] .tools { visibility: hidden; } }
