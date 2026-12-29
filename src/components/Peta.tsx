@@ -38,10 +38,12 @@ function TugasHp({ s, teks, on }: { s: UiState; teks: string; on: boolean }) {
   useEffect(() => { if (!on || !kilas) return; const t = setTimeout(() => setKilas(false), 5000); return () => clearTimeout(t); }, [on, kilas]);
   const ganti = () => { kecilKini = buka; setKecil(buka); setKilas(false); try { localStorage.setItem(KECIL, buka ? "1" : "0"); } catch { /* tanpa penyimpanan: cukup diingat selama game terbuka */ } };
   return (
-    <button type="button" className={`${css.tugas} ${css.tugasHp}`} data-on={on} data-buka={buka} data-tim={!s.cerita.kosong} aria-expanded={buka} aria-label={buka ? `Tugas: ${teks}. Ciutkan` : "Buka tugas"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }} onClick={(e) => { e.currentTarget.blur(); ganti(); }}>
+    <button type="button" className={`${css.tugas} ${css.tugasHp}`} data-on={on} data-buka={buka} data-tim={!s.cerita.kosong} aria-expanded={buka} aria-label={buka ? `Tugas: ${teks}. ${s.cerita.awal ? `Batu Sapta ${s.cerita.batu.length} dari ${SAPTA.length}. ` : ""}Ciutkan` : "Buka tugas"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }} onClick={(e) => { e.currentTarget.blur(); ganti(); }}>
       <i aria-hidden="true" />
-      {buka ? <span>{teks}{s.cerita.awal && <Sapta batu={s.cerita.batu} />}</span> : s.cerita.awal && <span>{s.cerita.batu.length}/{SAPTA.length}</span>}
+      {buka && <span>{teks}</span>}
+      {s.cerita.awal && <b>{s.cerita.batu.length}/{SAPTA.length}</b>}
       <em aria-hidden="true" />
+      {buka && s.cerita.awal && <small aria-hidden="true">{SAPTA.map((b) => <s key={b.id} style={{ background: s.cerita.batu.includes(b.id) ? b.warna : undefined }} />)}</small>}
     </button>
   );
 }
@@ -58,7 +60,7 @@ function Kamera({ s, game }: { s: UiState; game: Game }) {
     <div className={css.kamera}>
       <nav aria-label="Kamera">
         <button aria-label={s.lurus ? "Putar kamera ke isometrik" : "Putar kamera ke lurus"} title="Ganti arah (Q)" onClick={(e) => { e.currentTarget.blur(); game.peta.aturArah(!s.lurus); }}><Putar kanan={s.lurus} /></button>
-        <button aria-expanded={buka} onClick={(e) => { e.currentTarget.blur(); setBuka(!buka); }}>Kamera {s.kamera}°</button>
+        <button aria-expanded={buka} onClick={(e) => { e.currentTarget.blur(); setBuka(!buka); }}><span>Kamera </span>{s.kamera}°</button>
       </nav>
       {buka && (
         <div>

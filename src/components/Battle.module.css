@@ -306,3 +306,5 @@
 @media (orientation: landscape) and (max-height: 520px) { .root[data-balon="true"] .tools { visibility: hidden; } }
 /* HP tegak: dua kolom selalu sama lebar, nama jurus dan keterangannya muat satu baris */
 @media (max-width: 480px) { .menu > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } .menu button { column-gap: .4em; } .menu button b, .menu button[data-el] b { font-size: min(1.16em, 5.2vw); } .menu button span { font-size: min(.8em, 3.5vw); } }
+/* lebar tombol layar penuh, supaya tombol kamera di map bisa duduk di sebelahnya; iPhone tidak punya tombol ini */
+.root:has(.tools .penuh) { --penuh: 44px; }

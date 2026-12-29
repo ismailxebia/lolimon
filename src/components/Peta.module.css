@@ -8,12 +8,6 @@
 .tugas { position: absolute; left: calc(2.4vw); top: 3vh; max-width: min(24em, 60vw); display: flex; align-items: center; gap: .6em; padding: .28em .9em .34em .6em; background: linear-gradient(90deg, rgba(26,14,10,.82), rgba(26,14,10,.6) 70%, transparent); color: #ffeec4; font-size: 1.05em; line-height: 1.05; pointer-events: none; opacity: 0; transition: opacity .3s; }
 .tugas[data-on="true"] { opacity: 1; }
 .tugas i { flex: none; width: 9px; height: 9px; rotate: 45deg; background: #f0c257; box-shadow: 0 0 0 2px #3a1a0e, 0 0 0 4px #a8361c; margin-left: .2em; }
-.tugasHp[data-on="true"] { opacity: 1; visibility: visible; }
-.tugasHp > i { flex: none; width: 9px; height: 9px; rotate: 45deg; background: #ffd16f; box-shadow: 0 0 0 2px #3a1a0e, 0 0 0 3px #cf9d55; }
-.tugasHp > em { flex: none; width: 8px; height: 8px; margin: 5px 1px 0 .1em; border: solid #ffd16f; border-width: 2px 0 0 2px; rotate: 45deg; }
-.tugasHp[data-buka="false"] > em { rotate: 225deg; margin: -5px 1px 0 .1em; }
-.tugasHp > span { animation: muncul .18s ease-out; }
-@keyframes muncul { from { opacity: 0; } }
 /* tujuh Batu Sapta di bawah tujuan */
 .sapta { display: flex; align-items: center; gap: .42em; margin-top: .4em; font-size: .95em; line-height: 1; color: #f0c257; }
 .sapta b { width: .62em; height: .62em; rotate: 45deg; background: #4a3a32; box-shadow: 0 0 0 1px #1a0e0a; }
@@ -95,18 +89,28 @@
 @media (orientation: landscape) { [data-sentuh="true"] .tugas { left: env(safe-area-inset-left); padding-left: 14px; top: calc(12px + 2.75em + env(safe-area-inset-top)); } }
 /* layar sentuh: Lewati di atas tombol A, tidak pernah di belakangnya */
 [data-sentuh="true"] .lewati { bottom: max(6vh + 5.4em, 124px + env(safe-area-inset-bottom)); }
-/* tujuan di layar sentuh: sebingkai dengan tombol Tim dan duduk di bawahnya; ketuk untuk menciutkan atau membuka */
+/* layar sentuh: Tim, kamera, dan layar penuh satu baris; tujuannya satu bilah tipis di bawahnya */
+[data-sentuh="true"] .kamera { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + var(--penuh, 0px) + env(safe-area-inset-right)); }
+[data-sentuh="true"] .kamera > div { margin: 16px calc(6px - var(--penuh, 0px)) 0 0; }
+@media (max-width: 350px) { [data-sentuh="true"] .kamera nav span { display: none; } }
 [data-sentuh="true"] .tugas.tugasHp {
-  left: calc(16px + env(safe-area-inset-left)); top: calc(66px + env(safe-area-inset-top));
-  gap: .7em; min-height: 40px; max-width: min(23em, 46vw); padding: .45em .8em .5em;
-  font-size: clamp(16px, 4.2vmin, 19px); line-height: 1.2; text-align: left; pointer-events: auto;
-  background: rgba(26,14,10,.88); box-shadow: 0 0 0 2px #1a0e0a, 0 0 0 4px #a5742c, 0 0 0 6px #1a0e0a;
-  visibility: hidden; transition: opacity .2s, visibility .2s;
+  left: calc(12px + env(safe-area-inset-left)); top: calc(62px + env(safe-area-inset-top));
+  gap: 11px; min-height: 38px; max-width: min(30em, 56vw); padding: 7px 12px 8px;
+  font-size: 17px; line-height: 1.2; text-align: left; text-wrap: pretty; text-shadow: 0 1px 2px #0c0604;
+  background: rgba(20,12,9,.76); box-shadow: inset 0 0 0 1px rgba(208,154,74,.55), 0 2px 8px rgba(8,4,2,.35);
+  pointer-events: auto; visibility: hidden; transition: opacity .2s, visibility .2s;
 }
 [data-sentuh="true"] .tugas.tugasHp[data-on="true"] { visibility: visible; }
-.tugasHp::before { content: ""; position: absolute; inset: -6px; } /* bidang ketuk sampai ke tepi bingkai */
-.tugasHp > span { min-width: 0; }
-.tugasHp .sapta b[data-ada="true"] { animation: none; } /* kalau tidak, batunya muncul ulang tiap panel dibuka */
-@media (orientation: portrait) and (max-width: 820px) { [data-sentuh="true"] .tugas.tugasHp { max-width: calc(100vw - 174px); gap: .5em; padding-inline: .55em; } .tugasHp .sapta { gap: .26em; } }
-@media (orientation: portrait) and (max-width: 340px) { .tugasHp .sapta b { display: none; } .tugasHp .sapta span { margin: 0; } }
-@media (orientation: portrait) and (max-width: 370px) { [data-sentuh="true"] .tugas.tugasHp { left: 7px; } }
+[data-sentuh="true"] .tugas.tugasHp:active { background: rgba(58,30,16,.9); }
+.tugasHp::before { content: ""; position: absolute; inset: -4px; } /* bidang ketuk lebih luas dari gambarnya */
+[data-sentuh="true"] .tugasHp > i { width: 7px; height: 7px; margin: 0 2px; background: #ffd16f; box-shadow: 0 0 0 2px #2a140a, 0 0 0 3px #cf9d55; }
+.tugasHp > span { flex: 1; min-width: 0; animation: muncul .18s ease-out; }
+.tugasHp > b { flex: none; font-weight: 400; color: #f0c257; }
+.tugasHp > em { flex: none; width: 7px; height: 7px; margin: 4px 2px 0; border: solid #d9b06a; border-width: 2px 0 0 2px; rotate: 45deg; }
+.tugasHp[data-buka="false"] > em { rotate: 225deg; margin: -4px 2px 0; }
+/* tujuh ruas di tepi bawah: satu untuk tiap Batu Sapta, menyala dengan warnanya */
+.tugasHp > small { position: absolute; left: 1px; right: 1px; bottom: 1px; display: flex; gap: 2px; height: 3px; }
+.tugasHp > small s { flex: 1; background: rgba(255,226,170,.16); }
+@keyframes muncul { from { opacity: 0; } }
+@media (orientation: portrait) and (max-width: 820px) { [data-sentuh="true"] .tugas.tugasHp { max-width: none; } [data-sentuh="true"] .tugas.tugasHp[data-buka="true"] { right: 12px; } }
+[data-sentuh="true"]:has(.kamera > div) .tugas.tugasHp { opacity: 0; visibility: hidden; } /* setelan kamera memakai tempat yang sama */
