@@ -24,7 +24,7 @@ export const TRIO = ["singabara", "merakara", "layangga"];
 const HELAI = ["#cfe070", "#9cc852", "#66a448", "#e0b050"];
 
 export class Hutan {
-  rintang = new Halangan(H.WILAYAH); isi!: IsiHutan; kartu = TRIO.map(() => new Kartu3(1.3));
+  rintang = new Halangan(H.WILAYAH, (x, z) => H.tertutup(x - H.HX, z)); isi!: IsiHutan; kartu = TRIO.map(() => new Kartu3(1.3));
   /** Ki Wana menjaga altar; kupu-kupu di bunganya bisa dikumpulkan adegan. */
   wana!: Orang; orang: Orang[] = []; kupu = new KupuBanyak();
   /** 0..1: tiang cahaya di kebun menguat dan sekelilingnya meredup. */ sorotan = 0;

@@ -59,6 +59,20 @@ export interface Air {
   titik: THREE.Vector3[];
 }
 const f1 = (n: number) => n.toFixed(3);
+/** tirai air yang jatuh dari ketinggian `atas` ke permukaan sungai; bibirnya di z = 0, airnya datang dari belakang. */
+export function airTerjun({ uSurya, uDalam, uGel }: Pick<Air, "uSurya" | "uDalam" | "uGel">, atas: number) {
+  // air terjun: bibir melengkung lalu jatuh, makin ke bawah makin cepat dan makin putih
+  const N = 14, H = atas - AIR, terjun = new THREE.PlaneGeometry(2.3, 1, 8, N), p = terjun.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i), x = p.getX(i), L = 2.4 / (H + 2.4); if (t < L) p.setXYZ(i, x * 0.86, atas + 0.05 - (t / L) ** 6 * 0.18, -2.4 + (t / L) * 2.4); else { const k = (t - L) / (1 - L); p.setXYZ(i, x * (0.86 + k * 0.24), atas - 0.13 - k * (H - 0.1), Math.sqrt(k) * 0.42 + Math.cos(x * 3.0) * 0.1 * k); } }
+  const mt = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uT: angin.uT, uSurya, uDalam, uGel },
+    vertexShader: "varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `varying vec2 u; uniform float uT; uniform vec3 uSurya, uDalam; uniform sampler2D uGel; void main(){ float st = dot(uSurya, vec3(0.3, 0.5, 0.2)); vec2 p = (floor(vec2(u.x * 74.0, u.y * 176.0)) + 0.5) / vec2(74.0, 176.0); float t = 1.0 - p.y, jatuh = smoothstep(0.33, 0.42, t), y = t < 0.36 ? t * 0.55 : 0.198 + pow((t - 0.36) / 0.64, 0.62) * 0.42;
+      // tiga tirai: lembaran tebal pelan, helai panjang, percik cepat
+      float a = texture2D(uGel, vec2(p.x * 0.42 + 0.1, y * 0.5 - uT * 0.30)).b, b = texture2D(uGel, vec2(p.x * 1.25 + a * 0.05, y * 0.62 - uT * 0.52)).b, r = texture2D(uGel, vec2(p.x * 1.0 - a * 0.06, y * 0.8 - uT * 0.44)).a, tepi = min(p.x, 1.0 - p.x) + (b - 0.5) * 0.12 - 0.02 * jatuh; if (tepi < 0.035) discard;
+      float k = a * 0.42 + b * 0.62 + r * 0.16 + smoothstep(0.5, 1.0, t) * 0.12 + smoothstep(0.14, 0.03, tepi) * 0.14; vec3 c = mix(uDalam * 0.55 + vec3(0.0, 0.03, 0.03), vec3(0.30, 0.66, 0.80) * st, smoothstep(0.36, 0.56, k)); c = mix(c, vec3(0.90, 1.02, 1.08) * st, smoothstep(0.56, 0.7, k));
+      c *= mix(0.62, 1.0, jatuh); c += uSurya * smoothstep(0.74, 0.86, k) * 0.5; c = mix(c, vec3(0.97, 1.05, 1.08) * st, smoothstep(0.88, 0.98, t + (r - 0.4) * 0.12 + (b - 0.5) * 0.1)); gl_FragColor = vec4(c, 1.0); }` });
+  return new THREE.Mesh(terjun, mt);
+}
 export function buatAir(kamera: THREE.PerspectiveCamera, tempat = KAMPUNG): Air {
   const { lx: LX, lz: LZ, lw: LW, lh: LH, dasar: tinggi0, darat: tertutup, juram: JURAM } = tempat;
   const cincin = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 99, 0)), uSurya = { value: new THREE.Color("#ffd48a") }, uDalam = { value: new THREE.Color("#2c7fa6") }, uDangkal = { value: new THREE.Color("#9ccfb6") }, uGel = { value: texGelombang() };
@@ -114,17 +128,7 @@ export function buatAir(kamera: THREE.PerspectiveCamera, tempat = KAMPUNG): Air 
   const pk = r.getReflectionCamera(kamera); pk.layers.set(0);
   const grup = new THREE.Group(); grup.add(r);
 
-  // air terjun: bibir melengkung lalu jatuh, makin ke bawah makin cepat dan makin putih
-  const N = 14, H = L2 - AIR, terjun = new THREE.PlaneGeometry(2.3, 1, 8, N), p = terjun.attributes.position;
-  for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i), x = p.getX(i), L = 2.4 / (H + 2.4); if (t < L) p.setXYZ(i, x * 0.86, L2 + 0.05 - (t / L) ** 6 * 0.18, -12.3 + (t / L) * 2.4); else { const k = (t - L) / (1 - L); p.setXYZ(i, x * (0.86 + k * 0.24), L2 - 0.13 - k * (H - 0.1), -9.9 + Math.sqrt(k) * 0.42 + Math.cos(x * 3.0) * 0.1 * k); } }
-  const mt = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uT: angin.uT, uSurya, uDalam, uGel },
-    vertexShader: "varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec2 u; uniform float uT; uniform vec3 uSurya, uDalam; uniform sampler2D uGel; void main(){ float st = dot(uSurya, vec3(0.3, 0.5, 0.2)); vec2 p = (floor(vec2(u.x * 74.0, u.y * 176.0)) + 0.5) / vec2(74.0, 176.0); float t = 1.0 - p.y, jatuh = smoothstep(0.33, 0.42, t), y = t < 0.36 ? t * 0.55 : 0.198 + pow((t - 0.36) / 0.64, 0.62) * 0.42;
-      // tiga tirai: lembaran tebal pelan, helai panjang, percik cepat
-      float a = texture2D(uGel, vec2(p.x * 0.42 + 0.1, y * 0.5 - uT * 0.30)).b, b = texture2D(uGel, vec2(p.x * 1.25 + a * 0.05, y * 0.62 - uT * 0.52)).b, r = texture2D(uGel, vec2(p.x * 1.0 - a * 0.06, y * 0.8 - uT * 0.44)).a, tepi = min(p.x, 1.0 - p.x) + (b - 0.5) * 0.12 - 0.02 * jatuh; if (tepi < 0.035) discard;
-      float k = a * 0.42 + b * 0.62 + r * 0.16 + smoothstep(0.5, 1.0, t) * 0.12 + smoothstep(0.14, 0.03, tepi) * 0.14; vec3 c = mix(uDalam * 0.55 + vec3(0.0, 0.03, 0.03), vec3(0.30, 0.66, 0.80) * st, smoothstep(0.36, 0.56, k)); c = mix(c, vec3(0.90, 1.02, 1.08) * st, smoothstep(0.56, 0.7, k));
-      c *= mix(0.62, 1.0, jatuh); c += uSurya * smoothstep(0.74, 0.86, k) * 0.5; c = mix(c, vec3(0.97, 1.05, 1.08) * st, smoothstep(0.88, 0.98, t + (r - 0.4) * 0.12 + (b - 0.5) * 0.1)); gl_FragColor = vec4(c, 1.0); }` });
-  const mj = new THREE.Mesh(terjun, mt); mj.position.x = JURAM[0]; if (tempat.terjun) grup.add(mj);
+  const mj = airTerjun({ uSurya, uDalam, uGel }, L2); mj.position.set(JURAM[0], 0, -9.9); if (tempat.terjun) grup.add(mj);
   const titik: THREE.Vector3[] = []; for (let x = LX + 1; x < LX + LW; x += 2) for (let z = LZ + 0.5; z < LZ + LH; z += 1.6) if (tinggi0(x, z) < AIR && !tertutup(x, z)) titik.push(new THREE.Vector3(x, AIR, z));
   let ke = 0;
   return { grup, titik, uSurya, uDalam, uDangkal, uGel, reflektor: r, riak: (x, z, kuat = 1) => { cincin[ke].set(x, z, 0, kuat); ke = (ke + 1) % 6; }, update: (dt) => { for (const c of cincin) c.z += dt; } };

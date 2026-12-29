@@ -55,6 +55,8 @@ export function tajuk(K: Kebun, X: number, z: number, h: number, w: Rgb) { const
 export interface IsiHutan { grup: THREE.Group; air: Air; kartuAltar: THREE.Vector3; jamur: THREE.Vector3[] }
 export async function bangunHutan(rintang: Halangan, L: Lod, kamera: THREE.PerspectiveCamera, jeda: () => Promise<void>): Promise<IsiHutan> {
   const grup = new THREE.Group(), rumputGrup = new THREE.Group(), K = kebun(rintang, 4177, (z, x) => H.gelapDepan(x - H.HX, z)), { R, rd } = K, T = RONA, pohonDi: { x: number; z: number; r: number }[] = [];
+  // jalan selatan dibuka belakangan: selama menanam ia dianggap tidak ada, supaya susunan hutan yang lama tidak bergeser
+  H.SELATAN.aktif = false; const lorong = (X: number, z: number, r: number) => H.diSelatan(X - H.HX, z) < r;
   const kosong = (x: number, z: number, j: number, a: number, m = 0.5) => H.dekatJalan(x, z) > j && H.tepiAir(x, z) > a && [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([p, q]) => H.rimbun(x + p, z + q) <= 0) && H.pasir(x, z) < 0.1;
   const jauhDari = (x: number, z: number, r: number) => pohonDi.every((p) => Math.hypot(p.x - x, p.z - z) > r + p.r * 0.45);
 
@@ -98,13 +100,13 @@ export async function bangunHutan(rintang: Halangan, L: Lod, kamera: THREE.Persp
   /* ---- rumput tinggi ---- */
   const tinggiK = new Kartu(), cek = rng(991);
   for (const q of H.SEMAK) for (let i = 0; i < q.r * q.s * 58; i++) { const x = q.x + (cek() * 2 - 1) * q.r * 1.15, z = q.z + (cek() * 2 - 1) * q.s * 1.15; if (H.SEMAK.find((s) => Math.hypot((x - s.x) / s.r, (z - s.z) / s.s) < 1.15) !== q) continue; ilalang(tinggiK, cek, x, z, H); }
-  rumputGrup.add(tinggiK.jala(kartuMaterial(texIlalang(), 4, 1, true), true, true, L));
+  tinggiK.buang((x, _, z) => lorong(x, z, 0.95)); rumputGrup.add(tinggiK.jala(kartuMaterial(texIlalang(), 4, 1, true), true, true, L));
 
   /* ---- batu ---- */
   const letak: [number, number, number][] = [[7.9, 5.6, 0.95], [8.7, 6.2, 0.5], [-12.6, -7.6, 1.1], [-11.6, -8.0, 0.6], [2.9, 6.6, 0.7], [-6.4, 7.9, 0.62], [12.7, -5.0, 0.9], [13.6, -5.5, 0.5], [-19.4, -3.6, 0.9]]; for (const [a, b, s] of letak) rintang.tambahBulat(W(a), b, s * 0.55);
   for (let i = 0, n = 0; i < 1600 && n < 74; i++) { const x = R(-8, 4), z = R(-17, 8.4), a = H.tepiAir(x, z); if (a < -0.5 || a > 0.28 || H.dekatJalan(x, z) < 0.35) continue; n++; letak.push([x, z, 0.14 + Math.pow(rd(), 2) * 0.6]); }
   for (let i = 0, n = 0; i < 600 && n < 60; i++) { const x = R(-21, 21), z = R(-12, 13); if (H.tepiAir(x, z) < 0.5 || H.dekatJalan(x, z) < 0.05) continue; n++; letak.push([x, z, 0.07 + Math.pow(rd(), 3) * 0.32]); }
-  const mB = bahanBatu(), o = new THREE.Object3D(); ([[11, 0.72], [12, 0.58], [13, 0.86], [14, 0.66]] as const).forEach(([seed, gepeng], k) => grup.add(L.sebar([3, 1, 0].map((q) => bongkah(seed, gepeng, q)), mB, letak.filter((_, i) => i % 4 === k).map(([a, b, s]) => { o.position.set(W(a), tinggi(W(a), b) + s * 0.14, b); o.rotation.set(R(-0.16, 0.16), rd() * 6.3, R(-0.16, 0.16)); o.scale.set(s * R(1.35, 1.7), s * R(1.2, 1.5), s * R(1.25, 1.5)); o.updateMatrix(); const c = R(0.95, 1.35); return { m: o.matrix.clone(), c: new THREE.Color(c, c, c * R(0.92, 1.0)) }; }))));
+  const mB = bahanBatu(), o = new THREE.Object3D(); ([[11, 0.72], [12, 0.58], [13, 0.86], [14, 0.66]] as const).forEach(([seed, gepeng], k) => grup.add(L.sebar([3, 1, 0].map((q) => bongkah(seed, gepeng, q)), mB, letak.filter((_, i) => i % 4 === k).map(([a, b, s]) => { o.position.set(W(a), tinggi(W(a), b) + s * 0.14, b); o.rotation.set(R(-0.16, 0.16), rd() * 6.3, R(-0.16, 0.16)); o.scale.set(s * R(1.35, 1.7), s * R(1.2, 1.5), s * R(1.25, 1.5)); if (lorong(W(a), b, 0.75 + s)) o.scale.setScalar(1e-3); o.updateMatrix(); const c = R(0.95, 1.35); return { m: o.matrix.clone(), c: new THREE.Color(c, c, c * R(0.92, 1.0)) }; }))));
   await jeda();
 
   /* ---- reruntuhan candi kecil dan altar kartu ---- */
@@ -134,6 +136,7 @@ export async function bangunHutan(rintang: Halangan, L: Lod, kamera: THREE.Persp
     rumpun("#d8472e", "#fff0d0", "#f4e6c4", dekatPohon.filter((_, i) => i % 4 === 0), 4, 0.3); rumpun("#b9834c", "#e8c48a", "#efe0bc", [...dekatPohon.filter((_, i) => i % 4 === 2), [3.2, 5.6], [-11.6, 2.3], [-13.4, 1.2]], 5, 0.24);
     rumpun("#7fe0c4", "#e8fff4", "#d8f0dc", [[-18.4, -5.0], [-14.2, -7.6], [-18.8, -7.6], [-16.8, -4.8], [8.4, -10.2], [12.6, -9.2]], 6, 0.26, 0.55); }
 
+  K.daun.buang((x, y, z) => y < 1.9 && lorong(x, z, 1.25)); K.rumput.buang((x, _, z) => lorong(x, z, 0.8)); rintang.bulat = rintang.bulat.filter((b) => !lorong(b.x, b.z, b.r + 0.85)); H.SELATAN.aktif = true;
   K.selesai(grup, rumputGrup, L); rumputGrup.traverse((q) => q.layers.set(1)); await jeda();
   const tanah = await catHutan(rintang, pohonDi, jeda), mt = new THREE.MeshStandardMaterial({ map: tanah.map, normalMap: tanah.normal, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 0.95 }), lantai = new THREE.Mesh(bidang(), mt); lantai.receiveShadow = true; grup.add(lantai, rumputGrup);
   const air = buatAir(kamera, { nama: "AirHutan", lx: W(-10), lz: -23, lw: 14, lh: 32, dasar: (x, z) => H.dasar(x - H.HX, z), darat: () => false, juram: [W(-7), -24], arus: "vec2(0.04, 0.5)", terjun: false, bidang: [13, 31, W(-3), -7.5] }); grup.add(air.grup);

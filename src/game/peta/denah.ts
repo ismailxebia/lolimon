@@ -5,6 +5,7 @@
  */
 import * as C from "./denahCandi";
 import * as H from "./denahHutan";
+import * as L from "./denahLembah";
 import * as S from "./denahSitus";
 
 export const X0 = -19, X1 = 19, Z0 = -17, Z1 = 18;
@@ -53,6 +54,7 @@ export function jarakGaris(p: P2[], x: number, z: number, tutup = false) {
 }
 /** jarak ke tepi air: negatif di dalam air. Tepi selatan kanal berkelok sedikit. */
 export function tepiAir(x: number, z: number) {
+  if (x < L.BATAS) return L.tepiAir(x - L.HX, z);
   if (x < H.BATAS) return H.tepiAir(x - H.HX, z);
   if (x > S.BATAS) return S.tepiAir();
   if (x > C.BATAS) return C.tepiAir(x - C.HX, z);
@@ -67,6 +69,7 @@ export const lengkung = (z: number) => { const k = (JEMBATAN.z1 - z) / (JEMBATAN
 export type Alas = "tanah" | "rumput" | "batu" | "kayu";
 /** tinggi pijakan di satu titik. */
 export function tinggi(x: number, z: number) {
+  if (x < L.BATAS) return L.tinggi(x - L.HX, z);
   if (x < H.BATAS) return x < H.BATAS_G ? H.GELANGGANG.dasar(x - H.GELANGGANG.HX, z) : H.tinggi(x - H.HX, z);
   if (x > S.BATAS) return S.tinggi(x - S.HX, z);
   if (x > C.BATAS) return C.tinggi(x - C.HX, z);
@@ -91,6 +94,7 @@ export const JALAN: [P2[], number][] = [
 export const PASIR: [number, number, number, number][] = [[-7.6, 7.4, 5.0, 3.0], [0, 6, 4.6, 1.3], [-1.4, -1.8, 5.2, 2.7], [4.6, -2.0, 4.6, 2.2], [9.5, -2, 5.6, 1.9], [14, -1.6, 4.4, 1.5], [7.6, -9, 3.4, 3.6], [9.6, 4.4, 1.6, 1.0]];
 /** 0..1 seberapa berpasir (1) atau berumput (0). */
 export function pasir(x: number, z: number) {
+  if (x < L.BATAS) return L.pasir(x - L.HX, z);
   if (x < H.BATAS) return H.pasir(x - H.HX, z);
   if (x > S.BATAS) return S.pasir(x - S.HX, z);
   if (x > C.BATAS) return C.pasir(x - C.HX, z);
@@ -103,8 +107,9 @@ export const LORONG: P2[] = [[-9.4, 7.3], [-11.6, 7.45], [-13.6, 7.25], [-16, 7.
 export function lorong(x: number, z: number) { return x > -9 || x < -30 || z < 4 || z > 11 ? 0 : 1 - halus(0.42, 0.95, jarakGaris(LORONG, x, z) + 0.12 * Math.sin(x * 2.1 + z)); }
 /** pintu ke hutan di kampung. */
 export const GAPURA = { x: -14.05, z: 7.2 };
-export function dekatJalan(x: number, z: number) { if (x < H.BATAS) return H.dekatJalan(x - H.HX, z); if (x > S.BATAS) return S.dekatJalan(x - S.HX, z); if (x > C.BATAS) return C.dekatJalan(x - C.HX, z); let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
+export function dekatJalan(x: number, z: number) { if (x < L.BATAS) return L.dekatJalan(x - L.HX, z); if (x < H.BATAS) return H.dekatJalan(x - H.HX, z); if (x > S.BATAS) return S.dekatJalan(x - S.HX, z); if (x > C.BATAS) return C.dekatJalan(x - C.HX, z); let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
 export function alas(x: number, z: number): Alas {
+  if (x < L.BATAS) return L.alas(x - L.HX, z);
   if (x < H.BATAS) return H.alas(x - H.HX, z);
   if (x > S.BATAS) return S.alas(x - S.HX, z);
   if (x > C.BATAS) return C.alas(x - C.HX, z);
@@ -119,14 +124,15 @@ export interface Bulat { x: number; z: number; r: number; hidup?: boolean }
 export interface Tempat extends Kotak { kiri: number; kanan: number; belakang: number; depan: number }
 export const KAMPUNG: Tempat = { x0: X0, x1: X1, z0: Z0, z1: Z1, kiri: X0 + 4.5, kanan: X1 - 1.6, belakang: -11.4, depan: 11.2 };
 export class Halangan {
-  constructor(readonly t: Tempat = KAMPUNG) {}
+  /** `tutup` = daerah terlarang tambahan (koordinat dunia), di luar tinggi tanah dan benda. */
+  constructor(readonly t: Tempat = KAMPUNG, private tutup?: (x: number, z: number) => boolean) {}
   kotak: Kotak[] = [];
   bulat: Bulat[] = [];
   tambahKotak(x: number, z: number, w: number, d: number) { this.kotak.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
   tambahBulat(x: number, z: number, r: number, hidup = false) { const b: Bulat = { x, z, r, hidup }; this.bulat.push(b); return b; }
   /** boleh berdiri di sini dari ketinggian y? */
   bisa(x: number, z: number, y: number, r = 0.26) {
-    const t = this.t; if (x < t.kiri || x > t.kanan || z > t.depan || z < t.belakang) return false;
+    const t = this.t; if (x < t.kiri || x > t.kanan || z > t.depan || z < t.belakang || this.tutup?.(x, z)) return false;
     for (const k of this.kotak) if (di(k, x, z, r)) return false;
     for (const b of this.bulat) if (Math.hypot(b.x - x, b.z - z) < b.r + r) return false;
     for (let i = 0; i < 8; i++) {

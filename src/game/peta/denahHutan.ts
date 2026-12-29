@@ -6,7 +6,12 @@ import { dalam, jarakGaris, type Alas, type Kotak, type P2, type Tempat } from "
 
 export const HX = -140, BATAS = -80;
 export const X0 = -26, X1 = 26, Z0 = -17, Z1 = 17;
-export const WILAYAH: Tempat = { x0: HX + X0, x1: HX + X1, z0: Z0, z1: Z1, kiri: HX - 20.5, kanan: HX + 21.4, belakang: -11.6, depan: 12.2 };
+export const WILAYAH: Tempat = { x0: HX + X0, x1: HX + X1, z0: Z0, z1: Z1, kiri: HX - 20.5, kanan: HX + 21.4, belakang: -11.6, depan: 14.6 };
+/** jalan ke selatan, menuju Lembah Banyu Undak. Terpisah dari JALAN supaya susunan pohon dan rumput hutan tidak bergeser: `aktif` dimatikan selama hutannya ditanami. */
+export const JALAN_SELATAN: P2[] = [[-3.0, 9.2], [-3.6, 10.9], [-3.9, 12.8], [-4.1, 16], [-4.2, 24]], SELATAN = { aktif: true }, PINTU_SELATAN = { x: -4.0, z: 14.1, tiba: { x: -3.85, z: 12.5 } };
+export const diSelatan = (x: number, z: number) => (z < 8 || x < -8 || x > 1 ? 9 : jarakGaris(JALAN_SELATAN, x, z));
+/** tepi depan hutan tertutup, kecuali di jalan ke selatan. */
+export const tertutup = (x: number, z: number) => z > 12.2 && diSelatan(x, z) > 0.95;
 /** kembali ke kampung kalau berjalan sampai sini; TIBA = tempat berdiri saat baru masuk. */
 export const PINTU = { x: 20.7, z: 2.2 }, TIBA = { x: 18.2, z: 2.3 };
 /** pohon sesepuh dan altar kecil di depannya: tempat berdoa dan mengisi kartu. */
@@ -46,7 +51,7 @@ export const tinggi = (x: number, z: number) => (di(JEMBATAN, x, z) ? lengkung(x
 export function dekatJalan(x: number, z: number) { let m = 9; for (const [p, w] of JALAN) m = Math.min(m, jarakGaris(p, x, z) - w); return m; }
 export function pasir(x: number, z: number) {
   let m = 9; for (const [a, b, r, s] of LAPANG) m = Math.min(m, Math.hypot((x - a) / r, (z - b) / s));
-  return Math.max(1 - halus(0.7, 1.1, m), 1 - halus(-0.25, 0.3, dekatJalan(x, z) + 0.12 * Math.sin(x * 1.9 + z * 1.2)));
+  return Math.max(SELATAN.aktif ? 1 - halus(0.45, 0.95, diSelatan(x, z) + 0.12 * Math.sin(x * 2.1 + z)) : 0, 1 - halus(0.7, 1.1, m), 1 - halus(-0.25, 0.3, dekatJalan(x, z) + 0.12 * Math.sin(x * 1.9 + z * 1.2)));
 }
 
 /** petak rumput tinggi tempat monster bersembunyi: pusat, jari-jari, dan penghuninya. */
