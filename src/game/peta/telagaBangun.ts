@@ -120,7 +120,7 @@ export async function bangunTelaga(rintang: Halangan, lod: Lod, kamera: THREE.Pe
     for (let i = 0, n = 0; i < 2600 && n < 60; i++) { const x = Q(-22, 22), z = Q(-14, 3), s = 0.09 + rd() ** 3 * 0.55; if (!kosong(x, z, s + 0.12) || T.tepiAir(x, z) < 1) continue; n++; taruh(x, z, s); if (s > 0.34) rintang.tambahBulat(W(x), z, s * 0.66); }
     isi.forEach((q, k) => grup.add(lod.sebar([2, 1, 0].map((g) => bongkah(61 + k * 5, 0.7, g)), bahanBatu(), q))); }
   await tanah(grup, rintang, pohon, jeda);
-  const air = buatAir(kamera, { nama: "AirTelaga", lx: W(-19.5), lz: 1.2, lw: 44, lh: 25.5, dasar: (x, z) => T.dasar(x - T.HX, z), darat: () => false, juram: [W(60), -90], arus: "vec2(0.05, 0.03)", terjun: false, bidang: [43, 25, W(2.2), 13.8] }); grup.add(air.grup);
+  const air = buatAir(kamera, { nama: "AirTelaga", semilir: true, lx: W(-19.5), lz: 1.2, lw: 44, lh: 25.5, dasar: (x, z) => T.dasar(x - T.HX, z), darat: () => false, juram: [W(60), -90], arus: "vec2(0.05, 0.03)", terjun: false, bidang: [43, 25, W(2.2), 13.8] }); grup.add(air.grup);
   return { grup, air, ...lapak };
 }
 export type IsiTelaga = Awaited<ReturnType<typeof bangunTelaga>>;

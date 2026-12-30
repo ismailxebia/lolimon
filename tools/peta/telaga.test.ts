@@ -6,6 +6,8 @@ import { alas, Halangan, tinggi, type P2 } from "../../src/game/peta/denah";
 import * as T from "../../src/game/peta/denahTelaga";
 import * as K from "../../src/game/peta/denahWatu";
 import { Lod } from "../../src/game/peta/lod";
+import { rng } from "../../src/game/textures";
+import { KawananIkan } from "../../src/game/peta/kawananIkan";
 import { bangunTelaga } from "../../src/game/peta/telagaBangun";
 import { bangunWatu } from "../../src/game/peta/watuBangun";
 
@@ -21,4 +23,10 @@ test("Padang: jalan timur terbuka hanya sesudah pedatinya jalan", async () => {
   const r = new Halangan(K.WILAYAH, (x, z) => K.tertutup(x - K.HX, z)), I = await bangunWatu(r, new Lod(), jeda); r.siapkan(); const dari: P2 = [12, 3.6], pintu: P2 = [K.TIMUR.x + 0.2, K.TIMUR.z], tiba: P2 = [K.TIMUR.tiba.x, K.TIMUR.tiba.z];
   assert.ok(!sampai(r, K.HX, dari, pintu), "pedati menutup"); for (const { b } of I.gerobak.sekat) b.r = -9; r.perbarui({ x0: K.HX + 12.5, x1: K.HX + 20, z0: 0, z1: 6.5 });
   assert.ok(sampai(r, K.HX, dari, pintu)); assert.ok(sampai(r, K.HX, tiba, [K.TIBA.x, K.TIBA.z])); assert.ok(tiba[0] < K.TIMUR.x - 1, "tidak langsung memicu pintunya lagi");
+});
+test("Ikan: sepuluh menit berenang tidak pernah naik ke darat, tetap bergerak, dan kabur dari kaki pemain", () => {
+  const rd = rng(5), K = new KawananIkan(T.tepiAir, [[4.5, 12, 6], [-1.5, 6, 4], [-3, 14, 4], [9, 8, 3]], rd), awal = K.ikan.map((q) => [q.x, q.z]); let riak = 0; const jauh = K.ikan.map(() => 0);
+  for (let i = 0; i < 36000; i++) { const t = i / 60; K.update(1 / 60, { x: 1 + Math.sin(t * 0.03) * 8, z: 6 }); riak += K.riak.length; K.ikan.forEach((q, k) => { assert.ok(T.tepiAir(q.x, q.z) < -0.3, `ikan ${k} di darat`); assert.ok(Number.isFinite(q.h + q.v + q.fase) && q.v < 4); jauh[k] = Math.max(jauh[k], Math.hypot(q.x - awal[k][0], q.z - awal[k][1])); }); }
+  assert.ok(jauh.every((d) => d > 2)); assert.ok(riak > 20 && riak < 700, `riak ${riak}`);
+  const q = K.ikan[0], kaki = { x: q.x + 0.4, z: q.z, lari: 1 }; for (let i = 0; i < 60; i++) K.update(1 / 60, { x: 0, z: 8 }, kaki); assert.ok(Math.hypot(q.x - kaki.x, q.z - kaki.z) > 1, "kabur");
 });

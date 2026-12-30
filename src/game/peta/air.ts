@@ -10,7 +10,7 @@ import { HP, hemat } from "../mutu";
 
 const LX = X0 - LUAR, LW = X1 - X0 + LUAR * 2, LZ = -13, LH = 18.5, JURAM: [number, number] = [-10.4, -9.35];
 /** bentuk perairan satu tempat: kotak peta tepi, dasar, bagian yang tertutup daratan, arah arus, dan bidang permukaannya. */
-export interface Kali { nama: string; lx: number; lz: number; lw: number; lh: number; dasar: (x: number, z: number) => number; darat: (x: number, z: number) => boolean; juram: [number, number]; arus: string; terjun: boolean; bidang: [number, number, number, number]; /** dua kolam yang bercermin di x ini: `juram` jadi [jarak dari tengah, z], dan airnya jatuh selebar tirai. */ kembar?: number }
+export interface Kali { nama: string; lx: number; lz: number; lw: number; lh: number; dasar: (x: number, z: number) => number; darat: (x: number, z: number) => boolean; juram: [number, number]; arus: string; terjun: boolean; bidang: [number, number, number, number]; /** dua kolam yang bercermin di x ini: `juram` jadi [jarak dari tengah, z], dan airnya jatuh selebar tirai. */ kembar?: number; /** angin menyapu permukaan sebagai petak riak yang melintas */ semilir?: boolean }
 const KAMPUNG: Kali = { nama: "AirKampung", lx: LX, lz: LZ, lw: LW, lh: LH, dasar: tinggi0, darat: (x, z) => dalam(WILAYAH1, x, z) || dalam(WILAYAH2, x, z), juram: JURAM, arus: "vec2(0.6, 0.0)", terjun: true, bidang: [X1 - X0 + LUAR * 2, 17.5, (X0 + X1) / 2, -4.0] };
 
 /** gelombang siap pakai yang bisa disambung: RG = kemiringan, B = tinggi, A = renda (garis batas sel, untuk buih dan jala cahaya). */
@@ -96,6 +96,9 @@ export function buatAir(kamera: THREE.PerspectiveCamera, tempat = KAMPUNG): Air 
           vec4 g1 = alir(p, 0.105, uT * vec2(0.004, 0.010)), g2 = alir(p, 0.31, uT * vec2(-0.014, 0.019)), g3 = alir(p, 0.74, uT * vec2(0.031, -0.022));
           vec2 s = ((g1.xy - 0.5) * 0.62 + (g2.xy - 0.5) * (0.30 + 0.34 * hembus) + (g3.xy - 0.5) * (0.10 + 0.34 * hembus + 0.2 * kanal)) * (0.8 + 0.2 * uKuat) * (0.35 + 0.65 * smoothstep(0.0, 0.5, dal));
           s += wf / (jw + 0.1) * sin(jw * 7.5 - uT * 6.0 + g1.b * 5.0) * deras * 0.34 + (g3.xy - 0.5) * deras * 1.1;
+          ${tempat.semilir ? `// semilir: sapuan angin melintas sebagai petak riak rapat, di atas alun panjang yang hampir tidak terlihat
+          float sapu = smoothstep(0.50, 0.74, texture2D(uGel, p * vec2(0.021, 0.055) + uT * vec2(-0.017, 0.006)).b) * smoothstep(0.1, 0.6, dal), a1 = dot(p, vec2(1.9, 0.9)) - uT * 0.85 + g1.b * 5.0, a2 = dot(p, vec2(-0.8, 2.3)) - uT * 1.05 + g2.b * 3.0;
+          s += (vec2(0.9, 0.43) * cos(a1) * 0.030 + vec2(-0.33, 0.94) * cos(a2) * 0.026) * smoothstep(0.0, 0.5, dal) + (g3.xy - 0.5) * sapu * 0.42 + vec2(0.5, 0.86) * cos(dot(p, vec2(6.2, 10.6)) - uT * 3.4 + g3.b * 6.0 + g2.b * 5.0) * sapu * 0.055;` : ""}
           float riak = 0.0; for (int i = 0; i < 6; i++) { vec4 c = uCincin[i]; if (c.z > 3.0) continue; vec2 q = p - c.xy; float l = length(q), x = l - c.z * 1.1, k = exp(-x * x * 34.0) * c.w * (1.0 - c.z / 3.0) * smoothstep(0.0, 0.2, c.z); s += q / (l + 1e-3) * cos(x * 21.0) * k * 0.75; riak += k; }
           vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), V = normalize(cameraPosition - vW);
           // dasar: terlihat miring karena pembiasan, bergoyang bersama gelombang

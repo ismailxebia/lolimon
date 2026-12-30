@@ -13,6 +13,8 @@ import { wiji } from "../tokoh/karakter/wiji";
 import { Tokoh } from "../tokoh/piksel";
 import type { Karakter } from "../tokoh/templat";
 import { cermin } from "./air";
+import { IkanTelaga } from "./ikanTelaga";
+import { sebarBerkas, SinarTipis } from "./sinarTipis";
 import { angin } from "./angin";
 import { AIR, Halangan, type P2 } from "./denah";
 import * as T from "./denahTelaga";
@@ -29,6 +31,8 @@ const TIRAI = [0.03, 0.055, 0.048] as const, warna = (h: string) => new THREE.Co
 export const MATAHARI_TELAGA = v(-0.6, 0.78, -0.2).normalize();
 /** enam titik jatuh cahaya: tepi jalan masuk, tengah pasar, pangkal dermaga, bale-bale, teras kepuh, dan jalan timur. */
 export const SOROT_TELAGA = ([[-18.4, -2.6, 1.2], [-3.4, -0.9, 1.25], [1.2, 1.7, 1.0], [-1.0, 9.2, 1.3], [5.6, -6.6, 1.2], [11.6, 0.9, 1.2]] as const).map(([x, z, r]): [number, number, number] => [T.HX + x, z, r]);
+/** celah tajuk tempat cahaya turun: beberapa gerombol di hutan utara dengan jeda teduh di antaranya, dan sedikit di jalan dan tepi telaga. */
+const CELAH: P2[] = [[-20.4, -8.6], [-19.2, -6.4], [-13.8, -10.6], [-12.6, -8.2], [-10.4, -9.6], [-9.2, -7.2], [-7.4, -12.6], [-6.4, -8.6], [-5.4, -10.4], [-3.0, -9.0], [-1.6, -7.2], [0.4, -12.4], [1.6, -9.6], [3.2, -7.2], [6.2, -10.2], [9.6, -10.6], [11, -7.4], [13.4, -10.2], [15.8, -9.4], [16.4, -4.4], [21, -7.6], [-18.6, 0.2], [-6.6, -0.2], [8.4, 0.4], [-16.4, 3.8], [11.8, 3.2]];
 /** tempat tiga bekas Kedipa: di papan dermaga, dekat ayunan, dan di banir Kepuh Ageng. */
 const JEJAK: P2[] = [[2.3, 9.9], [-11.1, 4.5], [5.2, -8.4]], LANGKAH = LANGKAH_JEJAK;
 const kata = (k: string[]) => ({ awal: k, win: k, lose: k });
@@ -41,11 +45,12 @@ const tanpaPadi: Partial<Karakter> = { tempel: wiji.tempel!.slice(0, 22), sikap:
 
 export class PasarTelaga {
   isi!: IsiTelaga; rintang = new Halangan(T.WILAYAH, (x, z) => T.tertutup(x - T.HX, z)); orang: Orang[] = []; private badan: Tokoh[] = []; pernah = false;
-  private kupu = new KupuBanyak(16, { x: T.HX + 6.9, z: 4.2 }); private jam = { kabut: 0, daun: 0, asap: 0, riak: 0, bekas: 0 }; private pancing!: THREE.Group; private gosong: THREE.Mesh[] = [];
+  private kupu = new KupuBanyak(16, { x: T.HX + 6.9, z: 4.2 }); private jam = { daun: 0, asap: 0, riak: 0, bekas: 0 }; private kaki = v(0, 0, 0); private ikan!: IkanTelaga; private tipis!: SinarTipis; private pancing!: THREE.Group; private gosong: THREE.Mesh[] = [];
   constructor(private p: Peta) {}
 
   async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
-    const p = this.p, { bangunTelaga } = await import("./telagaBangun"); await jeda(); this.isi = await bangunTelaga(this.rintang, p.lod, p.g.camera, jeda); cermin(this.isi.air.reflektor, p.lod); this.isi.grup.add(this.kupu.grup); this.perabot(); this.isi.grup.visible = false; p.scene.add(this.isi.grup); await jeda();
+    const p = this.p, { bangunTelaga } = await import("./telagaBangun"); await jeda(); this.isi = await bangunTelaga(this.rintang, p.lod, p.g.camera, jeda); cermin(this.isi.air.reflektor, p.lod); this.isi.grup.add(this.kupu.grup); this.perabot();
+    this.ikan = new IkanTelaga(this.isi.air, MATAHARI_TELAGA); this.tipis = new SinarTipis(sebarBerkas(CELAH, T.tinggi, T.HX), MATAHARI_TELAGA, p.surya, p.awan.rt.texture); this.isi.grup.add(this.ikan.grup, this.tipis.jala); this.isi.grup.visible = false; p.scene.add(this.isi.grup); await jeda();
     this.huni(SARI, pedagang("Nyi Sari", ["#7c3f34", "#b9654a", "#dc9468"], ["#9a7434", "#c79a48", "#e3bf6c", "#f4dc9c"], { N: "#4f7f6c", n: "#3d6658", m: "#28463f", T: "#8fb58c", t: "#6b9374", d: "#3a5c50", e: "#2c4a42", D: "#24403a" }), {}, dir); await jeda();
     this.huni(RAWI, pedagang("Mbok Rawi", ["#2f4763", "#4a6f94", "#7fa6c0"], ["#8f9aa0", "#bcc4c0", "#dcdfd2", "#f4f0e0"], { N: "#8a5a48", n: "#6e443a", m: "#482c2a", T: "#d8c39c", t: "#a88a6c", d: "#3e5876", e: "#2d4260", D: "#263650", h: "#5c5052", j: "#8a7c78" }), {}, dir); await jeda();
     this.huni(JAKA, { ...wiji, ...tanpaPadi, idleKhas: [{ t: 2.6, angguk: 8 }, { t: 3.6, angguk: 11, condong: 4 }, { t: 5.2, angguk: 6, toleh: -10 }, { t: 6.4, angguk: 8 }] }, { N: "#6f8f78", n: "#557060", m: "#3b4f49", z: "#9cb896", w: "#c98a62", x: "#a56a4c", v: "#7c4c3c" }, dir); await jeda();
@@ -69,7 +74,7 @@ export class PasarTelaga {
   private ada(l: Langkah) { return sudah(this.c, l); }
   private get sisa() { return LANGKAH.filter((l) => !this.ada(l)).length; }
   pulih() { for (const o of this.orang) o.sibuk = false; }
-  tampil(ya: boolean) { for (const o of this.orang) { o.sibuk = false; o.a.group.visible = ya; if (ya) { o.a.facing = o.d.hadap; o.a.play(o.d.gerak ?? "idle"); } } }
+  tampil(ya: boolean) { if (ya) { const u = this.p.awan.u; u.tPetak.value = this.tipis.petak(); u.uPetak.value = 1; } for (const o of this.orang) { o.sibuk = false; o.a.group.visible = ya; if (ya) { o.a.facing = o.d.hadap; o.a.play(o.d.gerak ?? "idle"); } } }
 
   /* ---------- masuk dan pulang ---------- */
   /** ujung jalan timur di padang, sesudah pedatinya jalan. */
@@ -109,7 +114,7 @@ export class PasarTelaga {
     const p = this.p, s = 1 - p.waktu * 0.7, A = this.isi.air; p.suasana();
     // matahari dari balik tajuk: sinarnya kehijauan lembut; langit mengisi teduhnya dengan biru sejuk, dan cahaya balik datang dari telaga di depan
     p.surya.color.lerp(warna("#fff3cc"), 0.6 * s); p.surya.intensity *= 1.06; p.langit.color.lerp(warna("#b4e2e2"), 0.7 * s); p.langit.groundColor.lerp(warna("#8fb890"), 0.6 * s); p.langit.intensity *= 1.36; p.balik.position.set(T.HX - 5, 8, 13); p.balik.color.lerp(warna("#e4f6ea"), 0.7 * s); p.balik.intensity *= 1.15;
-    const f = p.scene.fog as THREE.Fog; f.color.lerp(warna("#bfe2d4"), 0.75 * s); f.near -= 1; f.far -= 14; p.unggun.intensity = 0; p.gaib.intensity = 0; p.sinar.redup(0.72);
+    const f = p.scene.fog as THREE.Fog; f.color.lerp(warna("#bfe2d4"), 0.75 * s); f.near -= 1; f.far -= 14; p.unggun.intensity = 0; p.gaib.intensity = 0; p.sinar.redup(0.72); this.tipis.uWarna.value.copy(p.surya.color).lerp(warna("#fff4c8"), 0.5); this.tipis.uKuat.value = (1 - p.waktu * 0.5) * (1 - p.suram);
     A.uSurya.value.copy(p.air.uSurya.value); A.uDalam.value.copy(p.air.uDalam.value).lerp(warna("#1d7f86"), 0.72 * s); A.uDangkal.value.copy(p.air.uDangkal.value).lerp(warna("#98d8bc"), 0.6 * s);
   }
   update(dt: number) {
@@ -121,10 +126,11 @@ export class PasarTelaga {
     for (const q of I.perahu) { q.g.position.set(q.p.x + Math.sin(t * 0.31 + q.s) * 0.05, q.p.y + Math.sin(t * 0.9 + q.s) * 0.022, q.p.z + Math.cos(t * 0.27 + q.s) * 0.05); q.g.rotation.set(Math.sin(t * 0.8 + q.s) * 0.028, q.ry + Math.sin(t * 0.22 + q.s) * 0.03, Math.sin(t * 0.63 + q.s * 2) * 0.016, "YXZ"); }
     for (const q of I.gantung) q.o.rotation.x = 0.03 + (Math.sin(t * 1.05 + q.s) * 0.06 + Math.sin(t * 2.3 + q.s) * 0.02) * angin.uKuat.value; I.ayunan.rotation.x = Math.sin(t * 1.28) * 0.09;
     { const o = this.pancing.getObjectByName("apung")!; o.position.y = AIR + 0.04 + Math.sin(t * 1.7) * 0.02; }
-    // riak: perahu, pelampung, dan ikan yang sesekali naik
-    J.riak += dt; while (J.riak > 0.9) { J.riak -= 0.9; const u = Math.random(); if (u < 0.3) { const q = I.perahu[Math.floor(Math.random() * 4)]; I.air.riak(q.p.x + rnd(-0.8, 0.8), q.p.z + rnd(-0.8, 0.8), 0.4); } else if (u < 0.5) I.air.riak(T.HX + 13, 8.7, 0.45); else if (u < 0.72) { const x = f.x + rnd(-9, 9), z = f.z + rnd(0, 9); if (T.tepiAir(x - T.HX, z) < -1.2 && !T.diDermaga(x - T.HX, z, -0.6)) { I.air.riak(x, z, 0.9); p.fx.emit({ n: 4, pos: v(x, AIR + 0.05, z), dir: v(0, 1, 0), cone: 0.4, speed: [0.5, 1.4], gravity: 6, life: [0.25, 0.5], size: [0.05, 0.03], colors: ["#e8fff8", "#a8e0e0"], gain: 1.1 }); } } }
-    // kabut tipis merayap di atas air
-    J.kabut += dt; while (J.kabut > 0.34) { J.kabut -= 0.34; const x = f.x + rnd(-15, 11), z = Math.max(3, f.z + rnd(-3, 13)); if (T.tepiAir(x - T.HX, z) < -0.6) p.fx.emit({ n: 1, pos: v(x, AIR + rnd(0.25, 0.7), z), dir: v(1, 0.04, 0.1), cone: 0.12, speed: [0.16, 0.36], life: [6, 9], size: [1.5, 3.2], colors: ["#eafaf4", "#cfece6"], kind: "puff", add: false, alpha: 0.085 }); }
+    const lari = Math.min(1, Math.hypot(a.x - this.kaki.x, a.z - this.kaki.z) / Math.max(dt, 1e-3) / 3); this.kaki.copy(a);
+    // ikan: takut pada kaki di dermaga dan di tepi air; yang naik atau kabur meninggalkan riak
+    this.tipis.update(); for (const q of this.ikan.update(dt, { x: f.x - T.HX, z: f.z }, { x: x0, z: a.z, lari })) { I.air.riak(T.HX + q.x, q.z, q.kuat); if (q.kuat > 0.8) p.fx.emit({ n: 3, pos: v(T.HX + q.x, AIR + 0.05, q.z), dir: v(0, 1, 0), cone: 0.4, speed: [0.4, 1.1], gravity: 6, life: [0.2, 0.42], size: [0.045, 0.03], colors: ["#e8fff8", "#a8e0e0"], gain: 1.1 }); }
+    // riak kecil dari perahu dan pelampung
+    J.riak += dt; while (J.riak > 1.6) { J.riak -= 1.6; if (Math.random() < 0.6) { const q = I.perahu[Math.floor(Math.random() * 4)]; I.air.riak(q.p.x + rnd(-0.8, 0.8), q.p.z + rnd(-0.8, 0.8), 0.35); } else I.air.riak(T.HX + 13, 8.7, 0.45); }
     // daun gugur berputar pelan dari tajuk
     J.daun += dt; while (J.daun > 0.42) { J.daun -= 0.42; const x = f.x + rnd(-11, 9), z = f.z + rnd(-9, 7), y = T.tinggi(x - T.HX, z); p.fx.emit({ n: 1, pos: v(x, y + rnd(3.5, 6.5), z), dir: v(0.45, -0.7, 0.3), cone: 0.35, speed: [0.35, 0.75], swirl: 1.7, life: [5, 8], size: [0.13, 0.12], colors: Math.random() < 0.3 ? ["#e8c878", "#c89a50"] : ["#b4d88a", "#6fa86a"], kind: "leaf", add: false }); }
     // asap para-para ikan dan uap jamu
