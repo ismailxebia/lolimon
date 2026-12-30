@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { ease, rnd, v } from "../panggung";
 import { Actor } from "../sprite";
+import { Kedipa, cahayaKedipa } from "../tokoh/kedipa";
 import { Tokoh } from "../tokoh/piksel";
 import { laras2 } from "../tokoh/karakter/laras2";
 import { wiji } from "../tokoh/karakter/wiji";
@@ -33,12 +34,14 @@ export class PadangWatu {
   isi!: IsiWatu; rintang = new Halangan(T.WILAYAH, (x, z) => T.tertutup(x - T.HX, z)); orang: Orang[] = []; private badan: Tokoh[] = [];
   /** perhentian tiap batu sekarang. */ henti = T.GESER.map((q) => q.awal); private padat = T.GESER.map((q) => this.rintang.tambahBulat(T.HX + q.x, q.z, 0.4, true));
   private kupu = new KupuBanyak(12, { x: T.HX - 13.4, z: 0.2 }); /** sudah pernah datang; dan sudah mengobrol dengan Sasi. */ pernah = false; kenal = false; private nyala = 0; private angin = 0;
+  /** siluet Kedipa untuk kunjungan pertama; hanya tampil selama adegan kilatan. */ kedipa!: Actor; wujud!: Kedipa; cahaya!: ReturnType<typeof cahayaKedipa>; /** laju Kedipa (satuan per detik) dan panjang seretan cahayanya paling jauh (piksel). */ laju = v(0, 0, 0); seret = 130;
   constructor(private p: Peta) {}
 
   async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
     const p = this.p, { bangunWatu } = await import("./watuBangun"); await jeda(); this.isi = await bangunWatu(this.rintang, p.lod, jeda); this.isi.grup.add(this.kupu.grup); this.isi.grup.visible = false; p.scene.add(this.isi.grup); await jeda();
     this.huni(SASI, laras2, { N: "#5f8f8a", n: "#40696a", m: "#294648", z: "#9cc4b4", h: "#3a2a2c", j: "#5e4440" }, dir); await jeda();
     this.huni(KARTA, { ...wiji, idleKhas: [{ t: 2.4 }, { t: 3.2, toleh: -18, putar: -6, angguk: 6 }, { t: 4.2, toleh: -16, putar: -5, angguk: 12 }, { t: 5.0, angguk: -6 }, { t: 6.4 }] }, { N: "#9a5a3c", n: "#74402f", m: "#4e2b28", z: "#cf8f5e", w: "#6f8a5a", x: "#526c48", v: "#3a5038" }, dir); await jeda();
+    { const k = (this.wujud = new Kedipa(p.g.renderer)), a = (this.kedipa = new Actor("kedipa", { meta: k.meta, color: k.color, aux: k.aux, live: k }, p.scene, dir, { near: 0.25, blob: 0.01, height: 1.15 })); this.cahaya = cahayaKedipa(k); a.mesh.add(this.cahaya.m); a.mat.u.uDissolve.value = 1; a.place(T.HX, 0, 0, 0); a.update(0, p.g.camera); a.visible = a.group.visible = false; await jeda(); }
     this.letak(); this.rintang.siapkan(); await jeda();
   }
   private huni(warga: Warga, badan: Karakter, rona: Partial<Karakter["warna"]>, dir: THREE.Vector3) {
@@ -46,13 +49,13 @@ export class PadangWatu {
     const a = new Actor(d.id, { meta: t.meta, color: t.color, aux: t.aux, live: t }, p.scene, dir, { near: 0.3, blob: 1.2, height: 1.8 }).place(d.x, y, d.z, d.hadap); a.lantai = y; a.hemat = 5; a.group.visible = false;
     this.orang.push({ a, d, ke: 0, diam: 3, sibuk: false, badan: this.rintang.tambahBulat(d.x, d.z, 0.2, true) });
   }
-  buang() { for (const t of this.badan) t.buang(); }
+  buang() { for (const t of this.badan) t.buang(); this.wujud?.buang(); }
   private get usai() { return sudah(this.p.g.store.state.cerita, "watu"); }
   /** batunya berdiri di perhentian masing-masing; `geser` = pecahan perjalanan batu ke-`i`. */
   private letak(i = -1, s = 0) { if (!this.isi) return; this.isi.geser.forEach((o, k) => { const [x, z] = T.letakGeser(k, k === i ? s : this.henti[k]); o.position.set(T.HX + x, T.DATAR, z); this.padat[k].x = T.HX + x; this.padat[k].z = z; }); }
   samakan() { if (this.usai) this.henti = T.GESER.map((q) => q.benar); else if (!sudah(this.p.g.store.state.cerita, "titian")) { this.henti = T.GESER.map((q) => q.awal); this.kenal = this.pernah = false; } this.nyala = this.usai ? 1 : 0; this.letak(); }
   pulih() { for (const o of this.orang) o.sibuk = false; this.samakan(); }
-  tampil(ya: boolean) { for (const o of this.orang) { o.sibuk = false; o.a.group.visible = ya; if (ya) { o.a.facing = o.d.hadap; o.a.play(o.d.gerak ?? "idle"); } } if (ya) this.samakan(); }
+  tampil(ya: boolean) { if (this.kedipa) this.kedipa.visible = this.kedipa.group.visible = false; for (const o of this.orang) { o.sibuk = false; o.a.group.visible = ya; if (ya) { o.a.facing = o.d.hadap; o.a.play(o.d.gerak ?? "idle"); } } if (ya) this.samakan(); }
 
   /* ---------- masuk dan pulang ---------- */
   /** ujung jalan timur di Lembah, sesudah jembatannya jadi. */
@@ -112,8 +115,15 @@ export class PadangWatu {
   suasana() {
     const p = this.p, siang = 1 - p.waktu * 0.7; p.suasana(); p.surya.color.lerp(warna("#ffdc9a"), 0.5 * siang); p.surya.intensity *= 1.06; p.langit.color.lerp(warna("#e6ecd8"), 0.4 * siang); p.langit.groundColor.lerp(warna("#c0b070"), 0.5 * siang); p.langit.intensity *= 1.02;
     const f = p.scene.fog as THREE.Fog; f.color.lerp(warna("#dfe3c0"), 0.6 * siang); f.near += 2; p.unggun.intensity = 0; p.gaib.intensity = 0; p.sinar.redup(0.7); if (this.isi) this.isi.peta.mat.emissiveIntensity = this.nyala * (2.4 + 0.4 * Math.sin(p.g.time * 2.2));
+    // saat Kedipa lewat: padang meredup kebiruan, jadi cahaya badannya yang paling terang
+    const g = p.suram; if (g > 0.01) { const m = warna("#22324a"), f = p.scene.fog as THREE.Fog; f.color.lerp(m, 0.92 * g); p.surya.intensity *= 1 - 0.5 * g; p.surya.color.lerp(warna("#9fb4e8"), 0.6 * g); p.langit.intensity *= 1 - 0.3 * g; p.langit.color.lerp(warna("#6f8cd0"), 0.6 * g); p.langit.groundColor.lerp(warna("#3a4668"), 0.6 * g); p.sinar.redup(1 - 0.9 * g); }
   }
   update(dt: number) {
+    if (this.kedipa.visible) {
+      // seretan cahaya mengikuti laju antar-batu, bukan patahan kecilnya; dihitung di bidang layar dalam piksel badannya
+      const k = this.kedipa, u = this.cahaya.u, c = this.p.g.camera, d = this.laju; k.update(dt, c); u.uT.value = this.p.g.time;
+      const e = c.matrixWorld.elements, q = 0.055 * 64; u.uArah.value.set((d.x * e[0] + d.y * e[1] + d.z * e[2]) * q, (d.x * e[4] + d.y * e[5] + d.z * e[6]) * q).clampLength(0, this.seret);
+    } this.p.kilat *= Math.exp(-dt * 7);
     const p = this.p, g = p.g, a = p.pemain.pos, f = p.kam.f; if (p.bebas && a.x < T.HX + T.PINTU.x && Math.abs(a.z - T.PINTU.z) < 2) this.kembali();
     this.kupu.update(dt, g.time, f); { const n = p.bebas ? p.misi.ajakan() : null; if (g.store.state.ajakan !== n) g.store.set({ ajakan: n }); }
     // biji ilalang hanyut melintasi padang

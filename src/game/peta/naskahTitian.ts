@@ -34,14 +34,14 @@ export const KATA_TITIAN: Record<string, string[]> = {
 };
 export const WATU = {
   kilat: {
-    sepi: "Kok tiba-tiba sepi. Burungnya saja diam.",
-    kaget: "Hah? Apa itu di atas batu?",
-    hilang: "Cepat sekali. Yang kelihatan cuma cahayanya.",
-    hangat: ["Batunya masih hangat. Berarti aku tidak salah lihat.", "Larinya ke timur. Monster apa yang bisa secepat itu?"],
+    sepi: ["Kok tiba-tiba sepi. Burungnya saja diam.", "Rambutku berdiri semua. Udaranya seperti mau ada petir."],
+    kaget: "Eh, ada yang menyala di atas batu sana.",
+    hilang: ["Cepat sekali! Lewat persis di atas kepalaku.", "Cuma cahayanya yang kelihatan. Tapi tadi ada kakinya empat, dan ekornya seperti petir."],
+    hangat: ["Batunya masih hangat, dan ada bekas gosong di pijakannya.", "Larinya ke timur. Monster apa yang bisa secepat itu?"],
   },
-  sasi: ["Kamu lihat juga, kan? Yang melompat di atas batu tadi.", "Tidak ada yang tahu wujudnya. Mbah buyutku menyebutnya Si Kedip, soalnya hilangnya lebih cepat daripada orang berkedip.", "Aku Sasi, yang menyapu tempat ini. Tiga batu di tengah itu bisa digeser. Kata Mbah, bayangan yang bergandengan jadi jalan.", "Jangan lihat batunya. Lihat bayangannya, mau ke mana."],
+  sasi: ["Kamu lihat juga, kan? Cahaya yang menyambar dari batu ke batu tadi.", "Mbah buyutku menyebutnya Kedipa. Katanya ia seperti kucing besar bertaring panjang, tapi tidak ada yang pernah melihatnya jelas. Hilangnya lebih cepat daripada orang berkedip.", "Aku Sasi, yang menyapu tempat ini. Tiga batu di tengah itu bisa digeser. Kata Mbah, bayangan yang bergandengan jadi jalan.", "Jangan lihat batunya. Lihat bayangannya, mau ke mana."],
   sasiLagi: ["Bayangannya jatuh ke arah batu bundar. Ujung yang satu harus menyentuh kaki yang berikutnya.", "Mulai dari batu paling barat. Dia yang dituakan."],
-  sasiUsai: ["Garisnya ke timur, Si Kedip larinya juga ke timur. Menurutku itu bukan kebetulan.", "Seumur-umur baru kali ini aku lihat petanya menyala. Biasanya cuma kupakai duduk.", "Beringin yang akarnya sebesar rumah itu ada betul. Mbah buyutku pernah tersesat di dalamnya tiga hari."],
+  sasiUsai: ["Garisnya ke timur, Kedipa larinya juga ke timur. Menurutku itu bukan kebetulan.", "Seumur-umur baru kali ini aku lihat petanya menyala. Biasanya cuma kupakai duduk.", "Beringin yang akarnya sebesar rumah itu ada betul. Mbah buyutku pernah tersesat di dalamnya tiga hari."],
   karta: ["Pedatiku mogok, rodanya lepas. Sapinya kabur gara-gara ada kilat lewat. Padahal langitnya cerah.", "Jalan ke pasar jadi tertutup begini. Maaf, ya. Kalau rodanya sudah terpasang, kamu boleh lewat duluan.", "Sementara ini lihat-lihat batu saja. Mereka tidak ke mana-mana, sama seperti pedatiku."],
   kartaUsai: ["Tadi ada cahaya dari tengah padang. Kukira sapiku balik bawa obor.", "Ke timur ini Pasar Telaga, lalu hutan beringin. Tunggu rodaku beres dulu, ya."],
   mentok: "Sudah mentok. Tanahnya keras di sebelah sini.",
