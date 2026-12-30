@@ -3,15 +3,17 @@ import { BlendFunction, BloomEffect, DepthOfFieldEffect, Effect, EffectAttribute
 import { KacaPass } from "./kaca";
 import { HP, hemat } from "./mutu";
 
-/** HP: penghalus tepi satu lintasan (FXAA), menggantikan empat contoh per titik. Hanya tepi berkontras tinggi yang dilembutkan; corak piksel tokoh dan batu dibiarkan tajam. */
+/** HP: penghalus tepi satu lintasan (FXAA), menggantikan empat contoh per titik. Hanya tepi berkontras tinggi yang dilembutkan; sisanya justru dipertajam dari contoh yang sama, supaya wajah dan corak piksel tetap terbaca saat gambar ditarik ke layar HP yang rapat. */
 const HALUS = /* glsl */ `
+const float TAJAM = 0.75, SISA = 0.5;
 vec3 amb(vec2 p){ return texture2D(inputBuffer, p).rgb; }
 float tr(vec3 c){ float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
 vec3 halus(vec2 p){
-  vec2 t = texelSize; vec3 m = amb(p); float M = tr(m), a = tr(amb(p + vec2(-t.x, -t.y))), b = tr(amb(p + vec2(t.x, -t.y))), c = tr(amb(p + vec2(-t.x, t.y))), d = tr(amb(p + t));
-  float lo = min(M, min(min(a, b), min(c, d))), hi = max(M, max(max(a, b), max(c, d))); if (hi - lo < max(0.07, hi * 0.16)) return m;
+  vec2 t = texelSize; vec3 m = amb(p), ca = amb(p + vec2(-t.x, -t.y)), cb = amb(p + vec2(t.x, -t.y)), cc = amb(p + vec2(-t.x, t.y)), cd = amb(p + t); float M = tr(m), a = tr(ca), b = tr(cb), c = tr(cc), d = tr(cd);
+  vec3 mn = min(m, min(min(ca, cb), min(cc, cd))), mx = max(m, max(max(ca, cb), max(cc, cd))), rg = (mx - mn) * 0.12, S = clamp(m + (m - (ca + cb + cc + cd) * 0.25) * TAJAM, max(vec3(0.0), mn - rg), mx + rg);
+  float lo = min(M, min(min(a, b), min(c, d))), hi = max(M, max(max(a, b), max(c, d))); if (hi - lo < max(0.07, hi * 0.16)) return S;
   vec2 s = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); s = clamp(s / (min(abs(s.x), abs(s.y)) + max((a + b + c + d) * 0.03125, 0.0078)), -5.0, 5.0) * t;
-  vec3 A = 0.5 * (amb(p - s / 6.0) + amb(p + s / 6.0)), B = A * 0.5 + 0.25 * (amb(p - s * 0.5) + amb(p + s * 0.5)); float l = tr(B); return l < lo || l > hi ? A : B;
+  vec3 A = 0.5 * (amb(p - s / 6.0) + amb(p + s / 6.0)), B = A * 0.5 + 0.25 * (amb(p - s * 0.5) + amb(p + s * 0.5)); float l = tr(B); return mix(l < lo || l > hi ? A : B, S, SISA);
 }
 `;
 const lens = /* glsl */ `

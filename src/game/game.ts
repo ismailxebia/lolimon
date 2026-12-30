@@ -505,7 +505,7 @@ export class Game {
     if (this.paused) return;
     if (this.perluUkur) { this.perluUkur = false; this.resize(); }
     this.tick(Math.min(raw, HP ? 1 / 12 : 1 / 20)); // HP yang melambat tetap berjalan pada kecepatan waktu yang benar
-    if (HP) { if (this.pengatur.catat(raw)) this.perluUkur = true; return; }
+    if (HP) { if (this.peta?.antrean.sibuk) this.pengatur.tahan(); else if (this.pengatur.catat(raw)) this.perluUkur = true; return; }
     // turunkan resolusi bila perangkat kewalahan
     if (raw < 0.25) this.slowFrames = raw > 1 / 42 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5);
     if (this.slowFrames > 70 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr - 0.3); this.slowFrames = 0; this.perluUkur = true; }

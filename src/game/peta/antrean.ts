@@ -13,6 +13,8 @@ export class Antrean {
   /** `langkah` = kira-kira berapa kali `jeda` dipanggil, untuk bilah kemajuan. */
   tambah(id: Bagian, teks: string, langkah: number, buat: Isi["buat"]) { this.isi.push({ id, teks, langkah, buat, siap: false }); }
   siap(id: Bagian) { return this.isi.find((q) => q.id === id)!.siap; }
+  /** ada bagian yang sedang disusun sekarang juga. */
+  get sibuk() { return !!this.jalan && this.isi.some((q) => !q.siap) && (this.tunggu > 0 || this.boleh); }
   mulai() { return (this.jalan ??= this.kerjakan()); }
   private lapor() { if (this.tunggu) this.g.store.set({ susun: { teks: this.kini, k: this.k } }); }
   private async kerjakan() {
