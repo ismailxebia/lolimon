@@ -43,7 +43,7 @@ export class Misi {
   /* ---------- titik di map ---------- */
   /** yang bisa dikerjakan di tempat ini sekarang: letaknya, ajakannya, dan kerjanya. */
   private titik(): { di: THREE.Vector3; r: number; ajak: string; kerja: () => void }[] {
-    const c = this.c, p = this.p; if (p.di === "watu") return p.watu.titik(); if (!bawaKendi(c)) return this.titian.titik();
+    const c = this.c, p = this.p; if (p.di === "watu") return p.watu.titik(); if (p.di === "telaga") return p.telaga.titik(); if (!bawaKendi(c)) return this.titian.titik();
     if (p.di === "hutan" && !this.ada("hulu")) return [{ di: v(HULU_DI[0], tinggi(...HULU_DI), HULU_DI[1]), r: 2.4, ajak: "Isi kendi di hulu", kerja: () => void (this.ada("hadang") ? this.isi("hulu") : this.dihadang()) }];
     if (p.di === "lembah" && this.ada("wiji") && !this.ada("sawah")) return LETAK_PINTU.flatMap((q, i) => (this.ada(PINTU[i]) ? [] : [{ di: v(L.HX + q.x, q.y, q.z), r: 1.75, ajak: "Buka pintu air", kerja: () => void this.bukaPintu(i) }]));
     if (p.di === "bambu" && this.ada("ranti") && !this.ada("desa")) return [{ di: v(DESA_DI[0], tinggi(...DESA_DI), DESA_DI[1]), r: 1.9, ajak: "Isi kendi", kerja: () => void this.isi("desa") }];
@@ -56,7 +56,7 @@ export class Misi {
 
   /* ---------- obrolan ---------- */
   kata(id: string): string[] | undefined {
-    const c = this.c, t = this.p.watu.kata(id) ?? this.titian.kata(id); if (t) return t; if (this.ada("surut")) return KATA_SURUT[id]; if (!bawaKendi(c)) return;
+    const c = this.c, t = this.p.watu.kata(id) ?? this.p.telaga.kata(id) ?? this.titian.kata(id); if (t) return t; if (this.ada("surut")) return KATA_SURUT[id]; if (!bawaKendi(c)) return;
     if (id === "kenanga") return KENANGA_TUNGGU;
     if (id === "wiji" && !this.ada("sawah")) return this.ada("wiji") ? SAWAH.tunggu : SAWAH.minta;
     if (id === "saka" && !this.ada("desa")) return this.ada("saka") ? (this.ada("ranti") ? undefined : DESA.sakaTunggu) : DESA.saka;
@@ -64,7 +64,7 @@ export class Misi {
   }
   /** obrolan selesai: permintaannya diterima. */
   sesudah(id: string) {
-    this.p.watu.sesudah(id); this.titian.sesudah(id); if (!bawaKendi(this.c)) return; const g = this.p.g;
+    this.p.watu.sesudah(id); this.p.telaga.sesudah(id); this.titian.sesudah(id); if (!bawaKendi(this.c)) return; const g = this.p.g;
     if (id === "wiji" && !this.ada("wiji")) { this.catat("wiji"); g.sound.play("ok"); }
     else if (id === "saka" && !this.ada("saka")) { this.catat("saka"); g.sound.play("ok"); }
     else if (id === "ranti" && this.ada("saka") && !this.ada("ranti")) { this.catat("ranti"); g.sound.play("buff"); }

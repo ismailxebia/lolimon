@@ -2,9 +2,12 @@
 import type { UiState } from "../data";
 
 export type Air3 = "hulu" | "sawah" | "desa";
-export type Langkah = "kendi" | "hadang" | Air3 | "wiji" | "pintu0" | "pintu1" | "pintu2" | "saka" | "ranti" | "surut" | "goa" | Titian;
+export type Langkah = "kendi" | "hadang" | Air3 | "wiji" | "pintu0" | "pintu1" | "pintu2" | "saka" | "ranti" | "surut" | "goa" | Titian | Pasar;
 /** jembatan ke timur: diminta Kang Wiji, diajari Pak Saka, bambunya, rotannya, jembatannya jadi, lalu Watu Peta terbaca. */
 export type Titian = "jembatan" | "bilah" | "bambu" | "rotan" | "titian" | "watu";
+/** ke Pasar Telaga: roda pedati Pak Karta terpasang, Nyi Sari meminta tolong, tiga bekas Kedipa, lalu dibekali ikan asap. */
+export type Pasar = "pedati" | "pasar" | "jejak0" | "jejak1" | "jejak2" | "umpan";
+export const JEJAK: Langkah[] = ["jejak0", "jejak1", "jejak2"];
 export type Cerita = UiState["cerita"];
 export const TIGA: Air3[] = ["hulu", "sawah", "desa"], PINTU: Langkah[] = ["pintu0", "pintu1", "pintu2"];
 
@@ -29,6 +32,9 @@ export function tugasCerita(c: Cerita, di: string): string | null {
       return !ada("bambu") ? "Kumpulkan bambu dari Desa Bambu dan rotan dari Alas Wingit" : di === "lembah" ? "Serahkan bambu dan rotan ke Kang Wiji" : "Bawa bambu dan rotan ke Kang Wiji";
     }
     if (!ada("watu")) return di === "watu" ? "Geser tiga batu sampai bayangannya bersambung" : di === "lembah" ? "Seberangi jembatan baru ke timur" : "Seberangi jembatan baru di Lembah Banyu Undak";
+    if (!ada("pedati")) return di === "watu" ? "Bantu Pak Karta memasang roda pedatinya" : "Bantu Pak Karta di jalan timur Padang Watu Tegak";
+    if (!ada("pasar")) return di === "telaga" ? "Sapa Nyi Sari di lapak ikan asap" : "Ikuti jalan timur padang ke Pasar Telaga";
+    if (!ada("umpan")) { const n = JEJAK.filter((l) => !ada(l)).length; return di !== "telaga" ? "Kembali ke Pasar Telaga, cari pencuri ikan asap" : n ? `Cari bekas si pencuri ikan di dermaga, ayunan, dan pohon kepuh, sisa ${n}` : "Ceritakan ke Nyi Sari di lapak ikan asap"; }
     return null;
   }
   if (!ada("kendi")) return di === "candi" ? "Temui Nyi Kenanga di depan prasasti" : "Cari Batu Sapta pertama di Candi Wening, lewat ambang batu di hutan";

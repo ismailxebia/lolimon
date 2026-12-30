@@ -43,7 +43,6 @@ export const WATU = {
   sasiLagi: ["Bayangannya jatuh ke arah batu bundar. Ujung yang satu harus menyentuh kaki yang berikutnya.", "Mulai dari batu paling barat. Dia yang dituakan."],
   sasiUsai: ["Garisnya ke timur, Kedipa larinya juga ke timur. Menurutku itu bukan kebetulan.", "Seumur-umur baru kali ini aku lihat petanya menyala. Biasanya cuma kupakai duduk.", "Beringin yang akarnya sebesar rumah itu ada betul. Mbah buyutku pernah tersesat di dalamnya tiga hari."],
   karta: ["Pedatiku mogok, rodanya lepas. Sapinya kabur gara-gara ada kilat lewat. Padahal langitnya cerah.", "Jalan ke pasar jadi tertutup begini. Maaf, ya. Kalau rodanya sudah terpasang, kamu boleh lewat duluan.", "Sementara ini lihat-lihat batu saja. Mereka tidak ke mana-mana, sama seperti pedatiku."],
-  kartaUsai: ["Tadi ada cahaya dari tengah padang. Kukira sapiku balik bawa obor.", "Ke timur ini Pasar Telaga, lalu hutan beringin. Tunggu rodaku beres dulu, ya."],
   mentok: "Sudah mentok. Tanahnya keras di sebelah sini.",
   pas: ["Bayangannya menyentuh kaki batu di depannya.", "Dua bayangan sudah bergandengan."],
   pudar: ["Batu bundar dengan tujuh cekungan. Garis-garisnya terlalu pudar untuk dibaca.", "Letaknya persis di ujung barisan tiga batu itu."],

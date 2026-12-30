@@ -9,6 +9,8 @@ import { type Alas, type P2, type Tempat } from "./denah";
 export const HX = -820, BATAS = -750;
 export const X0 = -23, X1 = 23, Z0 = -20, Z1 = 19;
 export const WILAYAH: Tempat = { x0: HX + X0, x1: HX + X1, z0: Z0, z1: Z1, kiri: HX - 19.4, kanan: HX + 18.6, belakang: -16.6, depan: 13.4 };
+/** ujung jalan timur, ke Pasar Telaga; bisa dicapai sesudah pedati Pak Karta jalan. */
+export const TIMUR = { x: 17.7, z: 2.85, tiba: { x: 15.9, z: 2.95 } };
 /** pintu ke Lembah di ujung barat; TIBA = tempat berdiri saat baru masuk, menghadap timur. */
 export const PINTU = { x: -18.3, z: 3.6 }, TIBA = { x: -16.2, z: 3.7 };
 

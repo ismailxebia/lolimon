@@ -7,7 +7,7 @@ import { alam, tembus } from "./angin";
 import { bahan, Bak } from "./bangun";
 import { bahanLereng } from "./bambuBangun";
 import { texKayu } from "./cat";
-import { ARAH as SERONG, DEPAN, type Halangan } from "./denah";
+import { ARAH as SERONG, DEPAN, type Bulat, type Halangan } from "./denah";
 import * as T from "./denahWatu";
 import { ilalang, tajuk } from "./hutanBangun";
 import { catHutan, texIlalang } from "./hutanCat";
@@ -150,6 +150,7 @@ export async function bangunWatu(rintang: Halangan, lod: Lod, jeda: Jeda) {
   const peta = new THREE.Group(); peta.add(muka, alasPeta); muka.position.y = 0.104; muka.rotation.y = 0.785; muka.receiveShadow = alasPeta.receiveShadow = alasPeta.castShadow = true; peta.position.set(W(Q.x), T.DATAR + 0.0, Q.z); grup.add(peta);
 
   /* ---- gerobak yang mogok di jalan timur ---- */
+  const gerobak = new THREE.Group(), sekatGerobak: Bulat[] = [], sekat = (x: number, z: number, r: number) => sekatGerobak.push(rintang.tambahBulat(x, z, r)); grup.add(gerobak);
   { const ky = Bak.dari(texKayu()), jr = Bak.dari(texJerami()), { x, z, putar } = GEROBAK, y = T.dasar(x, z), m = M([W(x), y, z], [0, putar, 0]), miring = M([0, 0.62, 0], [-0.13, 0, 0.02]), di = (b: Bak, g: THREE.BufferGeometry, q: THREE.Matrix4, k: number, u: [number, number]) => b.bentuk(g, m.clone().multiply(q), k, u), papan = (p: V3, s: V3, k = 1) => di(ky, new THREE.BoxGeometry(...s), miring.clone().multiply(M(p)), k, [Math.max(s[0], s[2]) / 2, 0.3]);
     papan([0, 0, 0], [2.5, 0.1, 1.3]); for (const s of [-1, 1]) { papan([0, 0.24, s * 0.62], [2.5, 0.36, 0.08], 1.1); for (const e of [-1.1, 0, 1.1]) papan([e, 0.72, s * 0.6], [0.08, 1.3, 0.08], 0.9); papan([1.85, -0.02, s * 0.36], [1.4, 0.09, 0.09], 0.95); } papan([-1.24, 0.24, 0], [0.08, 0.36, 1.26], 1.05); papan([2.5, 0.02, 0], [0.12, 0.12, 1.1], 0.9);
     // atap lengkung dari ilalang
@@ -157,11 +158,11 @@ export async function bangunWatu(rintang: Halangan, lod: Lod, jeda: Jeda) {
     // roda: satu masih terpasang, satu lepas dan bersandar
     const roda = (q: THREE.Matrix4) => { di(ky, new THREE.TorusGeometry(0.6, 0.07, 6, 18), q, 0.95, [4, 0.4]); di(ky, new THREE.CylinderGeometry(0.13, 0.13, 0.24, 9).rotateX(Math.PI / 2), q, 1.1, [1, 0.3]); for (let i = 0; i < 4; i++) di(ky, new THREE.BoxGeometry(1.2, 0.07, 0.06), q.clone().multiply(M([0, 0, 0], [0, 0, (i * Math.PI) / 4])), 1.05, [0.6, 0.1]); };
     roda(M([0, 0.62, -0.84])); roda(M([-1.55, 0.6, 0.62], [-0.28, 0.75, 0.3])); di(ky, new THREE.CylinderGeometry(0.2, 0.24, 0.5, 9), M([0.1, 0.24, 0.84]), 0.9, [1, 0.3]);
-    grup.add(ky.jala(tembus(bahan(texKayu()), true)), jr.jala(tembus(bahan(texJerami(), { side: THREE.DoubleSide }), true)));
+    gerobak.add(ky.jala(tembus(bahan(texKayu()), true)), jr.jala(tembus(bahan(texJerami(), { side: THREE.DoubleSide }), true)));
     const isi = new THREE.Group(), karung = kain("#d8c08c"), bulat = new THREE.SphereGeometry(1, 9, 7); for (const [a, b, c, s] of [[-0.7, 0.32, 0.1, 0.36], [-0.05, 0.3, -0.15, 0.33], [0.62, 0.3, 0.12, 0.35]] as const) { const o = new THREE.Mesh(bulat, karung); o.applyMatrix4(miring.clone().multiply(M([a, b, c], [0, a * 2, 0], [s, s * 0.85, s * 0.8]))); isi.add(o); }
     // kelapa dan keranjang yang sudah diturunkan
-    for (const [a, c, r] of [[-1.1, 1.62, 0.17], [-0.78, 1.72, 0.15], [-0.95, 1.4, 0.16]] as const) { const o = new THREE.Mesh(bulat, kain("#8aa04a")); o.position.set(a, r * 0.85, c); o.scale.setScalar(r); isi.add(o); } const ker = new THREE.Mesh(bubut([[0, 0], [0.24, 0], [0.32, 0.3], [0.34, 0.32], [0.3, 0.3], [0.2, 0.06], [0, 0.06]], 12), kain("#c79a52")); ker.position.set(-0.3, 0, 1.55); isi.add(ker); isi.traverse((o) => { o.castShadow = o.receiveShadow = true; }); isi.applyMatrix4(m); grup.add(isi);
-    for (const s of [-1.1, -0.35, 0.4, 1.15, 1.9, 2.5]) rintang.tambahBulat(W(x + Math.cos(putar) * s), z - Math.sin(putar) * s, 0.84); rintang.tambahBulat(W(x - 0.7), z + 1.6, 0.5); }
+    for (const [a, c, r] of [[-1.1, 1.62, 0.17], [-0.78, 1.72, 0.15], [-0.95, 1.4, 0.16]] as const) { const o = new THREE.Mesh(bulat, kain("#8aa04a")); o.position.set(a, r * 0.85, c); o.scale.setScalar(r); isi.add(o); } const ker = new THREE.Mesh(bubut([[0, 0], [0.24, 0], [0.32, 0.3], [0.34, 0.32], [0.3, 0.3], [0.2, 0.06], [0, 0.06]], 12), kain("#c79a52")); ker.position.set(-0.3, 0, 1.55); isi.add(ker); isi.traverse((o) => { o.castShadow = o.receiveShadow = true; }); isi.applyMatrix4(m); gerobak.add(isi);
+    for (const s of [-1.1, -0.35, 0.4, 1.15, 1.9, 2.5]) sekat(W(x + Math.cos(putar) * s), z - Math.sin(putar) * s, 0.84); sekat(W(x - 0.7), z + 1.6, 0.5); }
   await jeda();
 
   /* ---- tumbuhan ---- */
@@ -193,9 +194,12 @@ export async function bangunWatu(rintang: Halangan, lod: Lod, jeda: Jeda) {
   const hidup = new THREE.Group(); K.selesai(hidup, rumput, lod);
   if (HP) for (const q of [...hidup.children]) { if (!(q instanceof THREE.Mesh) || !q.geometry.hasAttribute("aAkar")) continue; hidup.remove(q); hidup.add(petakkan(q, 12)); }
   rumput.traverse((q) => q.layers.set(1)); grup.add(hidup, rumput); await jeda();
+  // pedatinya nanti pergi, jadi bayangan kakinya tidak ikut dicat ke tanah
+  const jari = sekatGerobak.map((b) => b.r); for (const b of sekatGerobak) b.r = -9;
   await tanah(grup, rintang, pohon, jeda);
+  sekatGerobak.forEach((b, i) => (b.r = jari[i]));
   /** pucuk batu tegak terdekat dari titik ini, untuk adegan yang melompat dari batu ke batu. */
   const pucuk = (x: number, z: number) => { let m = 1e9, o = TEGAK[0]; for (const q of TEGAK) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < m) { m = d; o = q; } } return new V(W(o[0]), T.dasar(o[0], o[1]) + o[2] * 0.95, o[1]); };
-  return { grup, geser, pucuk, peta: { grup: peta, mat: matPeta } };
+  return { grup, geser, pucuk, gerobak: { grup: gerobak, sekat: sekatGerobak.map((b) => ({ b, r: b.r })) }, peta: { grup: peta, mat: matPeta } };
 }
 export type IsiWatu = Awaited<ReturnType<typeof bangunWatu>>;

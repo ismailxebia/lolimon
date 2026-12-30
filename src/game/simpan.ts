@@ -6,7 +6,7 @@ import type { Lokasi } from "./peta/peta";
 import type { UiState } from "./data";
 
 export type Tempat = Exclude<Lokasi, "situs">;
-export const NAMA_TEMPAT: Record<Tempat, string> = { kampung: "Kampung Lereng Arga", hutan: "Alas Wingit", candi: "Candi Wening", lembah: "Lembah Banyu Undak", bambu: "Desa Bambu", balai: "Balai Desa", watu: "Padang Watu Tegak" };
+export const NAMA_TEMPAT: Record<Tempat, string> = { kampung: "Kampung Lereng Arga", hutan: "Alas Wingit", candi: "Candi Wening", lembah: "Lembah Banyu Undak", bambu: "Desa Bambu", balai: "Balai Desa", watu: "Padang Watu Tegak", telaga: "Pasar Telaga" };
 export interface Simpanan {
   v: 1; trainer: string; cerita: UiState["cerita"]; di: Tempat; x: number; z: number; hadap: number;
   /** hasil duel terakhir melawan Ki Arga. */ hasil: "awal" | "win" | "lose";

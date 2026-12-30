@@ -36,11 +36,12 @@ Contoh terlengkap dan paling baru: Desa Bambu.
 | Alas Wingit | jalan selatan | Lembah Banyu Undak | ujung utara |
 | Lembah Banyu Undak | jalan selatan (`HILIR`) | Desa Bambu | gerbang utara (`TIBA`) |
 | Lembah Banyu Undak | jembatan timur (`TITIAN`, sesudah dibangun lewat misi), pintu `TIMUR` | Padang Watu Tegak | ujung barat, menghadap timur |
+| Padang Watu Tegak | jalan timur (`TIMUR`, sesudah roda pedati Pak Karta terpasang) | Pasar Telaga | ujung barat, menghadap timur |
 | Desa Bambu | tangga dan pintu balai (`PINTU_BALAI`) | ruang dalam balai | dalam pintu selatan |
 | Alas Wingit | tangga | Candi Wening | tangga barat |
 | Candi Wening | gerbang | Kampung | depan gerbang candi |
 
-Ujung yang masih kosong untuk map berikutnya: jalan timur Padang Watu Tegak (tertutup gerobak Pak Karta, untuk Pasar Telaga) dan seberang titian Desa Bambu di selatan.
+Ujung yang masih kosong untuk map berikutnya: jalan timur Pasar Telaga (tertutup akar, untuk Beringin Seribu Akar) dan seberang titian Desa Bambu di selatan.
 
 ## Ukuran dan arah
 
@@ -49,11 +50,11 @@ Ujung yang masih kosong untuk map berikutnya: jalan timur Padang Watu Tegak (ter
 - Hadap 0 = ke selatan (ke kamera), `Math.PI` = ke utara, `Math.PI / 2` = ke timur.
 - Tiap map punya tempat sendiri di dunia, berjauhan di sumbu x:
 
-  | Padang Watu | Dalam balai | Desa Bambu | Lembah | Hutan | Kampung | Candi | Situs prolog |
-  |---|---|---|---|---|---|---|---|
-  | -820 | -680 | -540 | -400 | -140 | 0 | 140 | 280 |
+  | Pasar Telaga | Padang Watu | Dalam balai | Desa Bambu | Lembah | Hutan | Kampung | Candi | Situs prolog |
+  |---|---|---|---|---|---|---|---|---|
+  | -960 | -820 | -680 | -540 | -400 | -140 | 0 | 140 | 280 |
 
-  Map baru memakai -960 ke kiri. `BATAS` = garis tengah kosong antara dua map (Desa Bambu: -470).
+  Map baru memakai -1100 ke kiri. `BATAS` = garis tengah kosong antara dua map (Desa Bambu: -470).
 - Di denah dipakai koordinat **setempat** (tengah = 0,0). Tambahkan `HX` hanya saat benda dipasang ke dunia.
 
 ## Langkah 1: denah

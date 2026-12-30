@@ -15,6 +15,7 @@ import * as L from "./denahLembah";
 import * as T from "./denahWatu";
 import { KupuBanyak } from "./kebunWana";
 import { babak, jaga } from "./kiWana";
+import { PEDATI } from "./naskahTelaga";
 import { WATU } from "./naskahTitian";
 import { kilatan } from "./kilatan";
 import type { Orang, Peta } from "./peta";
@@ -51,9 +52,16 @@ export class PadangWatu {
   }
   buang() { for (const t of this.badan) t.buang(); this.wujud?.buang(); }
   private get usai() { return sudah(this.p.g.store.state.cerita, "watu"); }
+  /** pedatinya sudah beres: gerobak dan Pak Karta pindah ke pasar, jalan timur terbuka. */
+  private get jalan() { return sudah(this.p.g.store.state.cerita, "pedati"); }
+  private terbuka?: boolean;
+  private jalur() {
+    if (!this.isi) return; const buka = this.jalan, G = this.isi.gerobak, k = this.orang.find((o) => o.d.id === "karta"); G.grup.visible = !buka; if (k) { k.a.visible = !buka; if (buka) k.a.group.visible = false; k.badan.r = buka ? -9 : 0.2; }
+    if (this.terbuka === buka) return; this.terbuka = buka; for (const { b, r } of G.sekat) b.r = buka ? -9 : r; this.rintang.perbarui({ x0: T.HX + 12.5, x1: T.HX + 20, z0: 0, z1: 6.5 });
+  }
   /** batunya berdiri di perhentian masing-masing; `geser` = pecahan perjalanan batu ke-`i`. */
   private letak(i = -1, s = 0) { if (!this.isi) return; this.isi.geser.forEach((o, k) => { const [x, z] = T.letakGeser(k, k === i ? s : this.henti[k]); o.position.set(T.HX + x, T.DATAR, z); this.padat[k].x = T.HX + x; this.padat[k].z = z; }); }
-  samakan() { if (this.usai) this.henti = T.GESER.map((q) => q.benar); else if (!sudah(this.p.g.store.state.cerita, "titian")) { this.henti = T.GESER.map((q) => q.awal); this.kenal = this.pernah = false; } this.nyala = this.usai ? 1 : 0; this.letak(); }
+  samakan() { if (this.usai) this.henti = T.GESER.map((q) => q.benar); else if (!sudah(this.p.g.store.state.cerita, "titian")) { this.henti = T.GESER.map((q) => q.awal); this.kenal = this.pernah = false; } this.nyala = this.usai ? 1 : 0; this.letak(); this.jalur(); }
   pulih() { for (const o of this.orang) o.sibuk = false; this.samakan(); }
   tampil(ya: boolean) { if (this.kedipa) this.kedipa.visible = this.kedipa.group.visible = false; for (const o of this.orang) { o.sibuk = false; o.a.group.visible = ya; if (ya) { o.a.facing = o.d.hadap; o.a.play(o.d.gerak ?? "idle"); } } if (ya) this.samakan(); }
 
@@ -74,8 +82,14 @@ export class PadangWatu {
     const Q = T.PETA_BATU, o = [{ di: v(T.HX + Q.x, T.DATAR, Q.z), r: 1.75, ajak: "Baca batu bundar", kerja: () => void this.baca() }];
     if (!this.usai) T.GESER.forEach((_, i) => { const [x, z] = T.letakGeser(i, this.henti[i]); o.unshift({ di: v(T.HX + x, T.DATAR, z), r: 1.35, ajak: "Dorong batu", kerja: () => void this.dorong(i) }); }); return o;
   }
-  kata(id: string) { return id === "sasi" ? (this.usai ? WATU.sasiUsai : this.kenal ? WATU.sasiLagi : WATU.sasi) : id === "karta" && this.usai ? WATU.kartaUsai : undefined; }
-  sesudah(id: string) { if (id === "sasi") this.kenal = true; }
+  kata(id: string) { return id === "sasi" ? (this.usai ? WATU.sasiUsai : this.kenal ? WATU.sasiLagi : WATU.sasi) : id === "karta" && this.usai ? PEDATI.minta : undefined; }
+  sesudah(id: string) { if (id === "sasi") this.kenal = true; else if (id === "karta" && this.usai && !this.jalan) this.pasangRoda(); }
+  /** layar menutup sebentar: rodanya dipasang berdua, lalu pedatinya jalan duluan. */
+  private pasangRoda() {
+    const p = this.p, g = p.g, S = g.store; g.sound.play("derit"); void p.hutan.tirai(() => {
+      p.misi.catat("pedati"); this.jalur(); p.hutan.taruh(T.HX + 13.4, 3.5, Math.PI / 2); g.sound.play("papan", 0.8); p.lepas(); const t = PEDATI.jadi; S.set({ narasi: t }); void g.wait(3.4).then(() => { if (S.state.narasi === t) S.set({ narasi: null }); });
+    }, TIRAI);
+  }
   private async baca() {
     const P = this.p, M = P.misi, p = P.pemain, q = v(T.HX + T.PETA_BATU.x, T.DATAR, T.PETA_BATU.z); M.mulai(); const A = babak(P); P.penutup = () => M.tutup();
     await jaga((async () => { void A.kamera(null, { f: () => p.pos.clone().lerp(q, 0.6).add(v(0, 0.7, 0)), h: 8.6, el: 32, az: 45 }, 1.2); await A.tunggu(P.hadapkan(p, q, 0.3)); for (const t of this.usai ? WATU.ingat : WATU.pudar) await A.ucap(p, t); M.tutup(); })());

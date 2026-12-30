@@ -154,7 +154,7 @@ export class Game {
         for (const id of Object.keys(MONSTERS)) void sheets[id]?.siap?.(); await this.gelanggang!.bangun(jeda); void sheets.beluhima; await jeda(); void sheets["beluhima~lawan"]; await jeda();
         await this.rakitShader(this.gelanggang!.grup, this.scene); await jeda(); panaskan(this); await jeda(); panaskanKitab(this); await jeda(); panaskanTangkap(this); await jeda(); panaskanEmbun(this); await jeda(); panaskanBulan(this); await jeda();
       });
-      this.peta.daftarkan("candi"); this.peta.daftarkan("lembah"); this.peta.daftarkan("bambu"); this.peta.daftarkan("watu");
+      this.peta.daftarkan("candi"); this.peta.daftarkan("lembah"); this.peta.daftarkan("bambu"); this.peta.daftarkan("watu"); this.peta.daftarkan("telaga");
     } else if (this.studio === "beluhima") { pasangHangat(this.renderer); panaskanEmbun(this); panaskanBulan(this); }
     else if (this.studio === "walangkaca") { pasangHangat(this.renderer); panaskanPecahan(this); }
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -197,7 +197,7 @@ export class Game {
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("wheel", this.onWheel);
     this.sound.dispose();
-    for (const t of this.tokoh) t.buang(); this.peta?.candi.buang(); this.peta?.lembah.buang(); this.peta?.bambu.buang(); this.peta?.watu.buang();
+    for (const t of this.tokoh) t.buang(); this.peta?.candi.buang(); this.peta?.lembah.buang(); this.peta?.bambu.buang(); this.peta?.watu.buang(); this.peta?.telaga.buang();
     this.post?.composer.dispose(); lepasHangat();
     this.renderer.dispose();
   }
