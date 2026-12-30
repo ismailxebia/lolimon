@@ -24,7 +24,7 @@ const TIRAI = [0.03, 0.05, 0.05] as const;
 export class Lembah {
   /** Kang Wiji, lalu Raden Surya yang hanya muncul di adegannya. */ orang: Orang[] = []; get raden() { return this.orang[1]; } private badan: Tokoh[] = [];
   /** 0..1 kering tiap undakan, padi yang layu, dan cahaya yang meredup; diatur adegan selama `P.penutup` ada. */ kering = new Array<number>(8).fill(0); layu = 0; murung = 0; private hijau = new THREE.Color(1, 1, 1); private kuyu = new THREE.Color(1.22, 0.98, 0.5);
-  rintang = new Halangan(L.WILAYAH, (x, z) => L.tertutup(x - L.HX, z)); isi!: IsiLembah; jembatan!: JembatanGantung; unggas!: Unggas; titian!: Titian; kupu = new KupuBanyak(20, { x: L.HX + L.TAMAN.x, z: L.TAMAN.z }); private pernah = false; private T = { kelopak: 0, kabut: 0 };
+  rintang = new Halangan(L.WILAYAH, (x, z) => L.tertutup(x - L.HX, z)); isi!: IsiLembah; jembatan!: JembatanGantung; unggas!: Unggas; titian!: Titian; kupu = new KupuBanyak(20, { x: L.HX + L.TAMAN.x, z: L.TAMAN.z }); pernah = false; private T = { kelopak: 0, kabut: 0 };
   constructor(private p: Peta) {}
   private huni(dir: THREE.Vector3) { this.orang = [PETANI, RADEN].map((d) => this.satu(d, dir)); this.raden.a.visible = false; }
   private satu(d: typeof PETANI, dir: THREE.Vector3): Orang {
@@ -71,6 +71,7 @@ export class Lembah {
   update(dt: number) {
     const p = this.p, { g, fx: F } = p, T = g.time, a = p.pemain.pos, f = p.kam.f, x = a.x - L.HX, q = this.T, di = L.diJembatan(x, a.z);
     this.jembatan.update(dt, T, di ? L.letakJembatan(a.z) : -1, p.lajuHal); this.unggas.update(dt, T, a);
+    p.hutan.rumput(dt, L);
     // di atas jembatan pandangannya melebar supaya jurang dan sawahnya ikut terlihat
     p.lapang = Math.max(0, 1 - Math.max(0, Math.abs(a.z - (L.JEMBATAN.z0 + L.JEMBATAN.z1) / 2) - 3.2) / 3.2) * 0.2;
     if (p.bebas && a.z < L.PINTU.z && Math.abs(x - L.PINTU.x) < 1.6) void this.keHutan();

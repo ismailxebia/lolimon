@@ -152,10 +152,15 @@
 .go:active { transform: translateY(2px); }
 .mulai { display: flex; align-items: center; gap: 28px; }
 .mulai a { text-decoration: none; }
+.simpanan { margin: 0 0 -.4em; font-family: var(--huruf); font-size: 1.1em; line-height: 1.4; color: #ffe6b0; text-shadow: 2px 2px 0 var(--ink); max-width: 34em; }
+.mulai .alt[data-yakin="true"] { background: #7a2419; color: #fff3d0; }
 @media (max-width: 480px) and (orientation: portrait) {
   .title .mulai { gap: 19px; font-size: clamp(14px, 4.15vw, 17px); white-space: nowrap; }
   .title .mulai .go { padding-inline: .68em; }
   .title .mulai .alt { padding-inline: .45em; }
+  .title .mulai[data-ada="true"] { flex-wrap: wrap; justify-content: center; row-gap: 22px; max-width: 330px; }
+  .title .mulai[data-ada="true"] .go { flex: 1 0 100%; }
+  .simpanan { text-align: center; }
 }
 .end { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, rgba(14,8,18,.72) 45%); display: flex; flex-direction: column; align-items: center; gap: .7em; text-align: center; padding: 12vh 5vw 12.5vh; animation: fade .6s; }
 .end h2 { font-family: var(--huruf); font-size-adjust: .48; font-weight: 700; font-size: clamp(48px, 6.4vw, 92px); line-height: .9; color: #ffe9a6; text-shadow: 4px 4px 0 #a3321c, 8px 8px 0 var(--ink); }

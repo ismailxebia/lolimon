@@ -30,7 +30,7 @@ export class Candi {
   rintang = new Halangan(C.WILAYAH); isi!: IsiCandi;
   /** Nyi Kenanga dan para Wira. */
   orang: Orang[] = []; private hidup: Tokoh[] = [];
-  private pernah = false; /** 0..1: huruf prasasti menyala. */ baca = 0; /** 0..1: pelataran meredup untuk adegan. */ sorotan = 0; /** 0..1: kedua sendang bercahaya biru dari dasarnya. */ nyala = 0; private T = { api: 0, bunga: 0, debu: 0 };
+  pernah = false; /** 0..1: huruf prasasti menyala. */ baca = 0; /** 0..1: pelataran meredup untuk adegan. */ sorotan = 0; /** 0..1: kedua sendang bercahaya biru dari dasarnya. */ nyala = 0; private T = { api: 0, bunga: 0, debu: 0 };
   private pintu!: ReturnType<typeof ambang>;
   /** pembicara tanpa badan: balonnya menempel di batu. */
   private batu = { name: "batu", height: 1.9, pos: v(0, 0, 0), at: (_: number, y: number) => this.batu.pos.clone().setY(this.batu.pos.y + y) } as unknown as Actor;

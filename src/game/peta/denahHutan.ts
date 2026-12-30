@@ -55,7 +55,7 @@ export function pasir(x: number, z: number) {
 }
 
 /** petak rumput tinggi tempat monster bersembunyi: pusat, jari-jari, dan penghuninya. */
-export type Zona = "timur" | "kali" | "dalam";
+export type Zona = "timur" | "kali" | "dalam" | "lembah";
 export const SEMAK: { x: number; z: number; r: number; s: number; zona: Zona }[] = [
   { x: 15.2, z: -1.5, r: 3.3, s: 2.0, zona: "timur" }, { x: 15.0, z: 7.0, r: 3.1, s: 1.8, zona: "timur" }, { x: 9.4, z: 3.0, r: 1.5, s: 1.7, zona: "timur" }, { x: 9.0, z: -2.4, r: 2.6, s: 2.2, zona: "timur" }, { x: 10.2, z: 8.4, r: 1.9, s: 1.9, zona: "timur" },
   { x: 0.9, z: -5.0, r: 2.2, s: 2.5, zona: "kali" }, { x: -7.7, z: -4.4, r: 1.9, s: 2.2, zona: "kali" }, { x: -7.2, z: 3.8, r: 1.3, s: 1.9, zona: "kali" }, { x: 0.2, z: 11.2, r: 3.4, s: 1.0, zona: "kali" },

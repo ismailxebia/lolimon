@@ -54,7 +54,7 @@ function arca(bk: Bak, m: THREE.Matrix4, tint = 1) {
 
 /* ---------- letak ---------- */
 /** batu tegak: [x, z, tinggi, lebar, condong x, condong z]. Yang tinggi di utara jalan; yang di selatan pendek supaya pemain tidak tertutup. */
-const TEGAK: [number, number, number, number, number, number][] = [
+export const TEGAK: [number, number, number, number, number, number][] = [
   // barisan di jalan masuk
   [-16.9, 1.5, 3.1, 0.95, 0.03, 0.05], [-14.1, 1.6, 2.2, 0.8, -0.05, -0.08], [-9.7, 2.7, 3.7, 1.05, 0.02, 0.04], [-7.3, 3.8, 2.4, 0.85, 0.05, -0.07], [-15.7, 5.9, 1.05, 0.7, 0.1, 0.06], [-12.0, 6.9, 0.8, 0.62, -0.08, 0.1], [-8.6, 8.1, 1.1, 0.74, 0.06, -0.12], [-4.4, 8.6, 0.72, 0.6, 0.12, 0.05],
   // lingkaran di sekeliling pelataran
@@ -95,6 +95,32 @@ function punden(bk: Bak) {
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const t = (i + 0.5) / 5, z = z0 + (z1 - z0) * t; prisma(P.x + s * (w + 0.12), T.DATAR + (P.puncak - T.DATAR) * t + 0.12, z, 0.9, 0.17, Math.PI / 2, R(0.95, 1.12)); }
 }
 
+/* ---------- reruntuhan ---------- */
+/** sisa yang sudah lama roboh: batu tegak yang patah, kaki tembok dari balok andesit, umpak, dan pecahan yang berserakan. Semuanya terbenam sebagian dan rendah, jadi pemain tidak tertutup. */
+function reruntuhan(bk: Bak, rintang: Halangan) {
+  const rd = rng(3317), R = (a: number, b: number) => a + rd() * (b - a), Y = T.dasar, P = Math.PI;
+  /** balok andesit bersegi enam rebah searah `ry`. */
+  const prisma = (x: number, y: number, z: number, L: number, r: number, ry: number, k: number, rz = 0) => bk.bentuk(new THREE.CylinderGeometry(r * R(0.88, 1), r, L, 6).rotateY(R(-0.3, 0.3)).toNonIndexed(), new THREE.Matrix4().makeTranslation(W(x), y, z).multiply(M([0, 0, 0], [0, ry, 0])).multiply(M([0, 0, 0], [0, 0, P / 2 + rz])), k, [r * 1.6, L / 4]);
+  // batu tegak yang tumbang dan patah: pangkalnya masih menancap miring, sisanya rebah
+  for (const [x, z, ry, h, w, n] of [[-9.0, -1.9, 0.55, 3.3, 0.95, 1], [-1.6, 9.4, -0.2, 2.7, 0.84, 2], [12.2, -7.3, 0.9, 3.5, 1.0, 3], [-17.0, 7.9, 0.35, 2.4, 0.8, 4]] as const) {
+    const cx = Math.cos(ry), cz = -Math.sin(ry), rebah = (geser: number, p: number, l: number, belok: number, k: number) => { const a = x + cx * geser, b = z + cz * geser; bk.tambah(tegak(1200 + n * 31 + k, p, l, l * 0.72, k ? 0.42 : 0.05).applyMatrix4(new THREE.Matrix4().makeTranslation(W(a), Y(a, b) + l * 0.2, b).multiply(M([0, 0, 0], [0, ry + belok, 0])).multiply(M([0, 0, 0], [R(-0.3, 0.3), 0, -P / 2 + R(-0.03, 0.05)])))); for (let q = 0.2; q < p; q += 0.42) rintang.tambahBulat(W(a + Math.cos(ry + belok) * q), b - Math.sin(ry + belok) * q, l * 0.42); };
+    bk.tambah(tegak(1190 + n * 17, h * 0.3 + 0.3, w * 1.05, w * 0.8, 0.02).applyMatrix4(M([W(x - cx * 0.7), Y(x, z) - 0.32, z - cz * 0.7], [0.14, ry, 0.2]))); rintang.tambahBulat(W(x - cx * 0.7), z - cz * 0.7, w * 0.46); rebah(0, h * 0.42, w, 0, 0); rebah(h * 0.42 + 0.22, h * 0.36, w * 0.86, R(-0.32, 0.32), 1);
+  }
+  // kaki tembok: satu sampai tiga lapis, makin ke ujung makin habis
+  const tembok = (x0: number, z0: number, x1: number, z1: number, lapis: number) => {
+    const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(z0 - z1, x1 - x0); for (let j = 0; j < lapis; j++) for (let s = j * 0.35 + R(0, 0.2); s < L - j * 0.7; ) { const l = R(0.6, 1.15), c = s + l / 2, x = x0 + ((x1 - x0) * c) / L, z = z0 + ((z1 - z0) * c) / L; if (rd() > 0.12 + j * 0.2) prisma(x + R(-0.04, 0.04), Y(x, z) + 0.06 + j * 0.27, z + R(-0.05, 0.05), l * 0.96, 0.18, ry + R(-0.09, 0.09), R(0.84, 1.08) + j * 0.06, R(-0.05, 0.05)); s += l; }
+    for (let s = 0.2; s < L; s += 0.4) rintang.tambahBulat(W(x0 + ((x1 - x0) * s) / L), z0 + ((z1 - z0) * s) / L, 0.24);
+  };
+  // bekas bangunan kecil di selatan pelataran, dan sisa pagar batu di timur punden serta di jalan masuk
+  tembok(2.2, 8.75, 5.4, 8.6, 2); tembok(2.15, 8.9, 2.3, 11.2, 2); tembok(5.6, 8.9, 5.75, 10.0, 1); tembok(13.4, -5.4, 15.4, -6.5, 3); tembok(15.5, -6.4, 16.3, -5.2, 2); tembok(-13.0, 7.2, -10.6, 8.1, 2);
+  for (const [x, z] of [[3.3, 9.7], [4.6, 9.75], [3.35, 10.9], [4.75, 11.0]]) { const k = R(0.9, 1.1); bk.bentuk(new THREE.CylinderGeometry(0.2, 0.31, 0.3, 4).rotateY(P / 4).toNonIndexed(), M([W(x), Y(x, z) + R(0.02, 0.1), z], [R(-0.12, 0.12), R(-0.2, 0.2), R(-0.12, 0.12)]), k, [1.2, 0.3]); rintang.tambahBulat(W(x), z, 0.26); }
+  // serakan di sekitarnya; tidak pernah di jalan, di garis geser, atau di dekat Watu Peta
+  for (const [cx, cz, r, n] of [[-3.6, -7.9, 1.5, 6], [10.9, -9.4, 1.3, 7], [-8.4, -0.4, 1.7, 6], [-4.7, -1.4, 1.2, 5], [0.3, -3.2, 1.3, 4], [9.6, 0.6, 1.4, 6], [6.6, 1.2, 0.9, 3], [3.8, 9.6, 2.4, 9], [-0.6, 9.9, 1.7, 5], [13.6, -6.6, 2.0, 8], [-11.6, 8.6, 1.8, 7], [-16.6, 6.9, 1.4, 5], [-13.6, -2.8, 1.4, 5], [16.0, 6.4, 1.6, 5]] as const) for (let i = 0, k = 0; i < 40 && k < n; i++) {
+    const a = rd() * 6.283, q = Math.sqrt(rd()) * r, x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q, s = 0.13 + rd() ** 1.6 * 0.3; if (T.diJalan(x, z).d < s + 0.22 || T.diAlur(x, z) < 1.25 + s || Math.hypot(x - T.PETA_BATU.x, z - T.PETA_BATU.z) < 1.9 + s || (Math.abs(x - T.PUNDEN.x) < 7.0 + s && z < -8.3 + s) || rintang.bulat.some((b) => Math.hypot(b.x - W(x), b.z - z) < b.r + s * 0.7)) continue;
+    k++; if (i % 3) prisma(x, Y(x, z) + s * 0.25, z, s * R(2.0, 3.6), s * 0.62, rd() * 6.283, R(0.82, 1.14), R(-0.3, 0.3)); else bk.tambah(tegak(1500 + i * 5 + k, s * 1.9, s * 2.2, s * 1.7, 0.2).applyMatrix4(M([W(x), Y(x, z) - s * 0.35, z], [R(-0.5, 0.5), rd() * 6, R(-0.5, 0.5)]))); if (s > 0.2) rintang.tambahBulat(W(x), z, s * 0.9);
+  }
+}
+
 /* ---------- semuanya ---------- */
 export async function bangunWatu(rintang: Halangan, lod: Lod, jeda: Jeda) {
   const grup = new THREE.Group(), rumput = new THREE.Group(), pohon: { x: number; z: number; r: number }[] = [], tw = texWatu(), bk = Bak.dari(tw), rd = rng(4203), R = (a: number, b: number) => a + rd() * (b - a);
@@ -114,9 +140,7 @@ export async function bangunWatu(rintang: Halangan, lod: Lod, jeda: Jeda) {
     for (const s of [-1, 1]) for (const h of [0.34, 0.8]) di(new THREE.CylinderGeometry(0.13, 0.15, 0.24, 8), [s * 1.2, h, 0], [0, 0, Math.PI / 2], [1, 1, 1], 1.1); for (const s of [-0.7, 0, 0.7]) rintang.tambahBulat(W(x + Math.cos(ry) * s), z - Math.sin(ry) * s, 0.52); }
   // watu kenong: tiang pendek bertonjolan di puncaknya
   KENONG.forEach(([x, z], i) => { const h = 0.62 + 0.2 * Math.sin(i * 2.3); bk.bentuk(bubut([[0.001, 0], [0.36, 0], [0.37, h * 0.5], [0.33, h], [0.17, h + 0.03], [0.17, h + 0.13], [0.1, h + 0.2], [0.001, h + 0.21]], 12), M([W(x), T.dasar(x, z) - 0.06, z], [R(-0.05, 0.05), i, R(-0.06, 0.06)]), R(0.95, 1.15), [1, 0.4]); rintang.tambahBulat(W(x), z, 0.38); });
-  // alur batu geser: dua baris balok rebah dengan parit di tengahnya, dan soket di tiap perhentian
-  T.GESER.forEach((_, i) => { const [ax, ay] = [T.ALUR, T.ARAH], putar = Math.atan2(ax[0], ax[1]); for (const s of [-1, 1]) for (let k = -0.55; k < T.HENTI - 0.5; k += 0.62) { const [x, z] = T.letakGeser(i, k + 0.18); bk.balok([W(x + ay[0] * 0.5 * s), T.DATAR - 0.02, z + ay[1] * 0.5 * s], [0.2, 0.14, 0.56], R(0.95, 1.2), [0, putar + R(-0.04, 0.04), 0]); }
-    for (let k = 0; k < T.HENTI; k++) { const [x, z] = T.letakGeser(i, k); bk.bentuk(new THREE.CylinderGeometry(0.34, 0.36, 0.06, 10), M([W(x), T.DATAR - 0.005, z]), 0.72, [1, 0.05]); } });
+  reruntuhan(bk, rintang); await jeda();
   const badan = bk.jala(tembus(alam(bahan(tw), 0.3, true), true)); grup.add(petakkan(badan, 12)); await jeda();
 
   /* ---- tiga batu geser: bersih karena sering dipegang, dengan gelang pahatan ---- */
@@ -170,6 +194,8 @@ export async function bangunWatu(rintang: Halangan, lod: Lod, jeda: Jeda) {
   if (HP) for (const q of [...hidup.children]) { if (!(q instanceof THREE.Mesh) || !q.geometry.hasAttribute("aAkar")) continue; hidup.remove(q); hidup.add(petakkan(q, 12)); }
   rumput.traverse((q) => q.layers.set(1)); grup.add(hidup, rumput); await jeda();
   await tanah(grup, rintang, pohon, jeda);
-  return { grup, geser, peta: { grup: peta, mat: matPeta } };
+  /** pucuk batu tegak terdekat dari titik ini, untuk adegan yang melompat dari batu ke batu. */
+  const pucuk = (x: number, z: number) => { let m = 1e9, o = TEGAK[0]; for (const q of TEGAK) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < m) { m = d; o = q; } } return new V(W(o[0]), T.dasar(o[0], o[1]) + o[2] * 0.95, o[1]); };
+  return { grup, geser, pucuk, peta: { grup: peta, mat: matPeta } };
 }
 export type IsiWatu = Awaited<ReturnType<typeof bangunWatu>>;

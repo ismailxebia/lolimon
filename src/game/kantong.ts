@@ -25,6 +25,7 @@ const PENGHUNI: Record<Zona, { isi: [string, number][]; lv: [number, number] }> 
   timur: { isi: [["layangga", 38], ["merakara", 30], ["beluhima", 16], ["singabara", 16]], lv: [3, 6] },
   kali: { isi: [["merakara", 38], ["sarpana", 32], ["layangga", 30]], lv: [5, 9] },
   dalam: { isi: [["singabara", 32], ["sarpana", 27], ["beluhima", 21], ["badawatu", 20]], lv: [8, 13] },
+  lembah: { isi: [["merakara", 32], ["layangga", 28], ["sarpana", 24], ["beluhima", 16]], lv: [7, 11] },
 };
 const LANGKA: Record<string, 1 | 2 | 3> = { layangga: 1, merakara: 1, singabara: 2, sarpana: 2, beluhima: 2, badawatu: 3 };
 /** siapa yang muncul. `istimewa` = dari rumput yang bergoyang sendiri: lebih kuat dan lebih sering yang langka. */

@@ -36,6 +36,9 @@ export const letakGeser = (i: number, s: number): P2 => { const q = GESER[i], k 
 /** Watu Peta: lempeng bundar di ujung garis bayangan. */
 export const PETA_BATU = { x: PANGKAL[0] + ARAH[0] * (JARAK * 3 + 0.35), z: PANGKAL[1] + ARAH[1] * (JARAK * 3 + 0.35), r: 1.15 };
 
+/** jarak ke garis geser batu terdekat: tanah di sini terkikis karena batunya sering didorong. */
+export const diAlur = (x: number, z: number) => { let m = 9; for (let i = 0; i < GESER.length; i++) { const [a, b] = letakGeser(i, 0), [c, d] = letakGeser(i, HENTI - 1), u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); m = Math.min(m, Math.hypot(x - a - u * t, z - b - v * t)); } return m; };
+
 /* ---------- punden berundak ---------- */
 export const PUNDEN = { x: 3.6, puncak: 2.5, tangga: { w: 0.95, z0: -8.0, z1: -12.2 } };
 /** [setengah lebar, muka depan, muka belakang, tinggi] dari bawah ke atas. */
@@ -63,7 +66,7 @@ const HALAMAN = [[2.6, 0.2, 5.9, 4.3], [-13.6, -5.0, 3.0, 1.9], [PETA_BATU.x, PE
 const diHalaman = (x: number, z: number) => { let d = 1e9; for (const [a, b, r, s] of HALAMAN) d = Math.min(d, (Math.hypot((x - a) / r, (z - b) / s) - 1) * Math.min(r, s)); return d; };
 export const dekatJalan = (x: number, z: number) => Math.min(diJalan(x, z).d, diHalaman(x, z));
 /** jalannya tanah; pelatarannya rumput pendek yang bolong-bolong karena sering diinjak. */
-export const pasir = (x: number, z: number) => { const g = 0.12 * Math.sin(1.8 * x + 2 * z) + 0.07 * Math.cos(x * 3 - z * 3.5); return Math.max(1 - halus(-0.28, 0.3, diJalan(x, z).d + g), (0.62 + 0.3 * Math.sin(x * 0.9 + 1.4) * Math.cos(z * 1.1)) * (1 - halus(-1.0, 0.35, diHalaman(x, z) + g * 2))); };
+export const pasir = (x: number, z: number) => { const g = 0.12 * Math.sin(1.8 * x + 2 * z) + 0.07 * Math.cos(x * 3 - z * 3.5); return Math.max(0.94 * (1 - halus(0.22, 0.62, diAlur(x, z) + g * 1.6)), 1 - halus(-0.28, 0.3, diJalan(x, z).d + g), (0.62 + 0.3 * Math.sin(x * 0.9 + 1.4) * Math.cos(z * 1.1)) * (1 - halus(-1.0, 0.35, diHalaman(x, z) + g * 2))); };
 
 /* ---------- petak ilalang ---------- */
 export const SEMAK = [[-16.2, -1.4, 2.7, 2.6], [-14.6, 9.8, 4.6, 2.5], [-3.6, 11.4, 4.4, 1.7], [11.6, 9.6, 5.2, 2.7], [17.2, -3.4, 2.6, 3.4], [-6.6, -10.6, 3.4, 2.4], [-17.6, -10.6, 3.6, 3.2], [13.0, -11.0, 3.0, 2.8]] as const;

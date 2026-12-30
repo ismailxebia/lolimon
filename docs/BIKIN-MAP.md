@@ -270,3 +270,9 @@ Diukur di Desa Bambu pada 2026-12-29 (komputer, 2560x1440): seluruh isi map hany
 - Penghalus tepi 4x hanya untuk gambar 3D. Lintasan efek sesudahnya menulis ke penyangga biasa (`Penyusun` di `post.ts`); gambarnya sama dan waktunya turun sekitar separuh.
 - Benda sebaran (`Lod.sebar`) di luar layar tidak digambar. Benda besar yang bayangannya tidak mengenai layar dimatikan `castShadow`-nya, contohnya goa di `bambu.ts`.
 - Sudah dicoba dan tidak menghemat di komputer: tilt-shift setengah layar, dan resolusi kabur jarak yang lebih kecil.
+
+## Ilalang bermonster dan simpanan progres
+
+- Ilalang yang dihuni monster liar tidak hanya milik hutan. Denah map cukup mengekspor `HX`, `SEMAK`, `rimbun(x, z)`, dan `zonaDi(x, z)`, lalu `update()` map memanggil `p.hutan.rumput(dt, D)`. Isi zonanya ditambah di `PENGHUNI` (`kantong.ts`). Sesudah duel pemain pulang ke map asalnya sendiri.
+- Tanaman baru di map lama memakai `rng` sendiri supaya sebaran yang sudah ada tidak bergeser.
+- Map baru yang bisa dimasuki harus ditambah di `NAMA_TEMPAT` (`simpan.ts`), dan di `berkenalan` (`peta.ts`) kalau punya adegan kunjungan pertama. Yang disimpan hanya keadaan saat pemain bebas bergerak.

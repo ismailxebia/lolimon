@@ -5,6 +5,7 @@
  * Bentuk yang terlihat dan yang bisa diinjak dibaca dari sini, sama seperti tempat lain. Muka tebingnya sendiri digambar di `tebingLembah.ts`.
  */
 import { dalam, jarakGaris, type Alas, type P2, type Tempat } from "./denah";
+import type { Zona } from "./denahHutan";
 
 export const HX = -400, BATAS = -330;
 export const X0 = -22, X1 = 22, Z0 = -22, Z1 = 22;
@@ -144,7 +145,13 @@ export function pasir(x: number, z: number) {
   const g = 0.12 * Math.sin(x * 1.9 + z * 1.2), lapang = Math.min(Math.hypot((x + 1.8) / 3.4, (z - 15.9) / 1.9), Math.hypot(x / 1.8, (z + 1.3) / 1.5), Math.hypot(x / 1.7, (z + 11.9) / 1.4));
   return Math.max(1 - halus(-0.2, 0.3, dekatJalan(x, z) + g), 1 - halus(0.72, 1.12, lapang + g));
 }
-export const rimbun = () => 0;
+/** petak ilalang di kedua ujung jembatan timur, tempat monster liar bersembunyi. */
+export const SEMAK: { x: number; z: number; r: number; s: number }[] = [{ x: 4.0, z: 17.1, r: 2.5, s: 1.3 }, { x: 4.4, z: 11.5, r: 1.6, s: 1.3 }, { x: 14.9, z: 11.0, r: 2.5, s: 1.8 }, { x: 15.5, z: 17.1, r: 2.4, s: 1.5 }];
+export const zonaDi = (): Zona => "lembah";
+export function rimbun(x: number, z: number) {
+  if (z < 8 || x < 1 || tepiAir(x, z) < 0.5 || dekatJalan(x, z) < 0.2 || diTimur(x, z) < 0.95 || (x > TITIAN.x0 - 1 && x < TITIAN.x1 + 1 && Math.abs(z - TITIAN.z) < 1.15) || sawah(x, z) || dasar(x, z) > 0.42) return 0;
+  let m = 0; const g = 0.09 * Math.sin(x * 2.7 + z) + 0.07 * Math.sin(z * 3.1 - x * 1.6); for (const q of SEMAK) m = Math.max(m, 1 - Math.hypot((x - q.x) / q.r, (z - q.z) / q.s) + g); return Math.max(0, m);
+}
 export const gelapDepan = (x: number, z: number) => 1 - 0.24 * halus(17, 27, (x + z) * 0.7071);
 export function alas(x: number, z: number): Alas { return diJembatan(x, z) || diTitian(x, z) ? "kayu" : pasir(x, z) > 0.5 ? "tanah" : "rumput"; }
 /** 1 di tengah taman bunga, 0 di luarnya; tepinya bergelombang. */

@@ -40,7 +40,7 @@ export default function Battle() {
       <canvas ref={canvas} className={css.canvas} />
       {game && <AdeganDuel s={s} game={game} />}
       {s.phase === "menu" && game && <Menu s={s} game={game} />}
-      {s.phase === "title" && game && <Title s={s} game={game} onStart={() => game?.masukPeta()} onDuel={() => void game?.start()} />}
+      {s.phase === "title" && game && <Title s={s} game={game} onStart={() => s.simpanan ? game?.lanjutkan() : game?.masukPeta()} onBaru={() => game?.mulaiBaru()} onDuel={() => void game?.start()} />}
       {s.phase === "peta" && game && <><Peta s={s} game={game} /><KantongMap s={s} game={game} /></>}
       {sentuh && game && <Kendali s={s} game={game} />}
       {s.liar && game && s.phase !== "peta" && <LapisLiar s={s} game={game} />}
@@ -150,7 +150,9 @@ function Ask({ p, game, streak }: { p: Prompt; game: Game; streak: number }) {
 
 const KE_JUDUL = PILIH_TRAINER ? "Ganti trainer" : "Ke judul";
 const KOLOM = 6; // Dua baris untuk sebelas trainer, termasuk layar mendatar.
-function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; onStart: () => void; onDuel: () => void }) {
+function Title({ s, game, onStart, onBaru, onDuel }: { s: UiState; game: Game | null; onStart: () => void; onBaru: () => void; onDuel: () => void }) {
+  const ada = s.simpanan, [yakin, setYakin] = useState(false);
+  useEffect(() => { if (!yakin) return; const t = setTimeout(() => setYakin(false), 4000); return () => clearTimeout(t); }, [yakin]);
   const ready = s.phase === "title" && !!game;
   const [mood, setMood] = useState<Mood>("biasa");
   const pick = (id: string) => { if (!game || id === s.trainer) return; game.pickTrainer(id); setMood("senang"); };
@@ -159,7 +161,7 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
     if (!ready) return;
     const k = (e: KeyboardEvent) => {
       const n = PICK.length, at = PICK.indexOf(s.trainer), x = { ArrowLeft: -1, ArrowRight: 1, a: -1, d: 1 }[e.key], y = { ArrowUp: -1, ArrowDown: 1, w: -1, s: 1 }[e.key], baris = Math.ceil(n / KOLOM);
-      if (e.target instanceof HTMLAnchorElement || (!PILIH_TRAINER && e.key !== "Enter")) return;
+      if (e.target instanceof HTMLAnchorElement || (!PILIH_TRAINER && (e.key !== "Enter" || e.target instanceof HTMLButtonElement))) return;
       if (x) { e.preventDefault(); pick(PICK[(at + x + n) % n]); }
       else if (y) { e.preventDefault(); pick(PICK[Math.min(n - 1, ((Math.floor(at / KOLOM) + y + baris) % baris) * KOLOM + (at % KOLOM))]); }
       else if (e.key === "Enter") { e.preventDefault(); onStart(); }
@@ -180,8 +182,10 @@ function Title({ s, game, onStart, onDuel }: { s: UiState; game: Game | null; on
               {PICK.map((id) => <button key={id} role="radio" data-tokoh={id} aria-checked={id === s.trainer} aria-label={TRAINERS[id].name} onClick={() => pick(id)}><Face id={id} mood={id === s.trainer ? "serius" : "biasa"} /></button>)}
             </div>
           </>}
-          <div className={css.mulai}>
-            <button className={css.go} onClick={onStart}>Mulai</button>
+          {ada && <p className={css.simpanan}>{yakin ? "Progres dan monster tangkapan akan dihapus. Tekan sekali lagi untuk mulai baru." : `Terakhir di ${ada.tempat}. Batu Sapta ${ada.batu} dari 7.`}</p>}
+          <div className={css.mulai} data-ada={!!ada}>
+            <button className={css.go} onClick={onStart}>{ada ? "Lanjutkan" : "Mulai"}</button>
+            {ada && <button className={css.alt} data-yakin={yakin} onClick={() => (yakin ? onBaru() : setYakin(true))}>{yakin ? "Yakin, hapus" : "Mulai baru"}</button>}
             <button className={css.alt} onClick={onDuel}>Langsung duel</button>
             <Link className={css.alt} href="/studio" prefetch={false}>Studio</Link>
           </div>

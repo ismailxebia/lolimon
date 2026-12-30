@@ -22,6 +22,8 @@ const V = THREE.Vector3, v = (x: number, y: number, z: number) => new V(x, y, z)
 export const SOROT_HUTAN = ([[15.4, 3.9, 1.1], [4.9, -2.2, 1.05], [-14.2, -4.3, 1.5], [-11.0, -3.6, 0.95], [-17.0, -3.0, 0.95], [9.4, -7.4, 1.1]] as const).map(([x, z, r]): [number, number, number] => [x + H.HX, z, r]);
 /** tiga monster yang ditawarkan di altar; semuanya punya wujud kecil. */
 export const TRIO = ["singabara", "merakara", "layangga"];
+/** tempat berumput tinggi yang dihuni monster liar: hutan ini, dan tepi jembatan di Lembah. */
+interface Ladang { HX: number; SEMAK: { x: number; z: number; r: number; s: number }[]; rimbun: (x: number, z: number) => number; zonaDi: (x: number, z: number) => H.Zona }
 const HELAI = ["#cfe070", "#9cc852", "#66a448", "#e0b050"];
 
 export class Hutan {
@@ -34,7 +36,7 @@ export class Hutan {
   private sisa = 5; private bunyi = 0; private pindahT = false;
   /** petak yang bergoyang sendiri: ada sesuatu di dalamnya. */
   private goyang = { x: 0, z: 0, t: 0, jeda: 4, daun: 0 };
-  private guncang = 0; private pijar = 0;
+  private ladang: Ladang = H; private guncang = 0; private pijar = 0;
   /** suara pohon sesepuh memakai balon yang sama dengan orang. */
   private sesepuh = { name: "sesepuh", height: 1.7, pos: v(H.HX + H.ALTAR.x, 1, H.ALTAR.z), at: (_: number, y: number) => v(H.HX + H.ALTAR.x, tinggi(H.HX + H.ALTAR.x, H.ALTAR.z) + y, H.ALTAR.z) } as unknown as Actor;
   constructor(private p: Peta) {}
@@ -79,9 +81,9 @@ export class Hutan {
   }
   /** kembali ke perkemahan kampung. */
   async keluar() { await this.tirai(() => { this.p.pindah("kampung"); this.taruh(GAPURA.x + 1.5, GAPURA.z, Math.PI / 2); this.p.lepas(); this.sebut("Kampung Lereng Arga", "Kaki gerbang candi", this.kosong ? "Cari Ki Wana di hutan, lewat gapura di barat" : this.p.tujuan("Tantang Ki Arga di gerbang candi")); }); }
-  /** pulang dari duel liar, berdiri di tempat semula. */
+  /** pulang dari duel liar, berdiri di tempat semula, di map mana pun duelnya dimulai. */
   pulang(pos: THREE.Vector3, hadap: number) {
-    const p = this.p, S = p.g.store; p.pindah("hutan"); p.batal(); S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, popups: [], tugas: p.tujuan("Cari monster liar di rumput tinggi") });
+    const p = this.p, S = p.g.store; p.batal(); p.pindah(p.di); S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, popups: [], tugas: p.tujuan("Cari monster liar di rumput tinggi") });
     this.taruh(pos.x, pos.z, hadap); this.sisa = 6 + Math.random() * 6; this.goyang.t = 0; this.goyang.jeda = 5; angin.uGoyang.value.w = 0; p.g.sound.peta(true); p.g.flash("#fff3d4", 1, 1.0); p.lepas(); p.misi.pulangDuel();
   }
 
@@ -91,6 +93,8 @@ export class Hutan {
   private daun(p: THREE.Vector3, n: number, kuat = 1) { this.p.fx.emit({ n, pos: p, spread: [0.35 * kuat, 0.2, 0.35 * kuat], dir: v(0, 1, 0), cone: 0.9, speed: [0.7, 2.4 * kuat], drag: 1.5, gravity: 3.2, life: [0.5, 1.2], size: [0.1, 0.06], colors: HELAI, kind: "leaf", add: false, swirl: 2 }); }
   /** rumput bergoyang mendekat, tanda seru, semburan daun, lalu layar pecah. */
   async temu(liar: Liar, dari?: THREE.Vector3) {
+    // melanjutkan simpanan langsung di lembah: alat duelnya belum tentu siap
+    if (!this.p.antrean.siap("duel")) { this.p.berhenti(); const n = this.p.adegan; await this.p.antrean.perlu("duel"); if (n !== this.p.adegan) return; }
     const p = this.p, { g, pemain: a } = p, id = ++p.adegan, sah = () => id === p.adegan; siapkanRelief(liar.id, g.renderer); void g.siapkanLembar(liar.id); p.berhenti(); p.kunci = true; p.pembicara = undefined; g.store.set({ ajak: null, ajakan: null, tempat: null, balon: null, papan: false });
     const w = Math.random() * 6.283, awal = (dari ?? v(a.pos.x + Math.sin(w) * 3.4, 0, a.pos.z + Math.cos(w) * 3.4)).clone(), arah = awal.clone().sub(a.pos).setY(0); if (arah.length() < 1.6) awal.copy(a.pos).addScaledVector(arah.normalize(), 1.6); const akhir = a.pos.clone().addScaledVector(arah.normalize(), 1.15), q = angin.uGoyang.value, titik = v(0, 0, 0);
     p.arahan = { f: () => a.pos.clone().lerp(akhir, 0.5).add(v(0, 0.95, 0)), h: 10.8, ikut: true, cepat: 3.2 }; void p.kaget(a); p.pet.takut(); g.sound.play("growl", 0.6); void p.hadapkan(a, akhir, 0.2); a.play(a.punya("brace") ? "brace" : "idle");
@@ -129,17 +133,18 @@ export class Hutan {
     const R = p.g.post.rona; if (R) R.gelap.lerp(new THREE.Color().setRGB(0.0, 0.008, 0.010), 0.6 * t);
   }
   /** rumput tinggi: gemerisik saat dilewati, sesekali bergoyang sendiri, dan kadang ada yang melompat keluar. */
-  private rumput(dt: number) {
-    const p = this.p, a = p.pemain.pos, x = a.x - H.HX, k = H.rimbun(x, a.z), L = p.lajuHal, G = this.goyang, q = angin.uGoyang.value;
+  rumput(dt: number, D: Ladang = H) {
+    if (D !== this.ladang) { this.ladang = D; this.sisa = 6; this.goyang.t = 0; this.goyang.jeda = 3; }
+    const p = this.p, a = p.pemain.pos, x = a.x - D.HX, k = D.rimbun(x, a.z), L = p.lajuHal, G = this.goyang, q = angin.uGoyang.value;
     if (p.bebas) {
       if (k > 0.05 && L > 0.8) {
         this.bunyi += L * dt; if (this.bunyi > 0.62) { this.bunyi = 0; p.g.sound.play("langkah-rumput", 0.8); this.daun(v(a.x, a.y + 0.75, a.z), 3, 0.7); }
         // belum punya monster: rumputnya hanya bergemerisik
-        if (!this.kosong) this.sisa -= L * dt; const dekat = !this.kosong && G.t > 0 && Math.hypot(G.x - a.x, G.z - a.z) < 1.0; if (dekat || this.sisa <= 0) { const titik = dekat ? v(G.x, 0, G.z) : undefined; G.t = 0; this.sisa = 99; void this.temu(undi(H.zonaDi(x, a.z), dekat), titik); return; }
+        if (!this.kosong) this.sisa -= L * dt; const dekat = !this.kosong && G.t > 0 && Math.hypot(G.x - a.x, G.z - a.z) < 1.0; if (dekat || this.sisa <= 0) { const titik = dekat ? v(G.x, 0, G.z) : undefined; G.t = 0; this.sisa = 99; void this.temu(undi(D.zonaDi(x, a.z), dekat), titik); return; }
       }
       if (G.t > 0) { G.t -= dt; const n = Math.max(0, Math.sin(G.t * 2.6)) ** 0.5 * Math.min(1, G.t); q.set(G.x, G.z, 0.95, n * 1.3); if ((G.daun += dt * n) > 0.3) { G.daun = 0; this.daun(v(G.x, tinggi(G.x, G.z) + 0.8, G.z), 3); if (Math.hypot(G.x - a.x, G.z - a.z) < 8) p.g.sound.play("langkah-rumput", 0.4); } if (G.t <= 0) { q.w = 0; G.jeda = rnd(5, 11); } }
       else if ((G.jeda -= dt) <= 0) { // pilih petak di dekat pemain, tidak persis di kakinya
-        for (let i = 0; i < 24; i++) { const s = H.SEMAK[Math.floor(Math.random() * H.SEMAK.length)], gx = s.x + rnd(-0.6, 0.6) * s.r, gz = s.z + rnd(-0.6, 0.6) * s.s, d = Math.hypot(gx - x, gz - a.z); if (d > 2.4 && d < 9.5 && H.rimbun(gx, gz) > 0.2) { G.x = gx + H.HX; G.z = gz; G.t = rnd(4.5, 7); G.daun = 0; break; } } if (G.t <= 0) G.jeda = 1.5; }
+        for (let i = 0; i < 24; i++) { const s = D.SEMAK[Math.floor(Math.random() * D.SEMAK.length)], gx = s.x + rnd(-0.6, 0.6) * s.r, gz = s.z + rnd(-0.6, 0.6) * s.s, d = Math.hypot(gx - x, gz - a.z); if (d > 2.4 && d < 9.5 && D.rimbun(gx, gz) > 0.2) { G.x = gx + D.HX; G.z = gz; G.t = rnd(4.5, 7); G.daun = 0; break; } } if (G.t <= 0) G.jeda = 1.5; }
     }
   }
   update(dt: number) {

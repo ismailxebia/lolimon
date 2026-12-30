@@ -9,8 +9,8 @@ import { texBatu, texKali, texKayu } from "./cat";
 import { ARAH, DEPAN, jarakGaris, tinggi, type Halangan, type P2 } from "./denah";
 import * as H from "./denahHutan";
 import * as L from "./denahLembah";
-import { tajuk } from "./hutanBangun";
-import { catHutan, texPapan } from "./hutanCat";
+import { ilalang, tajuk } from "./hutanBangun";
+import { catHutan, texIlalang, texPapan } from "./hutanCat";
 import { texCadas, texJerami, texPadi } from "./lembahCat";
 import type { Lod } from "./lod";
 import { PintuAir } from "./pintuAir";
@@ -171,6 +171,8 @@ export async function bangunLembah(rintang: Halangan, lod: Lod, kamera: THREE.Pe
   /* ---- padi: berbaris mengikuti undakannya ---- */
   const padi = new Kartu(), cek = rng(1207), rumpun = (x: number, z: number, y: number, s: number, sel: number, g: number) => { const a = (cek() - 0.5) * 0.7 - ARAH, w = s * 1.0; padi.tambah(new V(W(x), y - 0.03, z), new V(Math.cos(a) * w, 0, Math.sin(a) * w), new V(-DEPAN.x * s * 0.22, s, -DEPAN.z * s * 0.22), new V(-0.15, 0.95, 0.35).normalize(), [g, g, g * 0.94], [sel, 0], 0.7); };
   for (let z = -1.4; z < 17; z += 0.36) { for (let x = -29; x < 8; x += 0.36) { const q = L.sawah(x, z); if (!q || q.tepi < 0.14) continue; if (q.jenis === "semai") { if (Math.round(z / 0.36) % 2 || q.tepi < 0.24) continue; rumpun(x + (cek() - 0.5) * 0.07, z + (cek() - 0.5) * 0.07, q.muka, 0.66 * (0.85 + cek() * 0.3), 0, 1.15 + cek() * 0.2); } else { const g = (0.84 + cek() * 0.24) * (0.94 + 0.08 * Math.sin(x * 1.2 + z)); rumpun(x + (cek() - 0.5) * 0.2, z + (cek() - 0.5) * 0.2, q.muka - 0.06, (q.jenis === "hijau" ? 0.66 : 0.72) * (0.86 + cek() * 0.28), q.jenis === "hijau" ? 1 : 2 + Math.floor(cek() * 2), g); } } }
+  /* ---- ilalang di kedua ujung jembatan timur ---- */
+  { const liar = new Kartu(), acak = rng(918); for (const q of L.SEMAK) for (let i = 0; i < q.r * q.s * hemat(34, 52); i++) { const x = q.x + (acak() * 2 - 1) * q.r * 1.15, z = q.z + (acak() * 2 - 1) * q.s * 1.15; if (!rintang.bulat.some((b) => !b.hidup && Math.hypot(b.x - W(x), b.z - z) < b.r + 0.1)) ilalang(liar, acak, x, z, L); } liar.warnai([0.74, 0.84, 0.76]); rumputGrup.add(liar.jala(kartuMaterial(texIlalang(), 4, 1, true), true, true, lod)); }
   const bahanPadi = kartuMaterial(texPadi(), 4, 1, true); rumputGrup.add(padi.jala(bahanPadi, true, true, lod)); await jeda();
 
   /* ---- batu: dasar jurang, tepi sungai, kaki tebing ---- */

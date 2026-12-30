@@ -38,7 +38,7 @@ export class DesaBambu {
   rintang = new Halangan(B.WILAYAH, (x, z) => B.tertutup(x - B.HX, z));
   orang: Orang[] = [];
   private penduduk: Tokoh[] = [];
-  private pernah = false;
+  pernah = false;
   private uap = 0;
   private debu = 0;
   /** goanya baru bernama setelah pertama kali didekati. */

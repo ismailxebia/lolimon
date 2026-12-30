@@ -25,6 +25,7 @@ import { HX as HX_SITUS } from "./denahSitus";
 import { BULAN_SITUS, Situs } from "./situs";
 import { SOROT_SITUS } from "./situsBangun";
 import { prolog } from "./prolog";
+import { NAMA_TEMPAT, tulisSimpanan, type Simpanan } from "../simpan";
 import { Hutan, SOROT_HUTAN } from "./hutan";
 import { HX } from "./denahHutan";
 import { HX as HX_LEMBAH } from "./denahLembah";
@@ -283,11 +284,11 @@ export class Peta {
   warga() { for (const o of this.orang) if (o.a.visible && !o.sibuk && !o.d.rute) { o.a.facing = o.d.hadap; o.a.play(o.d.gerak && o.a.punya(o.d.gerak) ? (o.d.gerak === "lose" && this.hasil === "win" ? "win" : o.d.gerak) : "idle"); } }
   /** kamera langsung di pemain, tanpa melayang ke sana. */
   lompatKamera() { this.kam.f.copy(this.pemain.pos).add(v(0, 0.95, 0)); this.kam.h = LUAS; this.kam.el = this.turunKam; this.kam.az = this.putarKam; this.bidik.siapa = ""; }
-  /** `hasil` diisi kalau baru pulang dari duel. */
-  async masuk(hasil: Hasil = "awal") {
+  /** kampung ditata ulang menurut hasil duel terakhir, pemain di tempat awalnya. `segar` = permainan baru. */
+  private tata(hasil: Hasil, segar: boolean) {
     const { g } = this, S = g.store, id = S.state.trainer; this.hasil = hasil; this.pindah("kampung"); this.batal();
     if (this.pemain.name !== id) { this.pemain.swap(id, this.sheets[id]); this.terang(this.pemain); }
-    if (hasil === "awal") { g.aturCerita(true); this.hutan.pulih(); } else if (S.state.cerita.kosong) g.aturCerita(false);
+    if (segar) { this.lembah.pernah = this.bambu.pernah = this.candi.pernah = this.watu.pernah = false; g.aturCerita(true); this.hutan.pulih(); } else if (S.state.cerita.kosong && hasil !== "awal") g.aturCerita(false);
     for (const o of this.orang) { o.a.visible = o.d.id !== id; o.sibuk = false; o.ke = 0; o.diam = 1; const y = tinggi(o.d.x, o.d.z); o.a.pos.set(o.d.x, y, o.d.z); o.a.facing = o.d.hadap; o.a.play(o.d.gerak && o.a.punya(o.d.gerak) ? (o.d.gerak === "lose" && hasil === "win" ? "win" : o.d.gerak) : "idle"); }
     this.arga.pos.set(7.6, L2, -10.55); this.arga.play("idle"); this.arga.facing = 0; if (hasil === "win") this.rantai.putus(true); else this.rantai.pasang(); this.suram = 0; this.badai = 0; this.waktu = hasil === "awal" ? 0 : 0.85; this.pintu = hasil === "win" ? 1 : 0; this.kunci = true; this.kv.set(0, 0, 0); this.jalur = []; this.kenal = hasil !== "awal"; this.sudahTantang = hasil !== "awal";
     this.pemain.play("idle"); this.pemain.mat.u.uDissolve.value = 0;
@@ -295,6 +296,10 @@ export class Peta {
     angin.uJejak.value.copy(this.pemain.pos); this.pemain.lantai = this.pemain.pos.y; this.pet.pakai(g.imut(id)); this.terang(this.pet.a); this.pet.taruh(this.pemain.pos, hasil === "awal" ? 0.95 : -0.9, 0.2);
     S.set({ phase: "peta", hud: false, bars: false, line: null, card: null, prompt: null, balon: null, ajak: null, tempat: null, popups: [] });
     g.sound.peta(true); g.flash("#0a0805", 1, 1.1);
+  }
+  /** `hasil` diisi kalau baru pulang dari duel. */
+  async masuk(hasil: Hasil = "awal") {
+    const { g } = this, S = g.store; if (hasil === "awal") this.rekam = true; this.tata(hasil, hasil === "awal");
     if (hasil === "awal") { if (!(await prolog(this))) return; this.penutup = () => akhiri(this, true); await pembuka(this); }
     else if (hasil === "win") await pulangMenang(this);
     else {
@@ -303,6 +308,27 @@ export class Peta {
       for (const t of KI_ARGA[hasil].slice(0, 1)) await this.bicara(this.arga, t);
       this.arga.play("idle"); this.lepas(); S.set({ tugas: "Tantang Ki Arga lagi kapan pun kamu siap" });
     }
+  }
+
+  /* ---------- simpanan ---------- */
+  /** sedang menjalani cerita (bukan duel lepas dari layar judul), jadi progresnya dicatat. */ rekam = false; private simpanT = 0; private simpanKunci = "";
+  /** dicatat tiap beberapa detik, dan langsung begitu cerita atau tempatnya berubah. */
+  private catatProgres(dt: number, segera = false) {
+    if (!this.rekam || !this.bebas || this.diSitus) return; const c = this.g.store.state.cerita, kunci = `${this.di}|${this.hasil}|${c.awal}|${c.batu.length}|${c.langkah.length}`; if ((this.simpanT += dt) < 3 && kunci === this.simpanKunci && !segera) return; this.simpanT = 0; this.simpanKunci = kunci;
+    const p = this.pemain, b = (n: number) => Math.round(n * 100) / 100, W = this.watu; tulisSimpanan({ v: 1, trainer: p.name, cerita: c, di: this.di as Simpanan["di"], x: b(p.pos.x), z: b(p.pos.z), hadap: b(p.facing), hasil: this.hasil, pernah: this.berkenalan.filter(([, m]) => m.pernah).map(([n]) => n), batu: [...W.henti], kenal: W.kenal });
+  }
+  /** halaman disembunyikan atau ditutup. */
+  simpanSegera = () => this.catatProgres(0, true);
+  private get berkenalan() { return [["candi", this.candi], ["lembah", this.lembah], ["bambu", this.bambu], ["watu", this.watu]] as const; }
+  /** melanjutkan dari simpanan: berdiri lagi di tempat terakhir. Map yang belum selesai dibangun ditunggu di balik tirai. */
+  async lanjut(s: Simpanan) {
+    const { g } = this, S = g.store, aktif = S.state.kantong.aktif, tirai = g.post.flash; S.set({ trainer: s.trainer }); g.aturCerita(s.cerita.kosong, s.cerita.awal); S.set({ cerita: s.cerita }); if (!s.cerita.kosong && aktif >= 0) g.pilihMonster(aktif);
+    for (const [n, m] of this.berkenalan) m.pernah = s.pernah.includes(n); this.watu.henti = s.batu.length ? [...s.batu] : this.watu.henti; this.watu.kenal = s.kenal;
+    this.tata(s.hasil, false); this.hutan.pulih(); this.kenal = this.sudahTantang = s.hasil !== "awal"; this.pet.ada = !s.cerita.kosong; this.rekam = true; const id = this.adegan; tirai.set(0.02, 0.02, 0.025, 1);
+    if (s.di !== "kampung") await this.antrean.perlu(s.di === "balai" ? "bambu" : s.di === "hutan" ? "duel" : s.di); if (id !== this.adegan) return;
+    this.pindah(s.di); const y = tinggi(s.x, s.z), boleh = this.rintang.bisa(s.x, s.z, y, 0.2); if (!boleh) this.pindah("kampung"); const di = boleh ? s.di : "kampung"; this.hutan.taruh(boleh ? s.x : AKHIR[0], boleh ? s.z : AKHIR[1], s.hadap);
+    this.lepas(); this.hutan.sebut(NAMA_TEMPAT[di], "Melanjutkan perjalanan", s.cerita.kosong ? (di === "hutan" ? "Ikuti jalan setapak ke pohon terbesar dan temui Ki Wana" : "Cari Ki Wana di hutan, lewat gapura di barat") : this.tujuan(s.hasil === "win" ? "Gerbang sudah terbuka. Lihat apa yang ada di baliknya" : "Tantang Ki Arga di gerbang candi"));
+    void g.tween(0.9, (k) => tirai.set(0.02, 0.02, 0.025, (1 - k) ** 1.4), ease.lin, true);
   }
   /** kendali kembali ke pemain, fokusnya juga: lawan bicara tidak lagi jadi subjek. */
   lepas() { this.arahan = undefined; this.pembicara = undefined; this.kunci = false; this.cepatKam = 2.2; }
@@ -543,7 +569,7 @@ export class Peta {
     if (this.seru.visible && this.seruDi) { this.seru.rotation.y = kini.az; this.seru.position.x = this.seruDi.pos.x; this.seru.position.z = this.seruDi.pos.z; }
     this.pemain.update(dt, g.camera);
     const bicara = this.pembicara && this.pembicara !== this.pemain ? this.pembicara.pos : undefined; this.pet.update(dt, T, this.pemain, { bicara, kupu: this.satwa.kupuDekat(this.pet.pos, 2.6) }, g.camera); angin.uPet.value.copy(this.pet.pos); this.misi.update(dt); this.fx.update(dt);
-    this.awan.update(real, g.renderer, g.camera);
+    this.awan.update(real, g.renderer, g.camera); this.catatProgres(real);
     if (lod.uWarnaLod.value && (this.lodT += real) > 0.25) { this.lodT = 0; g.store.set({ lod: this.angkaLod() }); }
     this.portal.update(T); this.balonLetak(); return { fokus: D, rentang: 15, bokeh: 4.2 };
   }

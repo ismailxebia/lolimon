@@ -15,6 +15,7 @@ import * as T from "./denahWatu";
 import { KupuBanyak } from "./kebunWana";
 import { babak, jaga } from "./kiWana";
 import { WATU } from "./naskahTitian";
+import { kilatan } from "./kilatan";
 import type { Orang, Peta } from "./peta";
 import { sudah } from "./tahapAir";
 import type { Warga } from "./warga";
@@ -31,7 +32,7 @@ const DEBU = ["#e8dcb8", "#c8b48a"], EMAS = ["#ffffff", "#ffe6a0", "#ffc85a"];
 export class PadangWatu {
   isi!: IsiWatu; rintang = new Halangan(T.WILAYAH, (x, z) => T.tertutup(x - T.HX, z)); orang: Orang[] = []; private badan: Tokoh[] = [];
   /** perhentian tiap batu sekarang. */ henti = T.GESER.map((q) => q.awal); private padat = T.GESER.map((q) => this.rintang.tambahBulat(T.HX + q.x, q.z, 0.4, true));
-  private kupu = new KupuBanyak(12, { x: T.HX - 13.4, z: 0.2 }); private pernah = false; private nyala = 0; private kenal = false; private angin = 0;
+  private kupu = new KupuBanyak(12, { x: T.HX - 13.4, z: 0.2 }); /** sudah pernah datang; dan sudah mengobrol dengan Sasi. */ pernah = false; kenal = false; private nyala = 0; private angin = 0;
   constructor(private p: Peta) {}
 
   async bangun(jeda: () => Promise<void>, dir: THREE.Vector3) {
@@ -49,7 +50,7 @@ export class PadangWatu {
   private get usai() { return sudah(this.p.g.store.state.cerita, "watu"); }
   /** batunya berdiri di perhentian masing-masing; `geser` = pecahan perjalanan batu ke-`i`. */
   private letak(i = -1, s = 0) { if (!this.isi) return; this.isi.geser.forEach((o, k) => { const [x, z] = T.letakGeser(k, k === i ? s : this.henti[k]); o.position.set(T.HX + x, T.DATAR, z); this.padat[k].x = T.HX + x; this.padat[k].z = z; }); }
-  samakan() { if (this.usai) this.henti = T.GESER.map((q) => q.benar); else if (!sudah(this.p.g.store.state.cerita, "titian")) { this.henti = T.GESER.map((q) => q.awal); this.kenal = false; } this.nyala = this.usai ? 1 : 0; this.letak(); }
+  samakan() { if (this.usai) this.henti = T.GESER.map((q) => q.benar); else if (!sudah(this.p.g.store.state.cerita, "titian")) { this.henti = T.GESER.map((q) => q.awal); this.kenal = this.pernah = false; } this.nyala = this.usai ? 1 : 0; this.letak(); }
   pulih() { for (const o of this.orang) o.sibuk = false; this.samakan(); }
   tampil(ya: boolean) { for (const o of this.orang) { o.sibuk = false; o.a.group.visible = ya; if (ya) { o.a.facing = o.d.hadap; o.a.play(o.d.gerak ?? "idle"); } } if (ya) this.samakan(); }
 
@@ -59,8 +60,8 @@ export class PadangWatu {
     const p = this.p, a = p.pemain.pos; if (!p.bebas || a.x < L.HX + L.TIMUR.x || Math.abs(a.z - L.TIMUR.z) > 1.6) return;
     void p.hutan.tirai(() => {
       p.pindah("watu"); p.hutan.taruh(T.HX + T.TIBA.x, T.TIBA.z, Math.PI / 2); p.hutan.sebut("Padang Watu Tegak", "Batu yang lebih tua daripada raja", p.tujuan("Lihat-lihat batu tua, atau pulang ke lembah")); if (this.pernah) { p.lepas(); return; }
-      // kunjungan pertama: dari puncak punden, kamera menyusuri lingkaran batu, ke pemain di antara barisan
-      this.pernah = true; const id = p.adegan; p.kam.f.set(T.HX + 3.6, 2.6, -8); p.kam.h = 20; p.arahan = { f: () => v(T.HX - 5, 1.6, 0.6), h: 18.5, ikut: true, cepat: 0.8, tajam: true }; void p.g.wait(2.8).then(() => { if (id === p.adegan) p.lepas(); });
+      // kunjungan pertama: dari puncak punden, kamera menyusuri lingkaran batu, lalu ada yang melintas (kilatan.ts)
+      this.pernah = true; const id = p.adegan; p.kam.f.set(T.HX + 3.6, 2.6, -8); p.kam.h = 20; p.arahan = { f: () => v(T.HX - 5, 1.6, 0.6), h: 18.5, ikut: true, cepat: 0.8, tajam: true }; void p.g.wait(2.6).then(() => { if (id === p.adegan) void kilatan(p); });
     }, TIRAI, "watu");
   }
   private kembali() { const p = this.p; void p.hutan.tirai(() => { const q = L.TIMUR.tiba; p.pindah("lembah"); p.hutan.taruh(L.HX + q.x, q.z, -Math.PI / 2); p.lepas(); p.hutan.sebut("Lembah Banyu Undak", "Di seberang jembatan timur", p.tujuan("Naiki pematang menuju jembatan gantung")); }, TIRAI, "lembah"); }
@@ -103,7 +104,7 @@ export class PadangWatu {
     g.sound.play("perfect"); g.sound.play("aksara", 7); g.shake(0.16); P.fx.sparks(peta, 34, 3.2, EMAS); P.fx.ring(peta, "#ffe6a0", 1.2, 1.1, 2.6); void A.gerak(1.6, (k) => (this.nyala = k), ease.out); void A.kamera(null, { f: peta.clone().add(v(0, 0.25, 0)), h: 7.4, el: 44, az: 45 }, 2.0); await A.diam(2.4);
     // pemain dan Sasi mendekat
     p.pos.copy(di); p.lantai = di.y; n.pos.copy(diN); n.lantai = diN.y; p.facing = Math.atan2(peta.x - di.x, peta.z - di.z); n.facing = Math.atan2(peta.x - diN.x, peta.z - diN.z); P.pet.pasang(di.x - 0.9, di.z + 0.2, p.pos); void A.kamera(null, { f: peta.clone().add(v(0, 0.75, 0.6)), h: 8.6, el: 27, az: 45 }, 1.6); await A.diam(0.8);
-    for (const t of WATU.baca) await A.ucap(p, t); await A.ucap(p, WATU.arah); await A.tunggu(P.hadapkan(n, p.pos, 0.3)); void P.hadapkan(p, n.pos, 0.3); for (const t of WATU.beringin) await A.ucap(n, t);
+    for (const t of WATU.baca) await A.ucap(p, t); await A.ucap(p, WATU.arah); await A.ucap(p, WATU.searah); await A.tunggu(P.hadapkan(n, p.pos, 0.3)); void P.hadapkan(p, n.pos, 0.3); for (const t of WATU.beringin) await A.ucap(n, t);
     S.set({ tempat: { nama: WATU.tamat[0], sub: WATU.tamat[1] } }); void A.kamera(null, { f: v(T.HX + 9, 1.4, 0), h: 17, el: 20, az: 45 }, 3.0); await A.diam(3.0); usai();
   }
 

@@ -10,8 +10,9 @@ import { Fx } from "./fx";
 import { Vfx } from "./vfx";
 import { Post } from "./post";
 import { Sound } from "./audio";
-import { aturKantong, MAKS_ISI, muatKantong, nyawaLiar, peluang, type Liar } from "./kantong";
+import { aturKantong, KARTU_AWAL, MAKS_ISI, muatKantong, nyawaLiar, peluang, type Liar } from "./kantong";
 import { Gelanggang } from "./gelanggang";
+import { bacaSimpanan, hapusSimpanan, ringkas } from "./simpan";
 import { jurusLiar, kaburLiar, munculLiar, usaiLiar } from "./liar";
 import { bersihkanSegel, panaskanTangkap, tangkapLiar } from "./tangkap";
 import { panaskanBulan, Rembulan } from "./bulan";
@@ -166,12 +167,12 @@ export class Game {
     window.addEventListener("pointercancel", this.onCancel);
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("keyup", this.onKeyUp);
-    window.addEventListener("blur", this.onBlur);
+    window.addEventListener("blur", this.onBlur); if (this.peta) { window.addEventListener("pagehide", this.peta.simpanSegera); document.addEventListener("visibilitychange", this.peta.simpanSegera); }
     this.canvas.style.touchAction = "none"; // geser jari = putar kamera, bukan gulir halaman
     this.canvas.addEventListener("pointerdown", this.onDown);
     this.canvas.addEventListener("wheel", this.onWheel, { passive: true });
     this.tick(1 / 60);
-    this.store.set({ phase: "title", progress: 1 });
+    this.store.set({ phase: "title", progress: 1, simpanan: ringkas(bacaSimpanan()) });
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
     if (this.peta) void this.peta.antrean.mulai().catch((e) => { console.error(e); if (!this.dead) this.store.set({ phase: "error" }); });
@@ -192,7 +193,7 @@ export class Game {
     window.removeEventListener("pointercancel", this.onCancel);
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("keyup", this.onKeyUp);
-    window.removeEventListener("blur", this.onBlur);
+    window.removeEventListener("blur", this.onBlur); if (this.peta) { window.removeEventListener("pagehide", this.peta.simpanSegera); document.removeEventListener("visibilitychange", this.peta.simpanSegera); }
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("wheel", this.onWheel);
     this.sound.dispose();
@@ -708,7 +709,12 @@ export class Game {
   }
   /* ---------- map ---------- */
   /** masuk kampung; `hasil` diisi kalau pulang dari duel. */
-  masukPeta(hasil: Hasil = "awal") {
+  masukPeta(hasil: Hasil = "awal") { this.keMap(); void this.peta.masuk(hasil); }
+  /** dari layar judul: melanjutkan progres yang tersimpan di peramban. */
+  lanjutkan() { const s = bacaSimpanan(); if (!s) return this.masukPeta(); this.keMap(); void this.peta.lanjut(s); }
+  /** permainan baru: progres dan isi kantong yang lama dihapus. */
+  mulaiBaru() { hapusSimpanan(); aturKantong(this.store, { kartu: KARTU_AWAL, isi: [], aktif: -1 }); this.store.set({ simpanan: null }); this.masukPeta(); }
+  private keMap() {
     this.run++;
     this.tasks.clear();
     this.sound.start(this.store.state.sound);
@@ -718,7 +724,6 @@ export class Game {
     this.diPeta = true; this.post.hangatkan(); this.trauma = 0;
     this.post.panggung(this.peta.scene);
     this.kursor("");
-    void this.peta.masuk(hasil);
   }
   private tinggalkanPeta() {
     if (!this.diPeta) return;
@@ -849,7 +854,7 @@ export class Game {
     this.tasks.clear();
     this.tinggalkanPeta(); this.bereskanLiar(); this.aturCerita(false); this.samakan(); this.sound.music(false);
     this.reset(); this.settle();
-    this.store.set({ ...this.segar(), phase: "title", hud: false, bars: false, line: null, cutin: null, prompt: null, card: null });
+    this.peta.rekam = false; this.store.set({ ...this.segar(), simpanan: ringkas(bacaSimpanan()), phase: "title", hud: false, bars: false, line: null, cutin: null, prompt: null, card: null });
     this.poseTitle(true);
     this.cam.cut(this.titleShot);
   }
